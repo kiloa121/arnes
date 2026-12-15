@@ -9,6 +9,8 @@ import { loadHarness } from "../src/core/loader.ts";
 import { fixture } from "./helpers.ts";
 
 const TEMPLATES = resolve(import.meta.dirname, "../templates");
+// El hook ejecuta `arnes sync` de verdad: con ARNES_HOME aislado no toca el ~/.arnes del usuario.
+const HOOK_ENV = { ...process.env, ARNES_HOME: fixture({}) };
 
 function repoWithBrain(extra: Record<string, string> = {}): string {
   const root = fixture({
@@ -91,6 +93,7 @@ test("hook stop: recuerda una vez si hubo código sin registrar", () => {
       cwd: root,
       input: JSON.stringify(payload),
       encoding: "utf8",
+      env: HOOK_ENV,
     });
 
   assert.equal(hook().status, 0, "sin cambios no molesta");
@@ -115,6 +118,7 @@ test("hook con marca de sesión: funciona aunque .arnes/ no esté commiteado", a
       cwd: root,
       input: JSON.stringify(payload),
       encoding: "utf8",
+      env: HOOK_ENV,
     });
 
   assert.equal(run("session-start").status, 0);
