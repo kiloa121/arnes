@@ -77,7 +77,6 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### En curso
 
-- [pending] arnes import: migrar configs existentes (~/.claude/skills, CLAUDE.md…) a .arnes/
 - [pending] arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)
 - [pending] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)
 
@@ -91,6 +90,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### Lecciones (léelas si tocas esas rutas)
 
+- [src/core/importer.ts, src/core/loader.ts, src/core/writer.ts, src/core/sources.ts] Las skills reales traen frontmatter YAML que Claude y Cursor aceptan pero el YAML estricto rechaza → `.arnes/brain/lecciones/frontmatter-yaml-laxo.md`
 - [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
 - [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`
 - [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`

@@ -63,6 +63,16 @@ arnes sync --global              # aplica
 arnes global remove              # quita solo lo de arnes
 ```
 
+¿Ya tenías skills, agentes o reglas sueltos en Claude o Cursor? `arnes import --global` los trae a
+`~/.arnes` para que lleguen a **todas** tus IAs:
+- Omite lo que generó arnes.
+- Junta la misma skill encontrada en varias IAs.
+- Repara el frontmatter YAML laxo.
+- Las reglas solo se importan si las pides con `--rules` o `--only`, porque suelen ser de un proyecto.
+
+Los originales no se borran nunca, ni siquiera con `global remove`. Sin `--global` hace lo mismo con el
+`.claude/`, `.cursor/`… de un repo.
+
 Esos archivos ya tienen configuración tuya (p. ej. los hooks de Orca en `~/.claude/settings.json`).
 arnes **no los pisa**: en JSON/TOML fusiona solo su parte, y en Markdown escribe dentro de un bloque
 delimitado. Guarda qué añadió para poder quitarlo después, y hace copia en `~/.arnes/.state/backups`

@@ -21,7 +21,7 @@
 
 ## Fase 1b — Adopción en repos reales
 
-- [ ] `arnes import`: leer `CLAUDE.md`, `.claude/`, `.cursor/`, `opencode.json`… existentes hacia `.arnes/`
+- [x] `arnes import`: skills, agentes, comandos y reglas de `.claude/`, `.cursor/`, `.agents/`, `.copilot/`, `CLAUDE.md`… hacia `.arnes/` o `~/.arnes` (falta: MCP y permisos de `opencode.json`/`settings.json`)
       (para migrar tus skills actuales de `~/.claude/skills` a un perfil)
 - [ ] `arnes revert`: restaurar desde `.arnes/.state/backups`
 - [x] Scope global: `arnes sync --global` (escribe en `~/.claude`, `~/.codex`, `~/.config/opencode`…), con fusión y `arnes global remove`

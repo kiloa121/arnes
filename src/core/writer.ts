@@ -21,7 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSy
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
-import { HARNESS_DIR, isPlainObject } from "./loader.ts";
+import { HARNESS_DIR, isPlainObject, parseFrontmatterLenient } from "./loader.ts";
 import type { GeneratedFile, WriteMode } from "./types.ts";
 
 export const MANIFEST_FILE = "generated.json";
@@ -62,6 +62,8 @@ export interface Manifest {
   version: 1;
   files: Record<string, string>;
   merged?: Record<string, MergedEntry>;
+  /** Archivos que ya existían antes de arnes (adoptados): al dejar de generarse se sueltan, nunca se borran. */
+  adopted?: string[];
 }
 
 export interface WriterOptions {
@@ -113,6 +115,9 @@ export function plan(root: string, files: GeneratedFile[], opts: WriterOptions =
     const next = sha256(f.content);
     if (current === next) {
       changes.push({ path: f.path, action: known ? "unchanged" : "adopt", content: f.content });
+    } else if (!known && equivalentMarkdown(abs, f)) {
+      // Mismo frontmatter y cuerpo con otro formato (p. ej. una skill importada): se adopta.
+      changes.push({ path: f.path, action: "adopt", content: f.content, reason: "equivalente: se normaliza el formato" });
     } else if (!known) {
       changes.push({ path: f.path, action: "conflict", content: f.content });
     } else if (current !== known) {
@@ -122,10 +127,15 @@ export function plan(root: string, files: GeneratedFile[], opts: WriterOptions =
     }
   }
 
+  const adopted = new Set(manifest.adopted ?? []);
   for (const [path, hash] of Object.entries(manifest.files)) {
     if (planned.has(path)) continue;
     const abs = join(root, path);
     if (!existsSync(abs)) continue;
+    if (adopted.has(path)) {
+      changes.push({ path, action: "orphan", reason: "existía antes de arnes: se conserva" });
+      continue;
+    }
     const edited = readHash(abs) !== hash;
     changes.push({ path, action: edited ? "orphan" : "delete" });
   }
@@ -203,6 +213,7 @@ export function apply(root: string, changes: PlannedChange[], opts: ApplyOptions
   const stateDir = stateDirOf(root, opts);
   const manifest = readManifest(root, opts);
   const merged: Record<string, MergedEntry> = { ...manifest.merged };
+  const adopted = new Set(manifest.adopted ?? []);
   const result: ApplyResult = { written: [], deleted: [], skipped: [], backups: [] };
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 
@@ -265,8 +276,15 @@ export function apply(root: string, changes: PlannedChange[], opts: ApplyOptions
 
     switch (c.action) {
       case "unchanged":
-      case "adopt":
         manifest.files[c.path] = sha256(c.content ?? "");
+        break;
+      case "adopt":
+        if (readHash(abs) !== sha256(c.content ?? "")) {
+          backup(c.path);
+          write(c.path, c.content ?? "");
+        }
+        manifest.files[c.path] = sha256(c.content ?? "");
+        adopted.add(c.path);
         break;
       case "drift":
       case "conflict":
@@ -284,10 +302,12 @@ export function apply(root: string, changes: PlannedChange[], opts: ApplyOptions
       case "delete":
         remove(c.path);
         delete manifest.files[c.path];
+        adopted.delete(c.path);
         break;
       case "orphan":
-        // Ya no se genera pero tiene ediciones manuales: se suelta sin borrar.
+        // Ya no se genera pero tiene ediciones manuales (o existía antes): se suelta sin borrar.
         delete manifest.files[c.path];
+        adopted.delete(c.path);
         result.skipped.push(c);
         break;
     }
@@ -295,6 +315,8 @@ export function apply(root: string, changes: PlannedChange[], opts: ApplyOptions
 
   const out: Manifest = { version: 1, files: sortKeys(manifest.files) };
   if (Object.keys(merged).length) out.merged = sortKeys(merged);
+  const keptAdopted = [...adopted].filter((p) => p in out.files).sort();
+  if (keptAdopted.length) out.adopted = keptAdopted;
   mkdirSync(stateDir, { recursive: true });
   writeFileSync(join(stateDir, MANIFEST_FILE), JSON.stringify(out, null, 2) + "\n");
   return result;
@@ -302,6 +324,18 @@ export function apply(root: string, changes: PlannedChange[], opts: ApplyOptions
 
 function sortKeys<T>(o: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** ¿El archivo existente es el mismo Markdown con frontmatter, salvo formato? */
+function equivalentMarkdown(abs: string, f: GeneratedFile): boolean {
+  if (!f.path.endsWith(".md") || typeof f.content !== "string") return false;
+  try {
+    const a = parseFrontmatterLenient(readFileSync(abs, "utf8"));
+    const b = parseFrontmatterLenient(f.content);
+    return isDeepStrictEqual(a.data, b.data) && norm(a.body).trim() === norm(b.body).trim();
+  } catch {
+    return false;
+  }
 }
 
 // ---------- fusión de JSON/TOML ----------

@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ADAPTERS } from "../adapters/index.ts";
 import { build, sync } from "../core/engine.ts";
-import { buildGlobal, globalRoot, removeGlobal, syncGlobal } from "../core/global.ts";
+import { buildGlobal, globalRoot, loadGlobalHarness, removeGlobal, syncGlobal } from "../core/global.ts";
+import { applyImports, discoverImports, selectImports, type ImportCandidate } from "../core/importer.ts";
 import {
   arnesHome,
   bundledProfilesDir,
@@ -54,6 +55,10 @@ Cerebro (memoria del proyecto en .arnes/brain/):
 
 Guardián (bloquea operaciones destructivas en todas las IAs):
   guard test "<comando>"        Probar si un comando se bloquearía
+
+Importar lo que ya tienes en tus IAs (skills, agentes, comandos, reglas):
+  import [--global] [--dry-run]  Del repo a .arnes/, o con --global de ~/.claude, ~/.cursor… a ~/.arnes
+         [--from claude,cursor] [--only a,b] [--skip a,b] [--rules] [--force] [--profile <p>]
 
 Skills desde GitHub (o cualquier repo git):
   add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>] [--list] [--force]
@@ -135,6 +140,10 @@ function main(argv: string[]): number {
       verbose: { type: "boolean", short: "v" },
       quiet: { type: "boolean", short: "q" },
       global: { type: "boolean", short: "g" },
+      from: { type: "string", multiple: true },
+      only: { type: "string", multiple: true },
+      skip: { type: "string", multiple: true },
+      rules: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -415,6 +424,34 @@ function main(argv: string[]): number {
       return 0;
     }
 
+    case "import": {
+      const split = (v?: string[]) => (v ?? []).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
+      const g = values.global;
+      const root = g ? globalRoot() : requireRoot(cwd);
+      const stateDir = g ? arnesHome() : join(root, HARNESS_DIR);
+      const profile = values.profile?.[0];
+      if (g && !profile && !existsSync(join(arnesHome(), "arnes.yaml"))) {
+        throw new HarnessError("no hay config global: ejecuta `arnes global init` primero");
+      }
+      const dest = profile ? layerTarget(cwd, profile) : g ? { dir: arnesHome(), label: "~/.arnes (global)" } : layerTarget(cwd);
+      const harness = profile ? undefined : g ? loadGlobalHarness() : loadHarness(root);
+      const cands = discoverImports({ root, scope: g ? "user" : "repo", stateDir, layerDir: dest.dir, harness, from: split(values.from) });
+      const chosen = selectImports(cands, { only: split(values.only), skip: split(values.skip), rules: values.rules, force: values.force });
+      printImports(cands, chosen, values.verbose);
+      if (!chosen.length) {
+        console.log(c.dim("\nnada que importar"));
+        return 0;
+      }
+      if (values["dry-run"]) {
+        console.log(c.dim(`\n(simulación: se importarían ${chosen.length} a ${dest.label})`));
+        return 0;
+      }
+      applyImports(dest.dir, chosen);
+      console.log(`\n${c.green("✓")} ${chosen.length} importado(s) a ${dest.label}`);
+      console.log(c.dim(`  Ejecuta \`arnes sync${g ? " --global" : ""}\` para llevarlos a todas tus IAs.`));
+      return 0;
+    }
+
     case "sources": {
       const { dir, label } = layerTarget(cwd, values.profile?.[0]);
       const { sources } = readSources(dir);
@@ -444,6 +481,31 @@ function layerTarget(cwd: string, profile?: string): { dir: string; label: strin
   }
   const root = requireRoot(cwd);
   return { dir: join(root, HARNESS_DIR), label: `${HARNESS_DIR}/ del repo` };
+}
+
+function printImports(cands: ImportCandidate[], chosen: ImportCandidate[], verbose = false): void {
+  const pick = new Set(chosen);
+  const label: Record<ImportCandidate["status"], string> = {
+    new: c.green("+"),
+    optional: c.dim("·"),
+    exists: c.yellow("≈"),
+    inherited: c.dim("="),
+    generated: c.dim("="),
+    invalid: c.red("✗"),
+  };
+  const hint: Partial<Record<ImportCandidate["status"], string>> = {
+    optional: "regla: solo con --rules o --only",
+    exists: "ya existe (--force para reemplazar)",
+    inherited: "",
+  };
+  for (const x of cands) {
+    if (!verbose && x.status === "generated") continue;
+    const mark = pick.has(x) ? c.green("+") : label[x.status];
+    const why = [x.note, pick.has(x) ? "" : hint[x.status]].filter(Boolean).join(" · ");
+    console.log(`  ${mark} ${x.kind.padEnd(7)} ${x.id.padEnd(34)} ${c.dim(x.origins.join(", "))}${why ? c.dim(" — " + why) : ""}`);
+  }
+  const hidden = cands.filter((x) => x.status === "generated").length;
+  if (hidden && !verbose) console.log(c.dim(`  (${hidden} generado(s) por arnes o ya importado(s) — -v para verlos)`));
 }
 
 function printAdd(r: AddResult, label: string): void {

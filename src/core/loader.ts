@@ -87,6 +87,37 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
   return { data, body: (m[2] ?? "").trim() };
 }
 
+/**
+ * Como parseFrontmatter, pero tolera el YAML "laxo" que aceptan Claude Code y
+ * Cursor (p. ej. `description: texto con: dos puntos` sin comillas). Si el YAML
+ * estricto falla, lee `clave: valor` línea a línea (las líneas sangradas continúan
+ * el valor anterior). `repaired` indica que hubo que hacerlo.
+ */
+export function parseFrontmatterLenient(text: string): { data: Record<string, unknown>; body: string; repaired: boolean } {
+  try {
+    return { ...parseFrontmatter(text), repaired: false };
+  } catch {
+    const normalized = text.replace(/^﻿/, "").replace(/\r\n/g, "\n");
+    const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(normalized)!;
+    const data: Record<string, unknown> = {};
+    let last: string | undefined;
+    for (const line of (m[1] ?? "").split("\n")) {
+      const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
+      if (kv) {
+        last = kv[1]!;
+        data[last] = unquote(kv[2]!.trim());
+      } else if (last && /^\s+\S/.test(line)) {
+        const prev = String(data[last] ?? "");
+        data[last] = /^[>|][-+]?$/.test(prev) ? line.trim() : `${prev} ${line.trim()}`.trim();
+      }
+    }
+    for (const [k, v] of Object.entries(data)) if (typeof v === "string" && /^[>|][-+]?$/.test(v)) data[k] = "";
+    return { data, body: (m[2] ?? "").trim(), repaired: true };
+  }
+}
+
+const unquote = (s: string): string => s.replace(/^(['"])([\s\S]*)\1$/, "$2");
+
 function validate<T extends z.ZodType>(schema: T, data: unknown, file: string): z.infer<T> {
   const r = schema.safeParse(data);
   if (!r.success) {
