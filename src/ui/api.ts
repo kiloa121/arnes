@@ -1,7 +1,7 @@
 // Datos de la interfaz gráfica: solo lee el engine y los informes de la granja.
 // Sin HTTP aquí, para poder probarlo directamente.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,7 +11,7 @@ import { globalRoot, syncGlobal } from "../core/global.ts";
 import type { ResolvedHarness } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
 import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
-import { arnesHome, loadHarness } from "../core/loader.ts";
+import { arnesHome, findRepoRoot, loadHarness } from "../core/loader.ts";
 import { scanWeeds, weedTask } from "../core/jardin.ts";
 
 export type Scope = "repo" | "global";
@@ -318,4 +318,34 @@ export function arrancar(repo: string, id: string) {
   const hits = scanWeeds(repo, [w]);
   if (!hits.length) throw new Error(`${id} no aparece en el repo: nada que arrancar`);
   return launchGranja(repo, { tareas: [weedTask(w, hits)] });
+}
+
+/** Diálogo nativo para elegir una carpeta (Windows). `undefined` si se cancela. */
+export function pickFolder(): Promise<string | undefined> {
+  if (process.platform !== "win32") return Promise.reject(new Error("elegir carpeta solo está disponible en Windows: abre arnes ui dentro del proyecto"));
+  const script = [
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+    "Add-Type -AssemblyName System.Windows.Forms",
+    "$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }",
+    "$d = New-Object System.Windows.Forms.FolderBrowserDialog",
+    "$d.Description = 'Carpeta del proyecto'",
+    "if ($d.ShowDialog($owner) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }",
+  ].join("; ");
+  return new Promise((ok, fail) => {
+    execFile("powershell", ["-NoProfile", "-STA", "-Command", script], { encoding: "utf8", windowsHide: true }, (err, out) => {
+      if (err) return fail(new Error(`no pude abrir el diálogo: ${err.message}`));
+      ok(out.trim() || undefined);
+    });
+  });
+}
+
+/** ¿Qué proyecto es esta carpeta? Con `.arnes/` → `repo`; si no, la raíz git (o la carpeta) a preparar. */
+export function identify(dir: string): { repo: string } | { needsInit: string } {
+  const repo = findRepoRoot(dir);
+  if (repo) return { repo };
+  try {
+    return { needsInit: resolve(execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()) };
+  } catch {
+    return { needsInit: resolve(dir) };
+  }
 }

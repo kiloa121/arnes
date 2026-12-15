@@ -5,7 +5,8 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { rememberRepo } from "../src/core/repos.ts";
 import { test } from "node:test";
-import { granjaArgs, granjaReport, lineDiff, overview } from "../src/ui/api.ts";
+import { granjaArgs, granjaReport, identify, lineDiff, overview } from "../src/ui/api.ts";
+import { initRepo } from "../src/core/init.ts";
 import { startUi } from "../src/ui/server.ts";
 import { fixture } from "./helpers.ts";
 
@@ -136,5 +137,24 @@ test("la interfaz cambia solo entre repos conocidos", async () => {
     ui.server.close();
     if (prev === undefined) delete process.env.ARNES_HOME;
     else process.env.ARNES_HOME = prev;
+  }
+});
+
+test("elegir carpeta: reconoce el proyecto o lo prepara; /api/init solo tras elegir", async () => {
+  const root = repo();
+  assert.deepEqual(identify(join(root, ".arnes")), { repo: root }, "desde una subcarpeta encuentra la raíz");
+  const plain = fixture({ "src/a.ts": "x" });
+  execFileSync("git", ["init", "-q"], { cwd: plain });
+  mkdirSync(join(plain, "src", "deep"), { recursive: true });
+  assert.deepEqual(identify(join(plain, "src", "deep")), { needsInit: resolve(plain) }, "propone la raíz git");
+  initRepo(plain, []);
+  assert.ok(existsSync(join(plain, ".arnes", "arnes.yaml")) && existsSync(join(plain, ".arnes", "brain")));
+  assert.throws(() => initRepo(plain, []), /ya existe/);
+
+  const ui = await startUi({ port: 0 });
+  try {
+    assert.equal((await call(`${ui.url}api/init`, { method: "POST", token: ui.token })).status, 400, "sin carpeta elegida no prepara nada");
+  } finally {
+    ui.server.close();
   }
 });

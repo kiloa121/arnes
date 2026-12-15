@@ -104,7 +104,7 @@ fn main() {
 
     let event_loop = EventLoop::new();
     let window = WindowBuilder::new()
-        .with_title("arnes")
+        .with_title("harnes")
         .with_inner_size(tao::dpi::LogicalSize::new(1200.0, 820.0))
         .build(&event_loop)
         .expect("ventana");
@@ -137,7 +137,7 @@ fn fatal(msg: &str) {
     {
         use std::os::windows::process::CommandExt;
         let script = format!(
-            "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('{}','arnes')",
+            "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('{}','harnes')",
             msg.replace('\'', "''")
         );
         let _ = Command::new("powershell")

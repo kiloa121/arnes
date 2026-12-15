@@ -6,8 +6,10 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { knownRepos } from "../core/repos.ts";
-import { apply, applyOne, arrancar, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
+import { sync } from "../core/engine.ts";
+import { initRepo } from "../core/init.ts";
+import { knownRepos, rememberRepo } from "../core/repos.ts";
+import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 
@@ -26,7 +28,7 @@ export interface UiServer {
 export function startUi(initial: UiOptions): Promise<UiServer> {
   const token = randomBytes(16).toString("hex");
   // Copia propia: el repo actual cambia al elegir otro en la interfaz.
-  const opts: UiOptions & { first?: string } = { ...initial, first: initial.repo };
+  const opts: Opts = { ...initial, first: initial.repo };
   const server = createServer((req, res) => {
     try {
       handle(req, res, opts, token, server);
@@ -43,7 +45,10 @@ export function startUi(initial: UiOptions): Promise<UiServer> {
   });
 }
 
-function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions & { first?: string }, token: string, server: Server): void {
+/** Estado de la sesión: repo actual, el de arranque y la carpeta elegida pendiente de preparar. */
+type Opts = UiOptions & { first?: string; pendingInit?: string };
+
+function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: string, server: Server): void {
   const port = (server.address() as { port: number }).port;
   // Defensa contra DNS rebinding: solo se responde a nuestro propio host.
   if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
@@ -68,6 +73,32 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions & { f
     if (!repoChoices(opts).includes(want)) return send(res, 403, { error: "ese repo no está entre los conocidos" });
     opts.repo = want;
     return send(res, 200, { repo: want });
+  }
+  // Elegir carpeta con el diálogo nativo: la ruta la decide el usuario en su PC, no la página.
+  if (url.pathname === "/api/pick" && req.method === "POST") {
+    return void pickFolder().then(
+      (dir) => {
+        if (!dir) return send(res, 200, { cancelled: true });
+        const found = identify(dir);
+        if ("repo" in found) {
+          rememberRepo(found.repo);
+          opts.repo = found.repo;
+        } else opts.pendingInit = found.needsInit;
+        send(res, 200, found);
+      },
+      (e: Error) => send(res, 400, { error: e.message }),
+    );
+  }
+  // Preparar (arnes init + sync) solo la carpeta que el usuario acaba de elegir.
+  if (url.pathname === "/api/init" && req.method === "POST") {
+    const dir = opts.pendingInit;
+    if (!dir) return send(res, 400, { error: "primero elija la carpeta" });
+    initRepo(dir);
+    sync(dir);
+    rememberRepo(dir);
+    opts.repo = dir;
+    opts.pendingInit = undefined;
+    return send(res, 200, { repo: dir });
   }
   if (url.pathname === "/api/overview" && req.method === "GET") {
     return send(res, 200, overview(scope, opts.repo));
@@ -113,7 +144,7 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions & { f
   send(res, 404, { error: "no existe" });
 }
 
-function repoChoices(opts: UiOptions & { first?: string }): string[] {
+function repoChoices(opts: Opts): string[] {
   const first = opts.first ? [resolve(opts.first)] : [];
   return [...new Set([...first, ...knownRepos()])];
 }

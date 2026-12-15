@@ -29,6 +29,7 @@ import type { PlannedChange } from "../core/writer.ts";
 import { budgetWarnings } from "../core/budget.ts";
 import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
 import { rememberRepo } from "../core/repos.ts";
+import { initRepo } from "../core/init.ts";
 import { scanWeeds, weedTask } from "../core/jardin.ts";
 import { granjaBin } from "../ui/api.ts";
 import { startUi } from "../ui/server.ts";
@@ -176,21 +177,12 @@ function main(argv: string[]): number {
 
   switch (cmd) {
     case "init": {
-      const dest = join(cwd, HARNESS_DIR);
-      if (existsSync(dest)) throw new HarnessError(`${dest} ya existe`);
-      cpSync(join(TEMPLATES, "repo"), dest, { recursive: true });
-      cpSync(join(TEMPLATES, "brain"), join(dest, "brain"), { recursive: true });
       // Por defecto se hereda el perfil `base` si existe (--no-base para evitarlo).
-      const profiles = values.profile?.length ? values.profile : values.base && findProfile("base") ? ["base"] : [];
+      const profiles = initRepo(cwd, values.profile?.length ? values.profile : values.base ? undefined : []);
       for (const p of profiles) {
         if (!findProfile(p)) console.log(c.yellow(`! el perfil "${p}" no existe todavía (arnes profile new ${p})`));
       }
-      if (profiles.length) {
-        const cfg = join(dest, "arnes.yaml");
-        const txt = readFileSync(cfg, "utf8").replace(/^extends: \[\]$/m, `extends: [${profiles.join(", ")}]`);
-        writeFileSync(cfg, txt);
-        console.log(c.dim(`  hereda: ${profiles.join(", ")}`));
-      }
+      if (profiles.length) console.log(c.dim(`  hereda: ${profiles.join(", ")}`));
       console.log(`${c.green("✓")} creado ${HARNESS_DIR}/ — edita ${HARNESS_DIR}/arnes.yaml y ejecuta \`arnes sync\``);
       return 0;
     }
