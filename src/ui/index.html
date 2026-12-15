@@ -68,6 +68,17 @@
   .msg { margin: 0 var(--s6); padding: var(--s3) var(--s4); border-radius: 6px; border: 1px solid var(--line); }
   .msg.ok { border-color: #3e5320; } .msg.err { border-color: #6b2c25; color: #f3b1a8; }
   pre { white-space: pre-wrap; font: 12px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s4); }
+  .form { display: grid; gap: var(--s3); margin-bottom: var(--s5); }
+  .form label { display: grid; gap: var(--s1); font-size: 12px; color: var(--muted); }
+  .form .row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+  .form .row > label { flex: 1 1 160px; } .form .row > label.small { flex: 0 0 90px; }
+  .form label.check { display: flex; align-items: center; gap: var(--s2); flex: 0 0 auto; min-height: 36px; }
+  .form .grow { flex: 1; font-size: 12px; }
+  .form input:not([type=checkbox]), .form textarea {
+    font: 13px var(--body); color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: var(--s2) var(--s3); min-height: 36px; resize: vertical;
+  }
+  .form textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
   .actions { white-space: nowrap; text-align: right; }
   .actions button { min-height: 32px; padding: var(--s1) var(--s3); margin-left: var(--s1); }
   .diff { font: 12px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) 0; overflow-x: auto; }
@@ -101,7 +112,7 @@ const TOKEN = document.querySelector('meta[name="arnes-token"]').content;
 const TARGET_NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", antigravity: "Antigravity", copilot: "Copilot" };
 const FID = { full: ["✓", "completo"], lossy: ["◐", "con pérdida"], skipped: ["✗", "omitido"] };
 const ACTION = { create: "crear", update: "actualizar", delete: "borrar", conflict: "conflicto", orphan: "huérfano", unmerge: "quitar" };
-const state = { scope: "repo", tab: "resumen", data: null, repo: null, filter: "" };
+const state = { scope: "repo", tab: "resumen", data: null, repo: null, filter: "", form: {} };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const $ = (id) => document.getElementById(id);
@@ -221,6 +232,32 @@ const VIEWS = {
       <h2>Lecciones</h2>${list(notes("leccion"))}`;
   },
   granja(d) {
+    return granjaForm() + granjaRuns(d);
+  },
+};
+
+function granjaForm() {
+  const f = state.form;
+  const input = (id, label, ph) => `<label>${label}<input id="f-${id}" data-form="${id}" value="${esc(f[id] || "")}" placeholder="${ph}" autocomplete="off"></label>`;
+  return `<section class="card form">
+    <label class="wide">Tareas (una por línea; cada una va en su propia rama)
+      <textarea id="f-tareas" data-form="tareas" rows="3" placeholder="agrega validación de email al registro">${esc(f.tareas || "")}</textarea></label>
+    <div class="row">
+      ${input("implementa", "Implementa", "por defecto (granja.toml)")}
+      ${input("qa", "QA", "p. ej. copilot")}
+      ${input("revisa", "Revisa", "p. ej. claude:haiku")}
+      <label class="small">Intentos<input id="f-intentos" data-form="intentos" type="number" min="1" max="10" value="${esc(f.intentos || "")}" placeholder="3"></label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" data-form="sinQa" ${f.sinQa ? "checked" : ""}> Sin QA</label>
+      <label class="check"><input type="checkbox" data-form="sinRevision" ${f.sinRevision ? "checked" : ""}> Sin revisión</label>
+      <span class="muted grow">Con Orca abierto, cada tarea sale en su propia terminal.</span>
+      <button class="primary" id="launch">Lanzar</button>
+    </div>
+  </section>`;
+}
+
+function granjaRuns(d) {
     const running = d.lotes.filter((t) => t.approved === null);
     const live = running.length ? `<h2>En curso (se actualiza solo)</h2><table>${running.map((t) =>
       `<tr><td class="lossy">◐ corriendo</td><td>${esc(t.task)}</td></tr>`).join("")}</table>` : "";
@@ -233,8 +270,7 @@ const VIEWS = {
         <td class="mono">${r.costUsd ? "$" + r.costUsd.toFixed(3) : "—"}</td>
         <td><button data-report="${esc(r.id)}">Informe</button></td></tr>`).join("")}
       </table><div id="report"></div>`;
-  },
-};
+}
 
 function contentRows(d) {
   const q = state.filter.toLowerCase();
@@ -272,6 +308,19 @@ document.addEventListener("click", async (e) => {
       else flash(`${t.dataset.one} aplicado${r.backups ? " (copia guardada en .state/backups)" : ""}.`);
     } catch (err) { flash(err.message, "err"); }
     load();
+  } else if (t.id === "launch") {
+    const f = state.form;
+    const body = { tareas: (f.tareas || "").split("\n"), implementa: f.implementa, qa: f.qa, revisa: f.revisa,
+      sinQa: !!f.sinQa, sinRevision: !!f.sinRevision, intentos: f.intentos ? Number(f.intentos) : undefined };
+    t.disabled = true;
+    try {
+      const r = await fetch("/api/granja/run", { method: "POST", headers: { "x-arnes-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error);
+      state.form = {};
+      flash(`${out.tareas} tarea(s) lanzadas. Aparecen abajo en unos segundos.`);
+      setTimeout(load, 2500);
+    } catch (err) { flash(err.message, "err"); t.disabled = false; }
   } else if (t.id === "reload") {
     load();
   } else if (t.id === "sync") {
@@ -293,10 +342,17 @@ document.addEventListener("click", async (e) => {
   load();
 })();
 
+// Lo escrito en el formulario se guarda en el estado: los refrescos no lo borran.
+document.addEventListener("input", (e) => {
+  const k = e.target.dataset?.form;
+  if (k) state.form[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+});
+
 // Mientras haya tareas de la granja corriendo, refresca la pestaña Granja cada 5 s.
 setInterval(async () => {
   const d = state.data;
   if (!d || state.tab !== "granja" || !d.lotes?.some((t) => t.approved === null)) return;
+  if (document.activeElement?.closest?.(".form")) return; // no interrumpir mientras escribe
   try { state.data = await api(`/api/overview?scope=${state.scope}`); render(); } catch {}
 }, 5000);
 </script>

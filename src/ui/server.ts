@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
-import { apply, applyOne, fileDiff, granjaReport, overview, type Scope } from "./api.ts";
+import { apply, applyOne, fileDiff, granjaReport, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 
@@ -71,12 +71,43 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, toke
   if (url.pathname === "/api/apply-one" && req.method === "POST") {
     return send(res, 200, applyOne(scope, opts.repo, path));
   }
+  if (url.pathname === "/api/granja/run" && req.method === "POST") {
+    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo para usar la granja" });
+    const repo = opts.repo;
+    // Encadenado: un error al validar o lanzar también responde (antes dejaba la petición colgada).
+    return void readJson(req)
+      .then((body) => launchGranja(repo, body as GranjaLaunch))
+      .then(
+        (out) => send(res, 200, out),
+        (e: Error) => send(res, 400, { error: e.message }),
+      );
+  }
   const m = url.pathname.match(/^\/api\/granja\/([^/]+)$/);
   if (m && req.method === "GET" && opts.repo) {
     const md = granjaReport(opts.repo, decodeURIComponent(m[1]!));
     return md === undefined ? send(res, 404, { error: "informe no encontrado" }) : send(res, 200, { markdown: md });
   }
   send(res, 404, { error: "no existe" });
+}
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((ok, fail) => {
+    let data = "";
+    req.on("data", (chunk: Buffer) => {
+      data += chunk;
+      if (data.length > 65536) {
+        fail(new Error("petición demasiado grande"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try {
+        ok(JSON.parse(data || "{}"));
+      } catch {
+        fail(new Error("JSON inválido"));
+      }
+    });
+  });
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {

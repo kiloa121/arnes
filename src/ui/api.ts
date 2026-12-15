@@ -1,8 +1,9 @@
 // Datos de la interfaz gráfica: solo lee el engine y los informes de la granja.
 // Sin HTTP aquí, para poder probarlo directamente.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { estimateTokens } from "../core/budget.ts";
 import { sync } from "../core/engine.ts";
@@ -229,4 +230,54 @@ export function applyOne(scope: Scope, repo: string | undefined, path: string) {
     backups: r.backups.length,
     skipped: skipped.map((s) => ({ path: s.path, reason: s.reason ?? "no se pudo aplicar (¿JSON ilegible?)" })),
   };
+}
+
+export interface GranjaLaunch {
+  tareas: string[];
+  implementa?: string;
+  qa?: string;
+  revisa?: string;
+  sinQa?: boolean;
+  sinRevision?: boolean;
+  intentos?: number;
+}
+
+/** Ejecutable de la granja: en el PATH o donde lo deja `cargo install`. */
+export function granjaBin(): string | undefined {
+  const exe = process.platform === "win32" ? "granja.exe" : "granja";
+  const dirs = [...(process.env.PATH ?? "").split(process.platform === "win32" ? ";" : ":"), join(homedir(), ".cargo", "bin")];
+  return dirs.map((d) => join(d, exe)).find((p) => existsSync(p));
+}
+
+/** Argumentos de `granja paralelo` (sin shell: cada valor va en su propio argumento). */
+export function granjaArgs(repo: string, l: GranjaLaunch): string[] {
+  const tareas = (Array.isArray(l.tareas) ? l.tareas : []).map((t) => String(t).trim()).filter(Boolean);
+  if (!tareas.length) throw new Error("escribe al menos una tarea");
+  const role = /^[\w.-]+(:[\w./-]+)?$/;
+  const args = ["-C", repo, "paralelo", ...tareas];
+  for (const [flag, v] of [["--implementa", l.implementa], ["--qa", l.qa], ["--revisa", l.revisa]] as const) {
+    if (!v?.trim()) continue;
+    if (!role.test(v.trim())) throw new Error(`rol inválido: ${v} (formato agente[:modelo])`);
+    args.push(flag, v.trim());
+  }
+  if (l.sinQa) args.push("--sin-qa");
+  if (l.sinRevision) args.push("--sin-revision");
+  if (l.intentos) args.push("--intentos", String(Math.max(1, Math.min(10, Math.trunc(l.intentos)))));
+  return args;
+}
+
+/** Lanza el lote en segundo plano; su avance se ve en `granjaLotes`. Log en .git/granja/ui-<fecha>.log */
+export function launchGranja(repo: string, l: GranjaLaunch): { tareas: number; log: string } {
+  const bin = granjaBin();
+  if (!bin) throw new Error("no encuentro `granja`: instálala con `cargo install --path granja` o con install.ps1");
+  const args = granjaArgs(repo, l);
+  const dir = granjaDir(repo);
+  if (!dir) throw new Error("la granja necesita un repo git");
+  mkdirSync(dir, { recursive: true });
+  const log = join(dir, `ui-${new Date().toISOString().replace(/[:.]/g, "-")}.log`);
+  const fd = openSync(log, "w");
+  spawn(bin, args, { cwd: repo, detached: true, stdio: ["ignore", fd, fd], windowsHide: true }).unref();
+  closeSync(fd);
+  const firstFlag = args.findIndex((a, i) => i > 2 && a.startsWith("--"));
+  return { tareas: (firstFlag === -1 ? args.length : firstFlag) - 3, log };
 }

@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, write
 import { request } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
-import { granjaReport, lineDiff, overview } from "../src/ui/api.ts";
+import { granjaArgs, granjaReport, lineDiff, overview } from "../src/ui/api.ts";
 import { startUi } from "../src/ui/server.ts";
 import { fixture } from "./helpers.ts";
 
@@ -91,6 +91,8 @@ test("el servidor exige token y host propio; sincroniza el repo", async () => {
     assert.ok(readdirSync(join(root, ".arnes/.state/backups")).length === 1);
     const fin = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
     assert.equal(fin.pending.length, 0, "el registro de los demás archivos sigue intacto");
+    const bad = await call(`${ui.url}api/granja/run`, { method: "POST", token: ui.token });
+    assert.equal(bad.status, 400, "sin tareas no lanza nada");
   } finally {
     ui.server.close();
   }
@@ -103,4 +105,12 @@ test("lineDiff marca añadidos y quitados con contexto", () => {
   assert.deepEqual(d.filter((l) => l.t !== " " && l.t !== "…").map((l) => l.t + l.s), ["-e", "+E"]);
   assert.equal(d[0]?.t, "…", "omite lo que está lejos del cambio");
   assert.deepEqual(lineDiff("x", "x").map((l) => l.t), ["…"]);
+});
+
+test("granjaArgs arma `granja paralelo` y rechaza entradas raras", () => {
+  assert.deepEqual(granjaArgs("/r", { tareas: ["A", " ", "B & C"], revisa: "claude:haiku", sinQa: true, intentos: 50 }), [
+    "-C", "/r", "paralelo", "A", "B & C", "--revisa", "claude:haiku", "--sin-qa", "--intentos", "10",
+  ]);
+  assert.throws(() => granjaArgs("/r", { tareas: [""] }), /al menos una tarea/);
+  assert.throws(() => granjaArgs("/r", { tareas: ["A"], qa: "copilot --borra-todo" }), /rol inválido/);
 });
