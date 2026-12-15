@@ -27,12 +27,24 @@ granja init                     # crea .arnes/granja.toml (detecta IAs instalada
 granja doctor                   # revisa que todo esté listo
 granja run "agrega validación de email al registro"
 granja run "…" --implementa claude:sonnet --qa copilot --revisa opencode --intentos 2
+granja paralelo "tarea A" "tarea B"   # varias a la vez, cada una en su rama
 granja list                     # ejecuciones anteriores
 granja informe [id]             # informe de una ejecución
 granja descartar <id>           # borra su rama y su carpeta (el informe queda)
 ```
 
 Al terminar, la granja te dice cómo ver el cambio (`git diff`), unirlo (`git merge --no-ff granja/…`) o descartarlo.
+
+## Varias tareas a la vez (y en vivo en Orca)
+
+`granja paralelo "tarea A" "tarea B" …` lanza un `granja run` por tarea, cada uno en su propia rama aislada, y al
+final resume cuántas se aprobaron. Acepta los mismos flags de roles que `run`.
+
+- **Dentro de Orca:** cada tarea se abre en una terminal de Orca del workspace actual, titulada `granja N: …`, y se
+  sigue en vivo. La terminal queda abierta al terminar para leer el resultado.
+- **Fuera de Orca** (o con `--sin-orca`): procesos en segundo plano con su log en `.git/granja/lotes/<lote>/`.
+
+El texto de cada tarea viaja en un archivo, no por la shell, así que comillas y `&` llegan intactos.
 
 ## Configuración (`.arnes/granja.toml`, y global en `~/.arnes/granja.toml`)
 
@@ -75,5 +87,5 @@ depender de `dlltool`.
 
 ## Próximo
 
-- Ejecutar cada paso en una terminal de **Orca** (`orca` CLI) para verlo en vivo.
-- Varias tareas en paralelo (cola) y TUI/GUI encima de `run.json`.
+- Seguir el lote en vivo desde `arnes ui` (hoy muestra los informes al terminar).
+- Cola con límite de tareas simultáneas.

@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use granja::config::{self, Config, Role, Roles};
 use granja::pipeline::{self, Kind, RunOptions, Step};
 use granja::report::{fmt_secs, fmt_tokens};
-use granja::{git, process};
+use granja::{git, lote, process};
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
@@ -33,26 +33,27 @@ enum Cmd {
     /// Ejecuta una tarea: implementa → verifica → QA → revisa, en bucle
     Run {
         /// Qué hay que hacer
-        #[arg(required = true, num_args = 1..)]
+        #[arg(required_unless_present = "tarea_archivo", num_args = 1..)]
         tarea: Vec<String>,
-        /// IA que implementa: agente[:modelo] (p. ej. claude:sonnet)
+        #[command(flatten)]
+        roles: RoleArgs,
+        /// Leer la tarea de un archivo (lo usa `paralelo` para no pasar el texto por la shell)
+        #[arg(long, hide = true)]
+        tarea_archivo: Option<PathBuf>,
+        /// Escribir el resultado en JSON al terminar (lo usa `paralelo`)
+        #[arg(long, hide = true)]
+        resultado: Option<PathBuf>,
+    },
+    /// Varias tareas a la vez, cada una en su rama; con Orca, cada una en una terminal visible
+    Paralelo {
+        /// Una tarea por argumento: granja paralelo "tarea A" "tarea B"
+        #[arg(required = true, num_args = 1..)]
+        tareas: Vec<String>,
+        #[command(flatten)]
+        roles: RoleArgs,
+        /// No usar terminales de Orca aunque esté disponible (procesos en segundo plano con log)
         #[arg(long)]
-        implementa: Option<String>,
-        /// IA que hace QA: agente[:modelo]
-        #[arg(long)]
-        qa: Option<String>,
-        /// IA que revisa: agente[:modelo]
-        #[arg(long)]
-        revisa: Option<String>,
-        /// Saltar QA
-        #[arg(long)]
-        sin_qa: bool,
-        /// Saltar la revisión
-        #[arg(long)]
-        sin_revision: bool,
-        /// Máximo de intentos
-        #[arg(long)]
-        intentos: Option<u32>,
+        sin_orca: bool,
     },
     /// Lista las ejecuciones anteriores de este repo
     List,
@@ -60,6 +61,70 @@ enum Cmd {
     Informe { id: Option<String> },
     /// Borra la rama y la carpeta de trabajo de una ejecución
     Descartar { id: String },
+}
+
+#[derive(clap::Args, Clone, Default)]
+struct RoleArgs {
+    /// IA que implementa: agente[:modelo] (p. ej. claude:sonnet)
+    #[arg(long)]
+    implementa: Option<String>,
+    /// IA que hace QA: agente[:modelo]
+    #[arg(long)]
+    qa: Option<String>,
+    /// IA que revisa: agente[:modelo]
+    #[arg(long)]
+    revisa: Option<String>,
+    /// Saltar QA
+    #[arg(long)]
+    sin_qa: bool,
+    /// Saltar la revisión
+    #[arg(long)]
+    sin_revision: bool,
+    /// Máximo de intentos
+    #[arg(long)]
+    intentos: Option<u32>,
+}
+
+impl RoleArgs {
+    fn resolve(&self, cfg: &Config) -> (Roles, u32) {
+        let mut roles = cfg.roles.clone();
+        if let Some(r) = &self.implementa {
+            roles.implement = Some(Role::parse(r));
+        }
+        if let Some(r) = &self.qa {
+            roles.qa = Some(Role::parse(r));
+        }
+        if let Some(r) = &self.revisa {
+            roles.review = Some(Role::parse(r));
+        }
+        if self.sin_qa {
+            roles.qa = None;
+        }
+        if self.sin_revision {
+            roles.review = None;
+        }
+        (roles, self.intentos.unwrap_or(cfg.max_attempts))
+    }
+
+    /// Los mismos flags, para reenviarlos a cada `granja run` de un lote.
+    fn to_args(&self) -> Vec<String> {
+        let mut a = Vec::new();
+        for (flag, v) in [("--implementa", &self.implementa), ("--qa", &self.qa), ("--revisa", &self.revisa)] {
+            if let Some(v) = v {
+                a.extend([flag.to_string(), v.clone()]);
+            }
+        }
+        if self.sin_qa {
+            a.push("--sin-qa".into());
+        }
+        if self.sin_revision {
+            a.push("--sin-revision".into());
+        }
+        if let Some(n) = self.intentos {
+            a.extend(["--intentos".into(), n.to_string()]);
+        }
+        a
+    }
 }
 
 const G: &str = "\x1b[32m";
@@ -86,30 +151,28 @@ fn real_main() -> Result<()> {
     match cli.cmd {
         Cmd::Init { force } => init(&repo, force),
         Cmd::Doctor => doctor(&repo),
-        Cmd::Run { tarea, implementa, qa, revisa, sin_qa, sin_revision, intentos } => {
-            let (cfg, _) = config::load(&repo)?;
-            let mut roles = cfg.roles.clone();
-            if let Some(r) = implementa {
-                roles.implement = Some(Role::parse(&r));
+        Cmd::Run { tarea, roles, tarea_archivo, resultado } => {
+            let task = match &tarea_archivo {
+                Some(f) => std::fs::read_to_string(f).with_context(|| format!("no se pudo leer {}", f.display()))?,
+                None => tarea.join(" "),
+            };
+            let out = config::load(&repo).and_then(|(cfg, _)| {
+                let (roles, max_attempts) = roles.resolve(&cfg);
+                run(&repo, &cfg, RunOptions { task, roles, max_attempts })
+            });
+            if let Some(f) = resultado {
+                let r = match &out {
+                    Ok(o) => lote::Resultado { id: Some(o.id.clone()), approved: o.approved, reason: o.reason.clone() },
+                    Err(e) => lote::Resultado { id: None, approved: false, reason: format!("error: {e:#}") },
+                };
+                std::fs::write(&f, serde_json::to_string(&r)?)?;
             }
-            if let Some(r) = qa {
-                roles.qa = Some(Role::parse(&r));
+            if !out?.approved {
+                std::process::exit(2);
             }
-            if let Some(r) = revisa {
-                roles.review = Some(Role::parse(&r));
-            }
-            if sin_qa {
-                roles.qa = None;
-            }
-            if sin_revision {
-                roles.review = None;
-            }
-            run(
-                &repo,
-                &cfg,
-                RunOptions { task: tarea.join(" "), roles, max_attempts: intentos.unwrap_or(cfg.max_attempts) },
-            )
+            Ok(())
         }
+        Cmd::Paralelo { tareas, roles, sin_orca } => paralelo(&repo, &tareas, &roles, sin_orca),
         Cmd::List => list(&repo),
         Cmd::Informe { id } => informe(&repo, id),
         Cmd::Descartar { id } => descartar(&repo, &id),
@@ -203,7 +266,7 @@ fn doctor(repo: &Path) -> Result<()> {
     Ok(())
 }
 
-fn run(repo: &Path, cfg: &Config, opts: RunOptions) -> Result<()> {
+fn run(repo: &Path, cfg: &Config, opts: RunOptions) -> Result<pipeline::Outcome> {
     println!("{B}granja{X} · {}", opts.task);
     print_roles(&opts.roles);
     if git::has_uncommitted(repo)? {
@@ -244,7 +307,42 @@ fn run(repo: &Path, cfg: &Config, opts: RunOptions) -> Result<()> {
     println!("  ver:       git diff {}...{}", &out.base[..8.min(out.base.len())], out.branch);
     println!("  unir:      git merge --no-ff {}", out.branch);
     println!("  descartar: granja descartar {}", out.id);
-    if !out.approved {
+    Ok(out)
+}
+
+fn paralelo(repo: &Path, tareas: &[String], roles: &RoleArgs, sin_orca: bool) -> Result<()> {
+    let (cfg, _) = config::load(repo)?;
+    let (r, max_attempts) = roles.resolve(&cfg);
+    print_roles(&r);
+    let orca = if sin_orca { None } else { lote::orca() };
+    let exe = std::env::current_exe()?;
+    let mut lanzadas = match lote::lanzar(repo, &exe, tareas, &roles.to_args(), orca.as_deref()) {
+        Err(e) if orca.is_some() => {
+            println!("{Y}! no se pudo usar Orca ({e:#}); sigo con procesos en segundo plano{X}");
+            lote::lanzar(repo, &exe, tareas, &roles.to_args(), None)?
+        }
+        other => other?,
+    };
+    let orca = if lanzadas.iter().any(|t| t.donde.starts_with("terminal")) { orca } else { None };
+    println!("\n{B}{} tarea(s) en paralelo{X}", lanzadas.len());
+    for t in &lanzadas {
+        println!("  → {}  {D}{}{X}", t.texto, t.donde);
+    }
+    // Tope generoso: cada intento son hasta 3 pasos de IA más checks y setup.
+    let limite = std::time::Duration::from_secs(60 * cfg.timeout_min * (u64::from(max_attempts) * 4 + 2));
+    lote::esperar(repo, &mut lanzadas, orca.as_deref(), limite, &mut |t| {
+        let r = t.fin.as_ref().unwrap();
+        let mark = if r.approved { format!("{G}✓{X}") } else { format!("{R}✗{X}") };
+        println!("{mark} {}  {D}{}{X}", t.texto, r.reason);
+    });
+    let ok = lanzadas.iter().filter(|t| t.fin.as_ref().is_some_and(|r| r.approved)).count();
+    println!("\n{B}{ok}/{} aprobada(s){X}", lanzadas.len());
+    for t in &lanzadas {
+        if let Some(id) = t.fin.as_ref().and_then(|r| r.id.as_ref()) {
+            println!("  {D}granja informe {id}{X}");
+        }
+    }
+    if ok < lanzadas.len() {
         std::process::exit(2);
     }
     Ok(())

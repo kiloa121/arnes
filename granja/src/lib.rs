@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod config;
 pub mod git;
+pub mod lote;
 pub mod pipeline;
 pub mod process;
 pub mod report;

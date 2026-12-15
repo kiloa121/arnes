@@ -39,7 +39,7 @@
 - [ ] Bucle con verificación: tras cada tarea correr gates deterministas (tests, lint) y reintentar
       con el error como contexto; firma de fallo para no repetir el mismo intento
 - [ ] Artefactos de progreso (`progress.md`, lista de features en JSON) para sesiones largas
-- [ ] Integración con Orca: worktree por tarea y workers vía `orca` CLI
+- [x] Integración con Orca: `granja paralelo` abre una terminal de Orca por tarea, cada una en su rama aislada
 
 ## Fase 3 — Interfaz gráfica
 
