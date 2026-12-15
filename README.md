@@ -82,10 +82,12 @@ desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
 ## Interfaz gráfica
 
 `arnes ui` abre un panel en el navegador con tu repo y tu config global:
-- qué falta sincronizar, y un botón para hacerlo (nunca pisa lo editado a mano);
+- qué falta sincronizar, el cambio exacto de cada archivo y botones para aplicarlo; lo editado a mano solo se
+  reemplaza si lo confirmas, y con copia previa;
 - la matriz de fidelidad: qué llega completo, con pérdida u omitido a cada IA, y por qué;
 - tus reglas, skills y agentes con su capa de origen y los tokens que ocupan;
-- el cerebro del proyecto y los informes de la granja.
+- el cerebro del proyecto, y la granja: lanzar tareas, verlas correr y leer sus informes;
+- cambiar entre tus repos (los que pasaron por `arnes sync`) sin cerrarla.
 
 Solo escucha en `127.0.0.1` y exige un token por sesión. No instala nada ni necesita build. Se cierra con Ctrl+C.
 

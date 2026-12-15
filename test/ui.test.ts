@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { rememberRepo } from "../src/core/repos.ts";
 import { test } from "node:test";
 import { granjaArgs, granjaReport, lineDiff, overview } from "../src/ui/api.ts";
 import { startUi } from "../src/ui/server.ts";
@@ -113,4 +114,27 @@ test("granjaArgs arma `granja paralelo` y rechaza entradas raras", () => {
   ]);
   assert.throws(() => granjaArgs("/r", { tareas: [""] }), /al menos una tarea/);
   assert.throws(() => granjaArgs("/r", { tareas: ["A"], qa: "copilot --borra-todo" }), /rol inválido/);
+});
+
+test("la interfaz cambia solo entre repos conocidos", async () => {
+  const prev = process.env.ARNES_HOME;
+  process.env.ARNES_HOME = fixture({});
+  const a = repo();
+  const b = repo();
+  rememberRepo(b);
+  const ui = await startUi({ repo: a, port: 0 });
+  try {
+    const sc = JSON.parse((await call(`${ui.url}api/scopes`, { token: ui.token })).body);
+    assert.deepEqual(sc.repos, [resolve(a), resolve(b)]);
+    const no = await call(`${ui.url}api/repo?path=${encodeURIComponent(fixture({}))}`, { method: "POST", token: ui.token });
+    assert.equal(no.status, 403, "ruta arbitraria rechazada");
+    const ok = await call(`${ui.url}api/repo?path=${encodeURIComponent(b)}`, { method: "POST", token: ui.token });
+    assert.equal(ok.status, 200);
+    const o = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
+    assert.equal(resolve(o.root), resolve(b));
+  } finally {
+    ui.server.close();
+    if (prev === undefined) delete process.env.ARNES_HOME;
+    else process.env.ARNES_HOME = prev;
+  }
 });

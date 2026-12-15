@@ -28,6 +28,7 @@ import type { FidelityNote } from "../core/types.ts";
 import type { PlannedChange } from "../core/writer.ts";
 import { budgetWarnings } from "../core/budget.ts";
 import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
+import { rememberRepo } from "../core/repos.ts";
 import { startUi } from "../ui/server.ts";
 
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");
@@ -193,6 +194,7 @@ function main(argv: string[]): number {
       const out = g
         ? syncGlobal({ dryRun: values["dry-run"], force: values.force, only })
         : sync(requireRoot(cwd), { dryRun: values["dry-run"], force: values.force, only });
+      if (!g && !values["dry-run"]) rememberRepo(out.harness.root); // para cambiar de repo en `arnes ui`
       if (values.quiet) return out.result?.skipped.some((s) => s.action !== "orphan") ? 1 : 0;
       console.log(c.bold(g ? "arnes sync --global" : "arnes sync") + c.dim(` · capas: ${out.harness.layers.join(" → ")}`));
       printChanges(out.changes, values.verbose, g ? "~/" : "");

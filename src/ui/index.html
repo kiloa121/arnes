@@ -28,6 +28,8 @@
   h1 { font: 600 22px/1 var(--display); letter-spacing: .04em; margin: 0; }
   h1 span { color: var(--lime); }
   .root { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; flex: 1; min-width: 200px; }
+  select { font: 13px var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 36px; padding: 0 var(--s2); max-width: 260px; }
+  select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; background: transparent; }
   .seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
@@ -99,6 +101,7 @@
     <button data-scope="repo">Repo</button>
     <button data-scope="global">Global</button>
   </div>
+  <select id="repo" aria-label="Repo" hidden></select>
   <div class="root" id="root"></div>
   <button id="reload">Recargar</button>
   <button class="primary" id="sync">Sincronizar</button>
@@ -336,7 +339,20 @@ document.addEventListener("click", async (e) => {
 
 (async () => {
   try {
-    state.repo = (await api("/api/scopes")).repo;
+    const sc = await api("/api/scopes");
+    state.repo = sc.repo;
+    const sel = $("repo");
+    if (sc.repos.length > 1) {
+      const name = (p) => p.split(/[\\/]/).filter(Boolean).pop();
+      sel.innerHTML = sc.repos.map((p) => `<option value="${esc(p)}" title="${esc(p)}" ${p === sc.repo ? "selected" : ""}>${esc(name(p))}</option>`).join("");
+      sel.hidden = false;
+      sel.onchange = async () => {
+        try {
+          state.repo = (await api(`/api/repo?path=${encodeURIComponent(sel.value)}`, { method: "POST" })).repo;
+          state.scope = "repo"; flash(""); load();
+        } catch (e) { flash(e.message, "err"); }
+      };
+    }
   } catch (e) { flash(e.message, "err"); }
   if (!state.repo) state.scope = "global";
   load();

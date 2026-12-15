@@ -4,7 +4,9 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { knownRepos } from "../core/repos.ts";
 import { apply, applyOne, fileDiff, granjaReport, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
@@ -21,8 +23,10 @@ export interface UiServer {
   token: string;
 }
 
-export function startUi(opts: UiOptions): Promise<UiServer> {
+export function startUi(initial: UiOptions): Promise<UiServer> {
   const token = randomBytes(16).toString("hex");
+  // Copia propia: el repo actual cambia al elegir otro en la interfaz.
+  const opts: UiOptions & { first?: string } = { ...initial, first: initial.repo };
   const server = createServer((req, res) => {
     try {
       handle(req, res, opts, token, server);
@@ -39,7 +43,7 @@ export function startUi(opts: UiOptions): Promise<UiServer> {
   });
 }
 
-function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, token: string, server: Server): void {
+function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions & { first?: string }, token: string, server: Server): void {
   const port = (server.address() as { port: number }).port;
   // Defensa contra DNS rebinding: solo se responde a nuestro propio host.
   if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
@@ -56,7 +60,14 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, toke
 
   const scope: Scope = url.searchParams.get("scope") === "global" ? "global" : "repo";
   if (url.pathname === "/api/scopes" && req.method === "GET") {
-    return send(res, 200, { repo: opts.repo ?? null });
+    return send(res, 200, { repo: opts.repo ?? null, repos: repoChoices(opts) });
+  }
+  if (url.pathname === "/api/repo" && req.method === "POST") {
+    const want = resolve(url.searchParams.get("path") ?? "");
+    // Solo repos conocidos (donde se hizo `arnes sync`) o el de arranque: nada de rutas arbitrarias.
+    if (!repoChoices(opts).includes(want)) return send(res, 403, { error: "ese repo no está entre los conocidos" });
+    opts.repo = want;
+    return send(res, 200, { repo: want });
   }
   if (url.pathname === "/api/overview" && req.method === "GET") {
     return send(res, 200, overview(scope, opts.repo));
@@ -88,6 +99,11 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, toke
     return md === undefined ? send(res, 404, { error: "informe no encontrado" }) : send(res, 200, { markdown: md });
   }
   send(res, 404, { error: "no existe" });
+}
+
+function repoChoices(opts: UiOptions & { first?: string }): string[] {
+  const first = opts.first ? [resolve(opts.first)] : [];
+  return [...new Set([...first, ...knownRepos()])];
 }
 
 function readJson(req: IncomingMessage): Promise<unknown> {
