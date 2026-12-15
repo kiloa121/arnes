@@ -1,0 +1,97 @@
+# arnes
+
+**Un arnés agnóstico de IA.** Escribes una sola vez tus reglas, skills, subagentes,
+comandos, servidores MCP, hooks y permisos en `.arnes/`, y `arnes sync` los
+compila al formato nativo de cada agente:
+
+| Agente | Qué genera |
+| --- | --- |
+| Claude Code | `CLAUDE.md` (→ `@AGENTS.md`), `.claude/{rules,skills,commands,agents}`, `.claude/settings.json`, `.mcp.json` |
+| OpenAI Codex | `AGENTS.md`, `.agents/skills`, `.codex/agents/*.toml`, `.codex/config.toml`, `.codex/hooks.json` |
+| OpenCode | `AGENTS.md`, `.agents/skills`, `.opencode/agents`, `opencode.json` |
+| Cursor / Grok Build | `AGENTS.md`, `.cursor/rules/*.mdc`, `.agents/skills`, `.cursor/{agents,mcp.json,hooks.json}` |
+| Antigravity CLI (ex Gemini CLI) | `AGENTS.md`, `.agents/skills`, `.agents/agents`, `.agents/mcp_config.json` |
+| GitHub Copilot | `AGENTS.md`, `.github/instructions`, `.agents/skills`, `.github/agents`, `.github/hooks`, `.mcp.json` |
+
+Cambias de IA sin reescribir nada, y un mismo perfil personal te sirve en todos tus repos.
+
+## Inicio rápido
+
+```powershell
+# Requisito: Node >= 24 (ejecuta TypeScript sin compilar)
+git clone https://github.com/kiloa121/arnes ; cd arnes ; npm install ; npm link
+
+cd C:\ruta\a\otro\repo
+arnes init                 # crea .arnes/ con una plantilla
+arnes sync --dry-run       # muestra qué generaría
+arnes sync                 # genera la config de cada agente
+arnes report               # qué se tradujo completo, con pérdida u omitido
+arnes status --exit-code   # para CI: 2 si hay algo desincronizado
+arnes doctor               # agentes instalados, validez y presupuesto de contexto
+```
+
+## Llévate tu arnés a cualquier máquina
+
+Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos.
+
+```powershell
+git clone https://github.com/kiloa121/arnes ; cd arnes ; npm install ; npm link
+arnes update --profile base     # descarga las skills de terceros fijadas en sources.yaml
+```
+
+El perfil `base` (lo hereda todo `arnes init`) trae:
+- [obra/superpowers](https://github.com/obra/superpowers): metodología base (brainstorming, planes, TDD, debugging, review…)
+- [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills): React/Next.js, diseño web, despliegue en Vercel
+
+Las skills de terceros no se copian al repo: `profiles/base/sources.yaml` fija el repo y
+el commit, y `arnes update` las restaura. Así respetas a los autores y el repo queda liviano.
+
+## Perfiles: tus reglas en todos los repos
+
+```powershell
+arnes profile new dotnet            # profiles/dotnet/ en este repo (--local: solo esta máquina)
+arnes init --profile base --profile dotnet
+```
+
+Un repo puede heredar varios perfiles (`extends: [personal, dotnet]`). La capa del
+repo gana por id, puede quitar cosas heredadas (`disable:`) y los `deny` de
+permisos nunca se pueden quitar desde abajo.
+
+## Skills desde GitHub
+
+```powershell
+arnes add obra/superpowers --list                 # ver qué trae, sin instalar
+arnes add obra/superpowers --profile superpowers  # instalar en un perfil global
+arnes add anthropics/skills --skill pdf,xlsx      # solo algunas, al repo actual
+arnes update --profile superpowers                # traer la última versión
+```
+
+- Funciona con cualquier repo git que tenga carpetas con `SKILL.md`.
+- No ejecuta nada del repo descargado y conserva la licencia del autor.
+- Avisa cuando un skill trae scripts, para que los revises antes de usarlo.
+- `update` no pisa las skills que editaste localmente.
+- Las skills importadas quedan disponibles para todas tus IAs al hacer `arnes sync`.
+
+## Garantías
+
+- **Nunca pisa lo que no es suyo.** Cada archivo generado queda registrado con su
+  hash en `.arnes/generated.json`. Si alguien lo edita a mano o ya existía, `sync`
+  lo deja intacto y avisa. Con `--force` lo reemplaza, pero antes guarda una copia
+  en `.arnes/.state/backups/`.
+- **No pierde nada en silencio.** Si un agente no soporta algo (p. ej. hooks en
+  OpenCode), `arnes report` lo marca como *con pérdida* u *omitido* y explica por qué.
+- **Determinista.** La misma entrada produce siempre la misma salida; `status` sirve como gate de CI.
+
+## Documentación
+
+- [docs/CONFIG.md](docs/CONFIG.md): referencia de `.arnes/`
+- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): diseño, decisiones y su porqué
+- [docs/ROADMAP.md](docs/ROADMAP.md): fases siguientes (import, `arnes run`, GUI, Orca)
+- [examples/basico](examples/basico/.arnes): ejemplo con todas las piezas
+
+## Desarrollo
+
+```powershell
+npm run check     # typecheck + tests
+npm run arnes -- sync -C examples/basico --dry-run
+```

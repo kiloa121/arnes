@@ -1,0 +1,33 @@
+version: 1
+targets: [claude, codex, opencode, cursor, antigravity, copilot]
+
+models:
+  rapido:
+    claude: haiku
+    codex: gpt-5.5-mini
+    opencode: opencode/deepseek-v4.1-flash-free
+    antigravity: flash
+
+mcp:
+  context7:
+    url: https://mcp.context7.com/mcp
+    headers:
+      CONTEXT7_API_KEY: ${CONTEXT7_API_KEY}
+  filesystem:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "."]
+
+hooks:
+  - id: format
+    event: post-tool
+    matcher: edit
+    command: npm run format --silent
+  - id: guard-shell
+    event: pre-tool
+    matcher: bash
+    command: node scripts/guard.mjs
+
+permissions:
+  allow: ["bash(npm test*)", "bash(git status*)"]
+  ask: ["bash(git push*)"]
+  deny: ["read(.env)", "read(.env.*)", "bash(rm -rf*)"]

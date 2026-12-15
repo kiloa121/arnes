@@ -1,0 +1,26 @@
+# >>> arnes: skills importadas, se restauran con `arnes update` (no editar este bloque) >>>
+/skills/brainstorming/
+/skills/deploy-to-vercel/
+/skills/diagnosing-superpowers/
+/skills/dispatching-parallel-agents/
+/skills/executing-plans/
+/skills/finishing-a-development-branch/
+/skills/receiving-code-review/
+/skills/requesting-code-review/
+/skills/subagent-driven-development/
+/skills/systematic-debugging/
+/skills/test-driven-development/
+/skills/using-git-worktrees/
+/skills/using-superpowers/
+/skills/vercel-cli-with-tokens/
+/skills/vercel-composition-patterns/
+/skills/vercel-optimize/
+/skills/vercel-react-best-practices/
+/skills/vercel-react-native-skills/
+/skills/vercel-react-view-transitions/
+/skills/verification-before-completion/
+/skills/web-design-guidelines/
+/skills/writing-guidelines/
+/skills/writing-plans/
+/skills/writing-skills/
+# <<< arnes: skills importadas, se restauran con `arnes update` <<<

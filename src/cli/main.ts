@@ -1,0 +1,345 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { ADAPTERS } from "../adapters/index.ts";
+import { build, sync } from "../core/engine.ts";
+import {
+  bundledProfilesDir,
+  findProfile,
+  findRepoRoot,
+  HARNESS_DIR,
+  HarnessError,
+  listProfiles,
+  profilesDir,
+} from "../core/loader.ts";
+import { TARGET_IDS, type TargetId } from "../core/schema.ts";
+import type { FidelityNote } from "../core/types.ts";
+import type { PlannedChange } from "../core/writer.ts";
+import { budgetWarnings } from "../core/budget.ts";
+import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
+
+const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");
+
+const HELP = `arnes — una sola fuente de configuración para todos tus agentes de IA
+
+Uso: arnes <comando> [opciones]
+
+Comandos:
+  init [--profile <p>] [--no-base]  Crea .arnes/ (hereda el perfil "base" si existe)
+  sync [--dry-run] [--force]    Genera la config nativa de cada agente
+  status [--exit-code]          Muestra qué cambiaría y si hay ediciones manuales
+  report                        Matriz de fidelidad: qué se tradujo completo, con pérdida u omitido
+  doctor                        Revisa agentes instalados, validez y presupuesto de contexto
+  profile list | new <p> [--local]  Perfiles (en el repo de arnes, o solo esta máquina)
+
+Skills desde GitHub (o cualquier repo git):
+  add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>] [--list] [--force]
+                                Importa skills al .arnes del repo o a un perfil
+  update [owner/repo] [--profile <p>]  Actualiza lo importado (respeta ediciones locales)
+  sources [--profile <p>]       Lista los orígenes importados
+
+Opciones comunes:
+  -t, --target <id>   Limitar a uno o varios agentes (${TARGET_IDS.join(", ")})
+  -C, --cwd <ruta>    Ejecutar como si estuvieras en <ruta>
+`;
+
+const c = {
+  green: (s: string) => `\x1b[32m${s}\x1b[0m`,
+  yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
+  red: (s: string) => `\x1b[31m${s}\x1b[0m`,
+  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+  bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
+};
+
+const ACTION_LABEL: Record<PlannedChange["action"], string> = {
+  create: c.green("+ crear     "),
+  update: c.green("~ actualizar"),
+  unchanged: c.dim("= igual     "),
+  adopt: c.dim("= adoptar   "),
+  drift: c.yellow("! editado   "),
+  conflict: c.red("! ajeno     "),
+  delete: c.yellow("- borrar    "),
+  orphan: c.yellow("? huérfano  "),
+};
+
+function printChanges(changes: PlannedChange[], verbose = false): void {
+  for (const ch of changes) {
+    if (!verbose && (ch.action === "unchanged" || ch.action === "adopt")) continue;
+    console.log(`  ${ACTION_LABEL[ch.action]} ${ch.path}`);
+  }
+  const blocked = changes.filter((x) => x.action === "drift" || x.action === "conflict");
+  if (blocked.length) {
+    console.log(
+      c.yellow(
+        `\n  ${blocked.length} archivo(s) con cambios que no son del arnés. ` +
+          `Pasa el cambio a .arnes/ o usa --force (se guarda copia en .arnes/.state/backups).`,
+      ),
+    );
+  }
+}
+
+function summarizeNotes(notes: FidelityNote[]): void {
+  const lossy = notes.filter((n) => n.fidelity !== "full");
+  if (!lossy.length) return;
+  console.log(c.dim(`\n  ${lossy.length} traducción(es) con pérdida u omitidas — ver \`arnes report\``));
+}
+
+function requireRoot(cwd: string): string {
+  const root = findRepoRoot(cwd);
+  if (!root) throw new HarnessError(`no hay ${HARNESS_DIR}/ aquí ni en carpetas superiores. Ejecuta \`arnes init\`.`);
+  return root;
+}
+
+function main(argv: string[]): number {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    allowNegative: true,
+    options: {
+      target: { type: "string", short: "t", multiple: true },
+      cwd: { type: "string", short: "C" },
+      "dry-run": { type: "boolean" },
+      force: { type: "boolean" },
+      "exit-code": { type: "boolean" },
+      profile: { type: "string", multiple: true },
+      skill: { type: "string", multiple: true },
+      list: { type: "boolean" },
+      base: { type: "boolean", default: true },
+      local: { type: "boolean" },
+      verbose: { type: "boolean", short: "v" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  const [cmd, ...rest] = positionals;
+  const cwd = resolve(values.cwd ?? process.cwd());
+  const only = (values.target ?? []).flatMap((t) => t.split(",")) as TargetId[];
+  for (const t of only) {
+    if (!TARGET_IDS.includes(t)) throw new HarnessError(`agente desconocido: ${t}`);
+  }
+
+  if (!cmd || values.help) {
+    console.log(HELP);
+    return 0;
+  }
+
+  switch (cmd) {
+    case "init": {
+      const dest = join(cwd, HARNESS_DIR);
+      if (existsSync(dest)) throw new HarnessError(`${dest} ya existe`);
+      cpSync(join(TEMPLATES, "repo"), dest, { recursive: true });
+      // Por defecto se hereda el perfil `base` si existe (--no-base para evitarlo).
+      const profiles = values.profile?.length ? values.profile : values.base && findProfile("base") ? ["base"] : [];
+      for (const p of profiles) {
+        if (!findProfile(p)) console.log(c.yellow(`! el perfil "${p}" no existe todavía (arnes profile new ${p})`));
+      }
+      if (profiles.length) {
+        const cfg = join(dest, "arnes.yaml");
+        const txt = readFileSync(cfg, "utf8").replace(/^extends: \[\]$/m, `extends: [${profiles.join(", ")}]`);
+        writeFileSync(cfg, txt);
+        console.log(c.dim(`  hereda: ${profiles.join(", ")}`));
+      }
+      console.log(`${c.green("✓")} creado ${HARNESS_DIR}/ — edita ${HARNESS_DIR}/arnes.yaml y ejecuta \`arnes sync\``);
+      return 0;
+    }
+
+    case "sync": {
+      const root = requireRoot(cwd);
+      const out = sync(root, { dryRun: values["dry-run"], force: values.force, only });
+      console.log(c.bold(`arnes sync`) + c.dim(` · capas: ${out.harness.layers.join(" → ")}`));
+      printChanges(out.changes, values.verbose);
+      if (out.result) {
+        console.log(
+          `\n${c.green("✓")} ${out.result.written.length} escrito(s), ${out.result.deleted.length} borrado(s), ` +
+            `${out.result.skipped.length} omitido(s)`,
+        );
+      } else {
+        console.log(c.dim("\n(simulación: no se escribió nada)"));
+      }
+      summarizeNotes(out.notes);
+      return out.result?.skipped.some((s) => s.action !== "orphan") ? 1 : 0;
+    }
+
+    case "status": {
+      const root = requireRoot(cwd);
+      const out = sync(root, { dryRun: true, only });
+      const pending = out.changes.filter((x) => x.action !== "unchanged");
+      if (!pending.length) {
+        console.log(`${c.green("✓")} todo sincronizado (${out.files.length} archivos)`);
+        return 0;
+      }
+      printChanges(pending, true);
+      return values["exit-code"] ? 2 : 0;
+    }
+
+    case "report": {
+      const root = requireRoot(cwd);
+      const out = build(root, only);
+      const byTarget = new Map<string, FidelityNote[]>();
+      for (const n of out.notes) byTarget.set(n.target, [...(byTarget.get(n.target) ?? []), n]);
+      const icon = { full: c.green("✓"), lossy: c.yellow("◐"), skipped: c.red("✗") };
+      for (const [t, notes] of byTarget) {
+        console.log(c.bold(`\n${ADAPTERS[t as TargetId].name}`));
+        for (const n of notes) {
+          if (n.fidelity === "full" && !values.verbose) continue;
+          console.log(`  ${icon[n.fidelity]} ${n.feature}/${n.item}${n.reason ? c.dim(" — " + n.reason) : ""}`);
+        }
+        const full = notes.filter((n) => n.fidelity === "full").length;
+        console.log(c.dim(`  ${full}/${notes.length} completos`));
+      }
+      return 0;
+    }
+
+    case "doctor": {
+      let problems = 0;
+      console.log(c.bold("Agentes instalados"));
+      for (const a of Object.values(ADAPTERS)) {
+        const found = a.binaries.map(which).find(Boolean);
+        console.log(`  ${found ? c.green("✓") : c.dim("·")} ${a.name.padEnd(20)} ${c.dim(found ?? "no encontrado")}`);
+      }
+      const root = findRepoRoot(cwd);
+      if (!root) {
+        console.log(c.yellow(`\nNo hay ${HARNESS_DIR}/ en este repo.`));
+        return 0;
+      }
+      console.log(c.bold("\nConfiguración"));
+      const out = build(root, only);
+      console.log(`  ${c.green("✓")} válida · capas: ${out.harness.layers.join(" → ")}`);
+      console.log(
+        c.dim(
+          `    ${out.harness.rules.length} reglas · ${out.harness.skills.length} skills · ${out.harness.agents.length} agentes · ` +
+            `${out.harness.commands.length} comandos · ${out.harness.mcp.length} MCP · ${out.harness.hooks.length} hooks`,
+        ),
+      );
+      const warnings = budgetWarnings(out.harness, out.files);
+      console.log(c.bold("\nPresupuesto de contexto"));
+      if (!warnings.length) console.log(`  ${c.green("✓")} dentro de lo recomendado`);
+      for (const w of warnings) {
+        problems++;
+        console.log(`  ${c.yellow("!")} ${w}`);
+      }
+      return problems && values["exit-code"] ? 2 : 0;
+    }
+
+    case "profile": {
+      const [sub, name] = rest;
+      if (sub === "list" || !sub) {
+        const all = listProfiles();
+        if (!all.length) console.log(c.dim("(sin perfiles)"));
+        for (const p of all) {
+          const where = p.bundled ? "repo de arnes (se versiona)" : "solo esta máquina";
+          console.log(`${p.name.padEnd(20)} ${c.dim(where.padEnd(28))} ${c.dim(p.dir)}`);
+        }
+        return 0;
+      }
+      if (sub === "new" && name) {
+        // Por defecto en el repo de arnes (viaja contigo); --local para solo esta máquina.
+        const dir = values.local ? profilesDir() : bundledProfilesDir();
+        const dest = join(dir, name);
+        if (findProfile(name)) throw new HarnessError(`el perfil ${name} ya existe`);
+        mkdirSync(dir, { recursive: true });
+        cpSync(join(TEMPLATES, "profile"), dest, { recursive: true });
+        console.log(`${c.green("✓")} perfil creado en ${dest}`);
+        return 0;
+      }
+      throw new HarnessError("uso: arnes profile list | new <nombre>");
+    }
+
+    case "add": {
+      const spec = rest[0];
+      if (!spec) throw new HarnessError("uso: arnes add <owner/repo|url> [--skill a,b] [--profile p] [--list]");
+      if (values.list) {
+        const info = listSource(spec);
+        console.log(c.bold(`${info.key}`) + c.dim(` @ ${info.commit.slice(0, 7)} · licencia: ${info.license ?? "?"}`));
+        for (const s of info.skills) {
+          const mark = s.error ? c.red("✗") : c.green("•");
+          console.log(`  ${mark} ${s.name.padEnd(34)} ${c.dim(s.error ?? truncate(s.description, 90))}`);
+        }
+        return 0;
+      }
+      const { dir, label, profile } = layerTarget(cwd, values.profile?.[0]);
+      const only = (values.skill ?? []).flatMap((x) => x.split(",")).filter(Boolean);
+      // En perfiles no se versionan las skills de terceros (se restauran con update).
+      printAdd(addFromSource(dir, spec, { only, force: values.force, vendor: !profile }), label);
+      return 0;
+    }
+
+    case "update": {
+      const { dir, label } = layerTarget(cwd, values.profile?.[0]);
+      const results = updateSources(dir, rest[0], values.force);
+      if (!results.length) console.log(c.dim("(no hay orígenes importados)"));
+      for (const r of results) printAdd(r, label);
+      return 0;
+    }
+
+    case "sources": {
+      const { dir, label } = layerTarget(cwd, values.profile?.[0]);
+      const { sources } = readSources(dir);
+      const entries = Object.entries(sources);
+      if (!entries.length) console.log(c.dim(`(sin orígenes en ${label})`));
+      for (const [k, r] of entries) {
+        console.log(`${c.bold(k)} ${c.dim(`@ ${r.commit.slice(0, 7)} · ${r.license ?? "?"} · ${r.updated}`)}`);
+        console.log(c.dim(`  ${Object.keys(r.skills).join(", ")}`));
+      }
+      return 0;
+    }
+
+    default:
+      throw new HarnessError(`comando desconocido: ${cmd}\n\n${HELP}`);
+  }
+}
+
+function truncate(s: string, n: number): string {
+  const one = s.replace(/\s+/g, " ").trim();
+  return one.length > n ? one.slice(0, n - 1) + "…" : one;
+}
+
+/** Capa destino: perfil global (--profile) o el .arnes del repo actual. */
+function layerTarget(cwd: string, profile?: string): { dir: string; label: string; profile?: boolean } {
+  if (profile) {
+    return { dir: findProfile(profile) ?? join(bundledProfilesDir(), profile), label: `perfil ${profile}`, profile: true };
+  }
+  const root = requireRoot(cwd);
+  return { dir: join(root, HARNESS_DIR), label: `${HARNESS_DIR}/ del repo` };
+}
+
+function printAdd(r: AddResult, label: string): void {
+  console.log(c.bold(`${r.key}`) + c.dim(` @ ${r.commit.slice(0, 7)} · licencia: ${r.license ?? "?"} → ${label}`));
+  for (const s of r.added) console.log(`  ${c.green("+")} ${s.name}`);
+  for (const s of r.skipped) console.log(`  ${c.yellow("·")} ${s.name} ${c.dim("— " + s.reason)}`);
+  const withScripts = r.added.filter((s) => s.scripts.length);
+  if (withScripts.length) {
+    console.log(
+      c.yellow(`\n  Revisa antes de usar: ${withScripts.length} skill(s) traen scripts que la IA podría ejecutar:`),
+    );
+    for (const s of withScripts) {
+      const shown = s.scripts.length > 6 ? `${s.scripts.slice(0, 5).join(", ")} … (+${s.scripts.length - 5})` : s.scripts.join(", ");
+      console.log(c.dim(`    ${s.name}: ${shown}`));
+    }
+  }
+  if (r.added.length) console.log(c.dim("\n  Ejecuta `arnes sync` en tus repos para generarlas en cada IA."));
+}
+
+function which(bin: string): string | undefined {
+  try {
+    const cmd = process.platform === "win32" ? "where" : "which";
+    return execFileSync(cmd, [bin], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .split(/\r?\n/)[0]
+      ?.trim();
+  } catch {
+    return undefined;
+  }
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (e) {
+  if (e instanceof HarnessError) {
+    console.error(c.red("error: ") + e.message);
+    process.exitCode = 1;
+  } else {
+    throw e;
+  }
+}

@@ -1,0 +1,38 @@
+# Skills importadas con `arnes add`. Lo mantiene arnes; `arnes update` las actualiza.
+vendor: false
+sources:
+  obra/superpowers:
+    url: https://github.com/obra/superpowers.git
+    commit: 522986dabe61efd8bee711a6ffe30df679cf6195
+    license: MIT
+    updated: 2026-12-15
+    skills:
+      brainstorming: 116bc789745faea07f7cab8ef0dcd9a86992a6399f23105ee964cd115840b6ba
+      diagnosing-superpowers: 9bdc25a9a2d6f6a6361e87c67fea653f3d0697faef42e330fe4347188bb137b3
+      dispatching-parallel-agents: 8adea65ab5b67b5323b6631a432976a4f2c357c888cd988a79c35113d7c87cb3
+      executing-plans: 8b4f40c297632702524690a51359aaae692cdc88ff1312ee65bc62a863ab705d
+      finishing-a-development-branch: 286f2af38def89daac85d18abc04d837a2655c4a23d6bad065a8111c821a03f3
+      receiving-code-review: 052cb3fa4588d6342c5ef7a112b21cb032dbd7a42f8ecd4617315fced167e367
+      requesting-code-review: 8e6985332748fa4978ce105aa9af9547d93ed1472f7a2f489b91e41c8ecb9213
+      subagent-driven-development: 626a6e8ae63ef218b1ec0001c1524f49f380572168693444c8fecf9120679f60
+      systematic-debugging: 0cdc49483793d5c7bb3edf8731ecffabf330792813ca068a6dee86254deb6b39
+      test-driven-development: 0c11032622b21f12e0a61e795a62d5597b8ce9c407933f0c73c4f372aef8c9d7
+      using-git-worktrees: 166b0902ed3dcb756d0605ad6bf5a49551d7699e6f0259da216fe979c502ec64
+      using-superpowers: 836a3a1426dd15562c8df1196728a411e36c177732206553d1ffb969653835ef
+      verification-before-completion: 5e4a9eaf597d40c8de51b2c764438394e6a61d2682d6b48ad69f733662a13815
+      writing-plans: 8474a662c02b66c6f1d331f60ff9a8a7e9a2c51d0b5402f6925077b376ab50d9
+      writing-skills: 3847a406291fffc2706b1ea27c1c01bc44d42e2535cd6e4b52b45dd95edba27e
+  vercel-labs/agent-skills:
+    url: https://github.com/vercel-labs/agent-skills.git
+    commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
+    updated: 2026-12-15
+    skills:
+      deploy-to-vercel: 30db6f4baaf0658a807fdfc7f9826f65631f7794926c5adb4116dddfc0649c11
+      vercel-cli-with-tokens: c84244bc0d84da8e684bede5cf50d30f665b4e837859b0059d5c70804f8dc915
+      vercel-composition-patterns: c37b6cf34f71017fb1069e8fef2a739d28d65db9487d12d7ed47cc567dee220e
+      vercel-optimize: 7e07cebcbcbf2d7085c007d42f1d382d64cde06178ab2c423f1f3c59ac2d0067
+      vercel-react-best-practices: 46266005f9c1b651e48848db48bcd08f96c2c59152ab4683983b22cf3ab57846
+      vercel-react-native-skills: 259ae0c016d343248e87fbf5635971e0aec292b5e72c721ebd42679d73d36287
+      vercel-react-view-transitions: bb22b12c3cd8f607ca53094bf7baf67ea9d97a7e155be0979896ad4466d4c268
+      web-design-guidelines: 525df11a9ac86a86f7dea7ff3dffa04054c3f90f4b32f830f56ed0e48c2b4b28
+      writing-guidelines: d69d50fa1e1d3a786f9cd68ad177fc33b399c8b7080616df107c60a1aedd5c69

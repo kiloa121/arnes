@@ -1,0 +1,6 @@
+version: 1
+targets: [claude, codex, opencode]
+gitignore: false
+permissions:
+  allow: ["bash(npm test*)", "bash(npm run check*)", "bash(node src/cli/main.ts*)"]
+  deny: ["read(.env)", "read(.env.*)", "bash(rm -rf*)", "bash(git push --force*)"]

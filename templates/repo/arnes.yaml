@@ -1,0 +1,32 @@
+# Configuración del arnés para este repo. Documentación: docs/CONFIG.md
+version: 1
+
+# Perfiles globales a heredar (~/.arnes/profiles/<nombre>) o rutas relativas.
+extends: []
+
+# Agentes para los que se genera configuración. Quita los que no uses.
+targets: [claude, codex, opencode, cursor, antigravity, copilot]
+
+# true  -> los archivos generados van a un bloque gestionado de .gitignore
+# false -> se versionan (útil si el equipo no usa arnes)
+gitignore: false
+
+# Servidores MCP (stdio con `command` o http con `url`).
+mcp: {}
+#  context7:
+#    url: https://mcp.context7.com/mcp
+
+# Hooks canónicos: session-start | prompt-submit | pre-tool | post-tool | stop | session-end
+hooks: []
+#  - id: format
+#    event: post-tool
+#    matcher: edit
+#    command: npm run format
+
+# Permisos canónicos: herramienta(argumento). deny siempre gana.
+permissions:
+  deny:
+    - "read(.env)"
+    - "read(.env.*)"
+    - "bash(rm -rf*)"
+    - "bash(git push --force*)"
