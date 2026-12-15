@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="arnes-token" content="__TOKEN__">
+<title>arnes</title>
+<style>
+  :root {
+    --bg: #111312; --panel: #181b19; --line: #2a2f2c; --text: #e6e9e4; --muted: #8d958f;
+    --lime: #b5e550; --amber: #e8b54a; --red: #ef6b5b;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", sans-serif;
+    --body: "Segoe UI Variable Text", "Aptos", "Helvetica Neue", sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 14px/1.5 var(--body); color: var(--text);
+    background: radial-gradient(1200px 500px at 85% -10%, #1d2419 0%, transparent 60%), var(--bg);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4);
+    padding: var(--s4) var(--s6); border-bottom: 1px solid var(--line);
+  }
+  h1 { font: 600 22px/1 var(--display); letter-spacing: .04em; margin: 0; }
+  h1 span { color: var(--lime); }
+  .root { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; flex: 1; min-width: 200px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; }
+  .seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+  button {
+    font: 500 13px var(--body); color: var(--muted); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: var(--s2) var(--s4); min-height: 36px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { color: var(--text); border-color: #3b423e; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--lime); color: #142006; border-color: var(--lime); font-weight: 600; }
+  button.primary:hover:not(:disabled) { color: #142006; filter: brightness(1.08); }
+  nav { display: flex; gap: var(--s1); padding: 0 var(--s6); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: var(--s3) var(--s3); }
+  nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--lime); }
+  .count { font: 11px var(--mono); margin-left: var(--s1); padding: 0 6px; border-radius: 4px; background: var(--line); }
+  main { padding: var(--s5) var(--s6) var(--s6); max-width: 1280px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s3); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s4); }
+  .card b { display: block; font: 600 28px/1.1 var(--display); }
+  .card small { color: var(--muted); }
+  h2 { font: 600 15px var(--display); letter-spacing: .03em; margin: var(--s6) 0 var(--s3); color: var(--muted); text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
+  td { padding: var(--s2) var(--s3); border-bottom: 1px solid #1f2421; vertical-align: top; }
+  tr:hover td { background: #161a17; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .full { color: var(--lime); } .lossy { color: var(--amber); } .skipped { color: var(--red); }
+  .tag { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+  .chain { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .chain .tag:last-child { color: var(--lime); border-color: #3e5320; }
+  input[type=search] {
+    width: min(360px, 100%); font: 13px var(--body); color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: var(--s2) var(--s3); min-height: 36px; margin-bottom: var(--s3);
+  }
+  .empty { color: var(--muted); padding: var(--s6) 0; }
+  .msg { margin: 0 var(--s6); padding: var(--s3) var(--s4); border-radius: 6px; border: 1px solid var(--line); }
+  .msg.ok { border-color: #3e5320; } .msg.err { border-color: #6b2c25; color: #f3b1a8; }
+  pre { white-space: pre-wrap; font: 12px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s4); }
+  .legend { display: flex; gap: var(--s4); color: var(--muted); font-size: 12px; margin-bottom: var(--s3); }
+  @media (max-width: 700px) { header, nav, main { padding-left: var(--s4); padding-right: var(--s4); } }
+  @media (prefers-reduced-motion: no-preference) { nav button, button { transition: color .15s, border-color .15s, background .15s; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>arnes<span>.</span></h1>
+  <div class="seg" role="group" aria-label="Ámbito">
+    <button data-scope="repo">Repo</button>
+    <button data-scope="global">Global</button>
+  </div>
+  <div class="root" id="root"></div>
+  <button id="reload">Recargar</button>
+  <button class="primary" id="sync">Sincronizar</button>
+</header>
+<div id="msg" role="status" aria-live="polite"></div>
+<nav role="tablist" id="tabs"></nav>
+<main id="view"><p class="empty">Cargando…</p></main>
+
+<script>
+const TOKEN = document.querySelector('meta[name="arnes-token"]').content;
+const TARGET_NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", antigravity: "Antigravity", copilot: "Copilot" };
+const FID = { full: ["✓", "completo"], lossy: ["◐", "con pérdida"], skipped: ["✗", "omitido"] };
+const ACTION = { create: "crear", update: "actualizar", delete: "borrar", conflict: "conflicto", orphan: "huérfano", unmerge: "quitar" };
+const state = { scope: "repo", tab: "resumen", data: null, repo: null, filter: "" };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = (id) => document.getElementById(id);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "x-arnes-token": TOKEN } });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+function flash(text, kind = "ok") {
+  $("msg").innerHTML = text ? `<p class="msg ${kind}">${esc(text)}</p>` : "";
+}
+
+async function load() {
+  $("view").innerHTML = '<p class="empty">Cargando…</p>';
+  try {
+    state.data = await api(`/api/overview?scope=${state.scope}`);
+    render();
+  } catch (e) {
+    state.data = null;
+    $("view").innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+    $("sync").disabled = true;
+  }
+}
+
+function tabs() {
+  const d = state.data;
+  const list = [["resumen", "Resumen"], ["pendiente", "Pendiente", d.pending.length], ["fidelidad", "Fidelidad"], ["contenido", "Contenido", d.items.length]];
+  if (d.scope === "repo") list.push(["cerebro", "Cerebro"], ["granja", "Granja", d.granja.length]);
+  if (!list.some(([id]) => id === state.tab)) state.tab = "resumen";
+  $("tabs").innerHTML = list.map(([id, label, n]) =>
+    `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}">${label}${n !== undefined ? `<span class="count">${n}</span>` : ""}</button>`).join("");
+}
+
+function render() {
+  const d = state.data;
+  document.querySelectorAll("[data-scope]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.scope === state.scope));
+  $("root").textContent = d.root;
+  $("sync").disabled = !d.pending.length;
+  $("sync").textContent = d.pending.length ? `Sincronizar (${d.pending.length})` : "Sincronizado";
+  tabs();
+  $("view").innerHTML = VIEWS[state.tab](d);
+  const f = $("filter");
+  if (f) { f.value = state.filter; f.oninput = () => { state.filter = f.value; $("rows").innerHTML = contentRows(state.data); }; }
+}
+
+const VIEWS = {
+  resumen(d) {
+    const kinds = (k) => d.items.filter((i) => i.kind === k).length;
+    const lossy = d.notes.filter((n) => n.fidelity !== "full").length;
+    const card = (n, label) => `<div class="card"><b>${n}</b><small>${label}</small></div>`;
+    return `
+      <div class="grid">
+        ${card(d.pending.length, d.pending.length ? "cambios pendientes" : "todo sincronizado")}
+        ${card(d.files, "archivos generados")}
+        ${card(kinds("rule"), "reglas")}${card(kinds("skill"), "skills")}${card(kinds("agent"), "agentes")}
+        ${card(d.mcp.length, "servidores MCP")}
+        ${card(lossy, "traducciones con pérdida")}
+        ${card(d.guardian.enabled ? d.guardian.rules : "off", "reglas del guardián")}
+      </div>
+      <h2>Capas (de general a específica)</h2>
+      <div class="chain">${d.layers.map((l) => `<span class="tag">${esc(l)}</span>`).join('<span class="muted">→</span>')}</div>
+      <h2>IAs destino</h2>
+      <div class="chain">${d.targets.map((t) => `<span class="tag">${esc(TARGET_NAMES[t] || t)}</span>`).join("")}</div>
+      <h2>Permisos</h2>
+      <table><tr><th>Tipo</th><th>Patrones</th></tr>
+        ${["deny", "ask", "allow"].map((k) => `<tr><td>${k}</td><td class="mono">${d.permissions[k].map(esc).join("<br>") || '<span class="muted">—</span>'}</td></tr>`).join("")}
+      </table>`;
+  },
+  pendiente(d) {
+    if (!d.pending.length) return '<p class="empty">Todo sincronizado. Nada que escribir.</p>';
+    return `<table><tr><th>Acción</th><th>Archivo</th><th>Motivo</th></tr>
+      ${d.pending.map((c) => `<tr><td>${esc(ACTION[c.action] || c.action)}</td><td class="mono">${esc(c.path)}</td><td class="muted">${esc(c.reason)}</td></tr>`).join("")}
+    </table>
+    <p class="muted">"Sincronizar" nunca pisa archivos editados a mano: los deja como conflicto (para forzar, usa <span class="mono">arnes sync --force</span>, que guarda copia).</p>`;
+  },
+  fidelidad(d) {
+    const rows = new Map();
+    for (const n of d.notes) {
+      const key = `${n.feature}/${n.item}`;
+      if (!rows.has(key)) rows.set(key, {});
+      rows.get(key)[n.target] = n;
+    }
+    const targets = d.targets;
+    const cell = (n) => n ? `<td class="${n.fidelity}" title="${esc(FID[n.fidelity][1] + (n.reason ? ": " + n.reason : ""))}">${FID[n.fidelity][0]} <span class="muted">${n.fidelity === "full" ? "" : esc(FID[n.fidelity][1])}</span></td>` : '<td class="muted">—</td>';
+    return `<div class="legend"><span class="full">✓ completo</span><span class="lossy">◐ con pérdida</span><span class="skipped">✗ omitido</span><span>Pasa el cursor para ver el motivo.</span></div>
+      <table><tr><th>Elemento</th>${targets.map((t) => `<th>${esc(TARGET_NAMES[t] || t)}</th>`).join("")}</tr>
+      ${[...rows].sort(([a], [b]) => a.localeCompare(b)).map(([k, by]) => `<tr><td class="mono">${esc(k)}</td>${targets.map((t) => cell(by[t])).join("")}</tr>`).join("")}
+      </table>`;
+  },
+  contenido(d) {
+    return `<input type="search" id="filter" placeholder="Filtrar por nombre, capa o descripción" aria-label="Filtrar">
+      <table><thead><tr><th>Tipo</th><th>Nombre</th><th>Capa</th><th title="Tokens aproximados que ocupa siempre en contexto">Tokens</th><th>Descripción</th></tr></thead>
+      <tbody id="rows">${contentRows(d)}</tbody></table>
+      <p class="muted">Tokens: de las skills cuenta solo la descripción (el resto se carga al usarla); de reglas y agentes, el texto entero.</p>`;
+  },
+  cerebro(d) {
+    const b = d.brain;
+    if (!b || !b.present) return '<p class="empty">Este repo no tiene cerebro. Créalo con <span class="mono">arnes brain init</span>.</p>';
+    const open = b.tasks.filter((t) => t.status !== "done");
+    const notes = (kind) => b.notes.filter((n) => n.kind === kind);
+    const list = (ns) => ns.length ? `<table>${ns.map((n) => `<tr><td class="mono muted">${esc(n.date || "")}</td><td>${esc(n.title)}${n.summary ? `<br><span class="muted">${esc(n.summary)}</span>` : ""}</td><td><span class="tag">${esc(n.layer)}</span></td></tr>`).join("")}</table>` : '<p class="muted">Nada aún.</p>';
+    return `<div class="grid">
+        <div class="card"><b>${open.length}</b><small>tareas abiertas</small></div>
+        <div class="card"><b>${notes("decision").length}</b><small>decisiones</small></div>
+        <div class="card"><b>${notes("leccion").length}</b><small>lecciones</small></div>
+        <div class="card"><b>${b.qaCount}</b><small>dudas resueltas</small></div>
+      </div>
+      <h2>Tareas</h2>
+      ${b.tasks.length ? `<table>${b.tasks.map((t) => `<tr><td><span class="tag">${esc(t.status)}</span></td><td>${esc(t.title)}</td></tr>`).join("")}</table>` : '<p class="muted">Sin tareas.</p>'}
+      <h2>Decisiones</h2>${list(notes("decision"))}
+      <h2>Lecciones</h2>${list(notes("leccion"))}`;
+  },
+  granja(d) {
+    if (!d.granja.length) return '<p class="empty">Sin ejecuciones. Lanza una con <span class="mono">granja run "tarea"</span>.</p>';
+    return `<table><tr><th>Estado</th><th>Tarea</th><th>Intentos</th><th>Tokens</th><th>Costo</th><th></th></tr>
+      ${d.granja.map((r) => `<tr>
+        <td class="${r.approved ? "full" : "skipped"}">${r.approved ? "✓ aprobado" : "✗ no aprobado"}</td>
+        <td>${esc(r.task)}<br><span class="muted mono">${esc(r.branch)}</span>${r.approved ? "" : `<br><span class="muted">${esc(r.reason)}</span>`}</td>
+        <td>${r.attempts}</td><td class="mono">${r.tokens.toLocaleString("es")}</td>
+        <td class="mono">${r.costUsd ? "$" + r.costUsd.toFixed(3) : "—"}</td>
+        <td><button data-report="${esc(r.id)}">Informe</button></td></tr>`).join("")}
+      </table><div id="report"></div>`;
+  },
+};
+
+function contentRows(d) {
+  const q = state.filter.toLowerCase();
+  const KIND = { rule: "regla", skill: "skill", agent: "agente" };
+  const rows = d.items.filter((i) => !q || `${i.id} ${i.layer} ${i.description}`.toLowerCase().includes(q));
+  if (!rows.length) return '<tr><td colspan="5" class="muted">Sin resultados.</td></tr>';
+  return rows.map((i) => `<tr><td>${KIND[i.kind]}</td><td class="mono" title="${esc(i.file)}">${esc(i.id)}</td><td><span class="tag">${esc(i.layer)}</span></td><td class="mono">${i.tokens}</td><td class="muted">${esc(i.description)}</td></tr>`).join("");
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.scope && t.dataset.scope !== state.scope) {
+    if (t.dataset.scope === "repo" && !state.repo) return flash("No abriste arnes ui dentro de un repo con .arnes/.", "err");
+    state.scope = t.dataset.scope; flash(""); load();
+  } else if (t.dataset.tab) {
+    state.tab = t.dataset.tab; render();
+  } else if (t.dataset.report) {
+    const r = await api(`/api/granja/${encodeURIComponent(t.dataset.report)}`).catch((err) => ({ markdown: err.message }));
+    $("report").innerHTML = `<h2>Informe</h2><pre>${esc(r.markdown)}</pre>`;
+  } else if (t.id === "reload") {
+    load();
+  } else if (t.id === "sync") {
+    t.disabled = true; t.textContent = "Sincronizando…";
+    try {
+      const r = await api(`/api/sync?scope=${state.scope}`, { method: "POST" });
+      const skipped = r.skipped.filter((s) => s.reason);
+      flash(`${r.written} escrito(s), ${r.deleted} borrado(s)` + (skipped.length ? `, ${skipped.length} omitido(s): ${skipped.map((s) => s.path).join(", ")}` : "."), skipped.length ? "err" : "ok");
+    } catch (err) { flash(err.message, "err"); }
+    load();
+  }
+});
+
+(async () => {
+  try {
+    state.repo = (await api("/api/scopes")).repo;
+  } catch (e) { flash(e.message, "err"); }
+  if (!state.repo) state.scope = "global";
+  load();
+})();
+</script>
+</body>
+</html>

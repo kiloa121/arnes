@@ -79,6 +79,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
 - `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
 - `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
+- `src/ui/` — `arnes ui`: datos para la interfaz (`api.ts`), servidor local con token (`server.ts`) y página sin dependencias (`index.html`)
 - `src/cli/main.ts` — CLI; sin lógica de negocio
 - `builtin/` — capa integrada (skill `cerebro`)
 - `profiles/` — perfiles versionados (`base` = superpowers + vercel)
@@ -90,7 +91,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### En curso
 
 - [pending] arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)
-- [pending] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)
+- [in_progress] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad) — hecho: arnes ui (servidor local + página sin dependencias: resumen, pendiente, fidelidad, contenido con tokens, cerebro, granja). Falta: diff por archivo, editor de skills, varios repos, granja en vivo
 
 ### Decisiones vigentes
 

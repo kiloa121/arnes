@@ -79,6 +79,16 @@ delimitado. Guarda qué añadió para poder quitarlo después, y hace copia en `
 antes de tocar cualquier archivo tuyo. Probado en vivo: guardián y "señor" en Claude Code y OpenCode
 desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
 
+## Interfaz gráfica
+
+`arnes ui` abre un panel en el navegador con tu repo y tu config global:
+- qué falta sincronizar, y un botón para hacerlo (nunca pisa lo editado a mano);
+- la matriz de fidelidad: qué llega completo, con pérdida u omitido a cada IA, y por qué;
+- tus reglas, skills y agentes con su capa de origen y los tokens que ocupan;
+- el cerebro del proyecto y los informes de la granja.
+
+Solo escucha en `127.0.0.1` y exige un token por sesión. No instala nada ni necesita build. Se cierra con Ctrl+C.
+
 ## Granja de software (Rust)
 
 `granja run "tarea"`: una IA implementa, se corren los tests, Copilot (u otra) hace QA y otra IA revisa el diff.

@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { join } from "node:path";
+import { test } from "node:test";
+import { granjaReport, overview } from "../src/ui/api.ts";
+import { startUi } from "../src/ui/server.ts";
+import { fixture } from "./helpers.ts";
+
+function repo(): string {
+  const root = fixture({
+    ".arnes/arnes.yaml": "version: 1\ntargets: [claude, opencode]\nextends: []\n",
+    ".arnes/rules/estilo.md": "---\nroot: true\ndescription: estilo\n---\nResponde corto.\n",
+    ".arnes/skills/saludo/SKILL.md": "---\nname: saludo\ndescription: Saluda\n---\nHola.\n",
+  });
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  return root;
+}
+
+test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
+  const root = repo();
+  const run = { id: "20261215-x", task: "t", branch: "granja/x", approved: true, reason: "", attempts: 2,
+    steps: [{ tokens: 100, cost_usd: 0.01 }, { tokens: 50, cost_usd: null }] };
+  mkdirSync(join(root, ".git/granja/20261215-x"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/20261215-x/run.json"), JSON.stringify(run));
+  writeFileSync(join(root, ".git/granja/20261215-x/informe.md"), "# informe");
+
+  const o = overview("repo", root);
+  assert.deepEqual(o.targets, ["claude", "opencode"]);
+  assert.ok(o.items.some((i) => i.kind === "skill" && i.id === "saludo" && i.layer === "repo"));
+  assert.ok(o.items.some((i) => i.kind === "rule" && i.id === "estilo" && i.tokens > 0));
+  assert.ok(o.pending.length > 0 && o.pending.every((p) => p.action !== "unchanged"));
+  assert.ok(o.notes.length > 0);
+  assert.deepEqual(o.granja.map((r) => [r.id, r.tokens, r.costUsd]), [["20261215-x", 150, 0.01]]);
+  assert.equal(granjaReport(root, "20261215-x"), "# informe");
+  assert.equal(granjaReport(root, "../../etc"), undefined, "no sale de la carpeta de informes");
+});
+
+function call(url: string, opts: { method?: string; token?: string; host?: string } = {}) {
+  return new Promise<{ status: number; body: string }>((ok, fail) => {
+    const u = new URL(url);
+    const headers: Record<string, string> = {};
+    if (opts.token) headers["x-arnes-token"] = opts.token;
+    if (opts.host) headers.host = opts.host;
+    const req = request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: opts.method ?? "GET", headers }, (res) => {
+      let body = "";
+      res.on("data", (d) => (body += d));
+      res.on("end", () => ok({ status: res.statusCode ?? 0, body }));
+    });
+    req.on("error", fail);
+    req.end();
+  });
+}
+
+test("el servidor exige token y host propio; sincroniza el repo", async () => {
+  const root = repo();
+  const ui = await startUi({ repo: root, port: 0 });
+  try {
+    const page = await call(ui.url);
+    assert.equal(page.status, 200);
+    assert.ok(page.body.includes(ui.token) && !page.body.includes("__TOKEN__"));
+
+    assert.equal((await call(`${ui.url}api/overview`)).status, 401, "sin token");
+    assert.equal((await call(`${ui.url}api/overview`, { token: ui.token, host: "evil.example:80" })).status, 403, "DNS rebinding");
+
+    const o = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
+    assert.ok(o.pending.length > 0);
+
+    const r = JSON.parse((await call(`${ui.url}api/sync?scope=repo`, { method: "POST", token: ui.token })).body);
+    assert.ok(r.written > 0 && r.skipped.length === 0, JSON.stringify(r));
+    assert.ok(existsSync(join(root, "CLAUDE.md")));
+    const after = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
+    assert.equal(after.pending.length, 0, "queda sincronizado");
+  } finally {
+    ui.server.close();
+  }
+});

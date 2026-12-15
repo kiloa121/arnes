@@ -45,9 +45,9 @@
 
 Base: el `engine` ya es una API sin dependencias de terminal.
 
-- [ ] `arnes ui`: servidor local + SPA (o Tauri para app de escritorio)
-- [ ] Vistas: repos registrados, perfiles y herencia (con procedencia de cada valor),
-      matriz de fidelidad agente × elemento, diff antes de sincronizar, resolución de drift
+- [x] `arnes ui`: servidor local (127.0.0.1 + token) y una página sin dependencias ni build (Tauri, si hace falta, después)
+- [x] Vistas: capas y procedencia de cada elemento, matriz de fidelidad agente × elemento, cambios pendientes, cerebro e informes de la granja
+- [ ] Diff por archivo antes de sincronizar, resolución de conflictos, varios repos registrados
 - [ ] Editor de skills/reglas con contador de tokens
 - [ ] Panel de ejecuciones de `arnes run` (eventos en vivo)
 

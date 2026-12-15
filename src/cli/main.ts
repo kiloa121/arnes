@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,7 @@ import type { FidelityNote } from "../core/types.ts";
 import type { PlannedChange } from "../core/writer.ts";
 import { budgetWarnings } from "../core/budget.ts";
 import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
+import { startUi } from "../ui/server.ts";
 
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");
 
@@ -63,8 +64,12 @@ Importar lo que ya tienes en tus IAs (skills, agentes, comandos, reglas):
 Skills desde GitHub (o cualquier repo git):
   add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>|--global] [--list] [--force]
                                 Importa skills al .arnes del repo o a un perfil
-  update [owner/repo] [--profile <p>|--global]Actualiza lo importado (respeta ediciones locales)
+  update [owner/repo] [--profile <p>|--global]
+                                Actualiza lo importado (respeta ediciones locales)
   sources [--profile <p>]       Lista los orígenes importados
+
+Interfaz gráfica:
+  ui [--port <n>] [--no-open]   Panel en el navegador (repo actual y global); Ctrl+C para cerrar
 
 Opciones comunes:
   -t, --target <id>   Limitar a uno o varios agentes (${TARGET_IDS.join(", ")})
@@ -144,6 +149,8 @@ function main(argv: string[]): number {
       only: { type: "string", multiple: true },
       skip: { type: "string", multiple: true },
       rules: { type: "boolean" },
+      port: { type: "string" },
+      open: { type: "boolean", default: true },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -342,6 +349,19 @@ function main(argv: string[]): number {
       throw new HarnessError(`subcomando desconocido: global ${sub}`);
     }
 
+    case "ui": {
+      const port = values.port ? Number(values.port) : 4317;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new HarnessError(`puerto inválido: ${values.port}`);
+      void startUi({ repo: findRepoRoot(cwd) ?? undefined, port }).then(({ url }) => {
+        console.log(`${c.green("✓")} arnes ui en ${c.bold(url)} ${c.dim("(Ctrl+C para cerrar)")}`);
+        if (values.open) openBrowser(url);
+      }, (e: NodeJS.ErrnoException) => {
+        console.error(c.red(e.code === "EADDRINUSE" ? `el puerto ${port} está ocupado: usa --port <n>` : String(e)));
+        process.exitCode = 1;
+      });
+      return 0;
+    }
+
     case "doctor": {
       let problems = 0;
       console.log(c.bold("Agentes instalados"));
@@ -532,6 +552,12 @@ function printAdd(r: AddResult, label: string): void {
     const cmd = label.includes("global") ? "arnes sync --global" : "arnes sync";
     console.log(c.dim(`\n  Ejecuta \`${cmd}\` para generarlas en cada IA.`));
   }
+}
+
+function openBrowser(url: string): void {
+  const [cmd, args] =
+    process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
 
 function which(bin: string): string | undefined {

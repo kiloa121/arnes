@@ -1,0 +1,78 @@
+// `arnes ui`: servidor local de la interfaz gráfica. Solo escucha en 127.0.0.1 y exige un token
+// por sesión en cada llamada a la API (otra web abierta en el navegador no puede usarla).
+
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
+import { apply, granjaReport, overview, type Scope } from "./api.ts";
+
+const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
+
+export interface UiOptions {
+  /** Raíz del repo con .arnes/, si la hay. */
+  repo?: string;
+  port?: number;
+}
+
+export interface UiServer {
+  server: Server;
+  url: string;
+  token: string;
+}
+
+export function startUi(opts: UiOptions): Promise<UiServer> {
+  const token = randomBytes(16).toString("hex");
+  const server = createServer((req, res) => {
+    try {
+      handle(req, res, opts, token, server);
+    } catch (e) {
+      send(res, 500, { error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+  return new Promise((ok, fail) => {
+    server.once("error", fail);
+    server.listen(opts.port ?? 0, "127.0.0.1", () => {
+      const port = (server.address() as { port: number }).port;
+      ok({ server, url: `http://127.0.0.1:${port}/`, token });
+    });
+  });
+}
+
+function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, token: string, server: Server): void {
+  const port = (server.address() as { port: number }).port;
+  // Defensa contra DNS rebinding: solo se responde a nuestro propio host.
+  if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
+    return send(res, 403, { error: "host no permitido" });
+  }
+  const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+  if (url.pathname === "/" && req.method === "GET") {
+    const html = readFileSync(PAGE, "utf8").replace("__TOKEN__", token);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    return void res.end(html);
+  }
+  if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "no existe" });
+  if (req.headers["x-arnes-token"] !== token) return send(res, 401, { error: "token inválido" });
+
+  const scope: Scope = url.searchParams.get("scope") === "global" ? "global" : "repo";
+  if (url.pathname === "/api/scopes" && req.method === "GET") {
+    return send(res, 200, { repo: opts.repo ?? null });
+  }
+  if (url.pathname === "/api/overview" && req.method === "GET") {
+    return send(res, 200, overview(scope, opts.repo));
+  }
+  if (url.pathname === "/api/sync" && req.method === "POST") {
+    return send(res, 200, apply(scope, opts.repo));
+  }
+  const m = url.pathname.match(/^\/api\/granja\/([^/]+)$/);
+  if (m && req.method === "GET" && opts.repo) {
+    const md = granjaReport(opts.repo, decodeURIComponent(m[1]!));
+    return md === undefined ? send(res, 404, { error: "informe no encontrado" }) : send(res, 200, { markdown: md });
+  }
+  send(res, 404, { error: "no existe" });
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
