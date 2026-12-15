@@ -17,6 +17,51 @@
       "effect": "allow"
     },
     {
+      "action": "shell",
+      "resource": "sc create*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "sc.exe create*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "New-Service*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "schtasks /create*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "schtasks.exe /create*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "Register-ScheduledTask*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "systemctl enable*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "crontab*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "launchctl load*",
+      "effect": "ask"
+    },
+    {
       "action": "read",
       "resource": ".env",
       "effect": "deny"

@@ -105,6 +105,9 @@ El perfil `base` (lo hereda todo `arnes init`) trae:
 Las skills de terceros no se copian al repo: `profiles/base/sources.yaml` fija el repo y
 el commit, y `arnes update` las restaura. Así respetas a los autores y el repo queda liviano.
 
+Tu config personal (`~/.arnes`, con skills de trabajo) va en un repo **privado** aparte. Para restaurarla:
+`git clone <tu-repo-privado> ~/.arnes` y luego `arnes sync --global`.
+
 ## Perfiles: tus reglas en todos los repos
 
 ```powershell

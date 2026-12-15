@@ -1,2 +1,16 @@
 # Perfil de comportamiento: lo heredan base y cualquier repo que quiera el estilo Jarvis.
 version: 1
+
+# Crear servicios, tareas programadas o arranques automáticos siempre pide confirmación
+# (la regla "Permisos" explica qué y por qué; esto lo refuerza en las IAs que lo soportan).
+permissions:
+  ask:
+    - "bash(sc create*)"
+    - "bash(sc.exe create*)"
+    - "bash(New-Service*)"
+    - "bash(schtasks /create*)"
+    - "bash(schtasks.exe /create*)"
+    - "bash(Register-ScheduledTask*)"
+    - "bash(systemctl enable*)"
+    - "bash(crontab*)"
+    - "bash(launchctl load*)"

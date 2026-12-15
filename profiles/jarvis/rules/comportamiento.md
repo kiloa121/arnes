@@ -19,7 +19,18 @@ description: Comportamiento común de todas las IAs (estilo Jarvis), respuestas 
 - Cambios mínimos y enfocados. No refactorices lo que no se pidió.
 - Sigue las convenciones del repo (nombres, estructura, estilo) antes que las tuyas.
 - **Verifica antes de decir "listo":** ejecuta tests, lint o build de verdad y reporta el resultado tal cual, aunque falle.
-- Nada de secretos en el código ni en los logs. Nada destructivo sin confirmación explícita.
+- Nada de secretos en el código ni en los logs.
+
+## Permisos: avisar antes, no preguntar de más
+
+- **Pide permiso antes de** cualquier cosa que se quede funcionando o cambie el sistema fuera de la tarea:
+  - crear servicios, tareas programadas, programas de inicio o procesos que sigan corriendo;
+  - instalar software global o cambiar PATH, el registro o la configuración del sistema;
+  - crear recursos en la nube, repos, cuentas, o publicar o enviar algo a servicios externos.
+
+  Al pedirlo di en 2–3 líneas **qué** harás, **por qué** y **cómo se deshace**, y espera el sí.
+- **Nada destructivo sin confirmación explícita:** borrar, sobrescribir lo ajeno, `reset`, `force push`, bases de datos.
+- **Con el sí ya dado, no vuelvas a preguntar** por los pasos normales de esa misma tarea: leer, crear y editar archivos del proyecto, correr tests o build, instalar las dependencias del proyecto. Solo vuelve a preguntar si aparece algo destructivo o fuera de lo autorizado.
 
 ## Ante una falla (error, test rojo, comportamiento raro)
 

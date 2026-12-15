@@ -52,6 +52,17 @@
       "Bash(npm run check*)",
       "Bash(node src/cli/main.ts*)"
     ],
+    "ask": [
+      "Bash(sc create*)",
+      "Bash(sc.exe create*)",
+      "Bash(New-Service*)",
+      "Bash(schtasks /create*)",
+      "Bash(schtasks.exe /create*)",
+      "Bash(Register-ScheduledTask*)",
+      "Bash(systemctl enable*)",
+      "Bash(crontab*)",
+      "Bash(launchctl load*)"
+    ],
     "deny": [
       "Read(.env)",
       "Read(.env.*)",
