@@ -51,6 +51,8 @@ export interface Overview {
   brain?: ResolvedHarness["brain"];
   granja: GranjaRun[];
   lotes: LoteTask[];
+  /** IAs instaladas que la granja puede usar (desplegable de Tareas). */
+  ias: string[];
 }
 
 function plan(scope: Scope, repo: string | undefined, opts: { dryRun: boolean }) {
@@ -90,6 +92,7 @@ export function overview(scope: Scope, repo?: string): Overview {
     brain: scope === "repo" ? h.brain : undefined,
     granja: scope === "repo" ? granjaRuns(h.root) : [],
     lotes: scope === "repo" ? granjaLotes(h.root) : [],
+    ias: scope === "repo" ? installedAgents() : [],
   };
 }
 
@@ -243,11 +246,25 @@ export interface GranjaLaunch {
   intentos?: number;
 }
 
+/** Busca un ejecutable en el PATH (y en dirs extra) sin lanzar procesos. */
+function findOnPath(name: string, extra: string[] = []): string | undefined {
+  const win = process.platform === "win32";
+  const exts = win ? [".exe", ".cmd", ".bat"] : [""];
+  const dirs = [...(process.env.PATH ?? "").split(win ? ";" : ":").filter(Boolean), ...extra];
+  return dirs.flatMap((d) => exts.map((e) => join(d, name + e))).find((p) => existsSync(p));
+}
+
 /** Ejecutable de la granja: en el PATH o donde lo deja `cargo install`. */
 export function granjaBin(): string | undefined {
-  const exe = process.platform === "win32" ? "granja.exe" : "granja";
-  const dirs = [...(process.env.PATH ?? "").split(process.platform === "win32" ? ";" : ":"), join(homedir(), ".cargo", "bin")];
-  return dirs.map((d) => join(d, exe)).find((p) => existsSync(p));
+  return findOnPath("granja", [join(homedir(), ".cargo", "bin")]);
+}
+
+/** IAs que la granja sabe usar (nombre → comando, como en granja/src/config.rs). */
+const GRANJA_AGENTS: [string, string][] = [["claude", "claude"], ["codex", "codex"], ["opencode", "opencode"], ["cursor", "cursor-agent"], ["copilot", "copilot"]];
+
+/** Las que están instaladas en esta máquina (para el desplegable de la interfaz). */
+export function installedAgents(): string[] {
+  return GRANJA_AGENTS.filter(([, cmd]) => findOnPath(cmd)).map(([name]) => name);
 }
 
 /** Argumentos de `granja paralelo` (sin shell: cada valor va en su propio argumento). */
