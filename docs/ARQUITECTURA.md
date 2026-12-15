@@ -50,6 +50,7 @@ El núcleo no sabe nada de terminal, así que la GUI podrá llamar a `build()`/`
 | D13 | **Guardián como código determinista** (script autónomo + plugin) | Las reglas en el prompt se pueden ignorar y los permisos nativos son incompatibles entre IAs. |
 | D14 | **Scripts generados autónomos** (solo Node, sin arnes instalado) | Los compañeros de equipo sin arnes siguen protegidos y con el cerebro funcionando. |
 | D15 | **Global = mismos adaptadores + traducción de rutas**, y archivos compartidos por fusión | No se duplica la lógica de cada IA. En el home los archivos ya son del usuario: JSON/TOML se fusionan con el parche guardado en el manifiesto para poder quitarlo (`unmerge`), y el Markdown va en un bloque delimitado. Siempre con copia previa. |
+| D16 | **Granja en Rust, aparte** (`granja/`), sobre los CLI de cada IA | Orquestar procesos no exige reescribir arnes. Los CLI ya traen auth, herramientas y permisos. La verificación determinista y los diffs ahorran tokens. |
 
 ## Por qué no construir sobre rulesync o Ruler
 

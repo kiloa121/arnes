@@ -1,0 +1,17 @@
+[package]
+name = "granja"
+version = "0.1.0"
+edition = "2024"
+description = "Granja de software: varias IAs implementan, prueban y revisan en bucle hasta que el cambio queda bien"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+
+[profile.release]
+strip = true
+lto = "thin"

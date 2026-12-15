@@ -64,7 +64,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### Mapa del código
 
-- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), escritura segura, cerebro, skills externas
+- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), modo global (`global.ts`), `import`, escritura con fusión, cerebro, skills externas
 - `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
 - `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
 - `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
@@ -74,6 +74,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - `templates/` — plantillas de `init`, perfiles y cerebro
 - `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
 - `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap
+- `granja/` — granja de software en Rust: orquesta IAs (implementa → checks → QA → revisa) en worktrees aislados
 
 ### En curso
 
@@ -83,6 +84,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### Decisiones vigentes
 
 - 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`
+- 2026-12-15 La granja de software es un binario Rust aparte que orquesta los CLI de las IAs; arnes sigue en TypeScript → `.arnes/brain/decisiones/2026-12-15-granja-rust.md`
 - 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`
 - 2026-12-15 El comportamiento común de las IAs vive en el perfil `jarvis`, separado de `base` → `.arnes/brain/decisiones/2026-12-15-perfil-jarvis.md`
 - 2026-12-15 Las skills de terceros en perfiles no se versionan; se fijan por commit → `.arnes/brain/decisiones/2026-12-15-skills-terceros-no-versionadas.md`

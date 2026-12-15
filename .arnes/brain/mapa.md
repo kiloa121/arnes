@@ -1,4 +1,4 @@
-- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), escritura segura, cerebro, skills externas
+- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), modo global (`global.ts`), `import`, escritura con fusión, cerebro, skills externas
 - `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
 - `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
 - `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
@@ -8,3 +8,4 @@
 - `templates/` — plantillas de `init`, perfiles y cerebro
 - `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
 - `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap
+- `granja/` — granja de software en Rust: orquesta IAs (implementa → checks → QA → revisa) en worktrees aislados

@@ -79,6 +79,12 @@ delimitado. Guarda qué añadió para poder quitarlo después, y hace copia en `
 antes de tocar cualquier archivo tuyo. Probado en vivo: guardián y "señor" en Claude Code y OpenCode
 desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
 
+## Granja de software (Rust)
+
+`granja run "tarea"`: una IA implementa, se corren los tests, Copilot (u otra) hace QA y otra IA revisa el diff.
+Si algo falla, vuelve a corregirse con el error concreto, hasta que se aprueba o se llega al tope de intentos.
+Todo pasa en una rama aislada y tú decides si la unes. Los roles son configurables. → [granja/README.md](granja/README.md)
+
 ## Llévate tu arnés a cualquier máquina
 
 Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos.
