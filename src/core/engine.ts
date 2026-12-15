@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ADAPTERS } from "../adapters/index.ts";
+import { guardianOpencodePlugin, guardianScript } from "../guardian/generate.ts";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { deepMerge, HarnessError, loadHarness } from "./loader.ts";
 import type { ResolvedHarness, TargetId } from "./schema.ts";
@@ -20,6 +21,9 @@ export function build(root: string, only?: TargetId[]): BuildResult {
   const targets = only?.length ? harness.targets.filter((t) => only.includes(t)) : harness.targets;
   const byPath = new Map<string, { file: GeneratedFile; target: TargetId }>();
   const notes: FidelityNote[] = [];
+
+  // Artefactos del sistema (guardián y cerebro): scripts autónomos + hooks canónicos.
+  for (const f of systemArtifacts(harness, targets)) byPath.set(f.path, { file: f, target: targets[0]! });
 
   for (const t of targets) {
     const adapter = ADAPTERS[t];
@@ -40,6 +44,71 @@ export function build(root: string, only?: TargetId[]): BuildResult {
 
   const files = applyOverrides([...byPath.values()].map((v) => v.file), harness.overrides);
   return { harness, files, notes };
+}
+
+export const GUARDIAN_SCRIPT = ".agents/hooks/arnes-guardian.mjs";
+export const BRAIN_SCRIPT = ".agents/hooks/arnes-brain.mjs";
+const BRAIN_HOOK_SOURCE = new URL("../brain/hook.mjs", import.meta.url);
+
+/**
+ * Añade al harness los hooks del guardián y del cerebro, y devuelve sus scripts.
+ * `{root}` y `{agent}` se sustituyen en cada adaptador (ver shared.hookCommand).
+ */
+function systemArtifacts(h: ResolvedHarness, targets: TargetId[]): GeneratedFile[] {
+  const files: GeneratedFile[] = [];
+  const from = { layer: "arnes", file: "(integrado)" };
+  const scriptTargets = targets.filter((t) => t !== "opencode");
+
+  if (h.guardian.enabled && targets.length) {
+    if (scriptTargets.length) {
+      files.push({ path: GUARDIAN_SCRIPT, content: guardianScript(h.guardian.rules, h.guardian.allow) });
+      const command = `node {root}${GUARDIAN_SCRIPT} {agent}`;
+      for (const matcher of ["bash", "mcp"]) {
+        h.hooks.unshift({
+          id: `arnes-guardian-${matcher}`,
+          event: "pre-tool",
+          matcher,
+          command,
+          timeout: 10,
+          description: "Guardián: bloquea operaciones destructivas",
+          targets: scriptTargets,
+          from,
+        });
+      }
+    }
+    if (targets.includes("opencode")) {
+      files.push({
+        path: ".opencode/plugins/arnes-guardian.js",
+        content: guardianOpencodePlugin(h.guardian.rules, h.guardian.allow),
+      });
+    }
+  }
+
+  if (h.brain.enabled && h.brain.present) {
+    const brainTargets = targets.filter((t) => t === "claude" || t === "codex");
+    if (brainTargets.length) {
+      files.push({ path: BRAIN_SCRIPT, content: readFileSync(BRAIN_HOOK_SOURCE, "utf8") });
+      h.hooks.push({
+        id: "arnes-brain-start",
+        event: "session-start",
+        command: `node {root}${BRAIN_SCRIPT} session-start {agent}`,
+        timeout: 10,
+        targets: brainTargets,
+        from,
+      });
+      if (h.brain.reminder) {
+        h.hooks.push({
+          id: "arnes-brain-stop",
+          event: "stop",
+          command: `node {root}${BRAIN_SCRIPT} stop {agent}`,
+          timeout: 60,
+          targets: brainTargets,
+          from,
+        });
+      }
+    }
+  }
+  return files;
 }
 
 /** Fusiona `overrides:` (por ruta) en los archivos JSON/TOML generados. */

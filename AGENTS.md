@@ -24,3 +24,44 @@ Codex, OpenCode, Cursor, Antigravity y Copilot. TypeScript sobre Node 24 (sin bu
 - Nunca perder información en silencio: si algo no se traduce, nota de fidelidad.
 - Archivos generados (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `opencode.json`) no se editan: se edita `.arnes/`.
 - Textos de usuario en español.
+
+## Cerebro del proyecto
+
+Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:** usa este índice y abre solo lo que aplique a tu tarea. Registra lo nuevo con el skill `cerebro` (decisiones, lecciones, dudas resueltas, progreso y cambios del mapa) antes de dar una tarea por terminada.
+
+### Mapa del código
+
+- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), escritura segura, cerebro, skills externas
+- `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
+- `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
+- `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
+- `src/cli/main.ts` — CLI; sin lógica de negocio
+- `builtin/` — capa integrada (skill `cerebro`)
+- `profiles/` — perfiles versionados (`base` = superpowers + vercel)
+- `templates/` — plantillas de `init`, perfiles y cerebro
+- `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
+- `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap
+
+### En curso
+
+- [pending] arnes import: migrar configs existentes (~/.claude/skills, CLAUDE.md…) a .arnes/
+- [pending] arnes sync --global (escribir en ~/.claude, ~/.codex, ~/.config/opencode)
+- [pending] arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)
+- [pending] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)
+
+### Decisiones vigentes
+
+- 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`
+- 2026-12-15 Las skills de terceros en perfiles no se versionan; se fijan por commit → `.arnes/brain/decisiones/2026-12-15-skills-terceros-no-versionadas.md`
+- 2026-12-15 TypeScript sobre Node 24 sin paso de build (no Rust) → `.arnes/brain/decisiones/2026-12-15-typescript-node24.md`
+
+### Lecciones (léelas si tocas esas rutas)
+
+- [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
+- [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`
+- [src/guardian/generate.ts, src/adapters/opencode.ts] OpenCode 2.x ignora plugins con el formato v1 (export const X = async () => hooks) → `.arnes/brain/lecciones/opencode-2-plugins.md`
+- [test/**] smol-toml devuelve objetos sin prototipo → `.arnes/brain/lecciones/smol-toml-null-prototype.md`
+
+### Dudas resueltas
+
+`.arnes/brain/qa.md` (vacío): cuando el usuario responda una duda relevante, regístrala ahí.

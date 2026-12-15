@@ -16,6 +16,7 @@ import {
   noteSkills,
   resolveModel,
   sharedAgentsSkills,
+  hookCommand,
 } from "./shared.ts";
 
 const EVENTS: Record<HookEvent, string> = {
@@ -111,10 +112,10 @@ export const codex: Adapter = {
       const hooks: Record<string, unknown[]> = {};
       for (const hk of hooksIn) {
         // Codex usa el mismo contrato que Claude (stdin JSON, exit 2 bloquea).
-        const matcher = hk.matcher === "bash" ? "Bash" : hk.matcher;
+        const matcher = hk.matcher === "bash" ? "Bash" : hk.matcher === "mcp" ? "mcp__.*" : hk.matcher;
         (hooks[EVENTS[hk.event]] ??= []).push({
           ...(matcher ? { matcher } : {}),
-          hooks: [{ type: "command", command: hk.command, ...(hk.timeout ? { timeout: hk.timeout } : {}) }],
+          hooks: [{ type: "command", command: hookCommand(hk.command, "codex"), ...(hk.timeout ? { timeout: hk.timeout } : {}) }],
         });
         const exact = !hk.matcher || hk.matcher === "bash";
         n.add(

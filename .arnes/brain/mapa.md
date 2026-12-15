@@ -1,0 +1,10 @@
+- `src/core/` — esquema, carga de capas, motor (`build`/`sync`), escritura segura, cerebro, skills externas
+- `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
+- `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
+- `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
+- `src/cli/main.ts` — CLI; sin lógica de negocio
+- `builtin/` — capa integrada (skill `cerebro`)
+- `profiles/` — perfiles versionados (`base` = superpowers + vercel)
+- `templates/` — plantillas de `init`, perfiles y cerebro
+- `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
+- `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap

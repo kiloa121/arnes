@@ -1,7 +1,7 @@
 // Antigravity CLI (sucesor de Gemini CLI desde jun 2026): AGENTS.md,
 // .agents/skills, .agents/agents/*.md y .agents/mcp_config.json.
 // Docs: https://antigravity.google/docs/customization-discovery/ · /subagents · /hooks
-import type { ResolvedHarness } from "../core/schema.ts";
+import type { HookEvent, ResolvedHarness } from "../core/schema.ts";
 import type { Adapter, GeneratedFile } from "../core/types.ts";
 import {
   agentsMd,
@@ -16,7 +16,15 @@ import {
   resolveModel,
   sharedAgentsSkills,
   skipAll,
+  hookCommand,
 } from "./shared.ts";
+
+const EVENTS: Partial<Record<HookEvent, string>> = {
+  "session-start": "SessionStart",
+  "pre-tool": "PreToolUse",
+  "post-tool": "PostToolUse",
+  stop: "Stop",
+};
 
 export const antigravity: Adapter = {
   id: "antigravity",
@@ -65,12 +73,31 @@ export const antigravity: Adapter = {
     }
     noteMcp(h, n, "antigravity");
 
-    skipAll(
-      n,
-      "hooks",
-      filterTarget(h.hooks, "antigravity"),
-      "contrato distinto (solo exit 0 + JSON, falla abierto); pendiente: envoltorio",
-    );
+    // Hooks: .agents/hooks.json. Antigravity solo respeta "exit 0 + JSON {decision}", así que
+    // el guardián (que responde en ese formato) funciona; los hooks propios que bloqueen con exit 2 no.
+    const hooksIn = filterTarget(h.hooks, "antigravity");
+    if (hooksIn.length) {
+      const hooks: Record<string, unknown[]> = {};
+      for (const hk of hooksIn) {
+        const ev = EVENTS[hk.event];
+        if (!ev) {
+          n.add("hooks", hk.id ?? hk.event, "skipped", `evento ${hk.event} sin equivalente en Antigravity`);
+          continue;
+        }
+        (hooks[ev] ??= []).push({
+          ...(hk.matcher ? { matcher: hk.matcher } : {}),
+          hooks: [{ type: "command", command: hookCommand(hk.command, "antigravity"), ...(hk.timeout ? { timeout: hk.timeout } : {}) }],
+        });
+        const guardian = hk.id?.startsWith("arnes-guardian");
+        n.add(
+          "hooks",
+          hk.id ?? hk.event,
+          "lossy",
+          guardian ? "formato de hooks.json de Antigravity sin verificar en vivo" : "Antigravity ignora exit 2: el hook no puede bloquear",
+        );
+      }
+      files.push({ path: ".agents/hooks.json", content: json({ hooks }) });
+    }
     const { allow, ask, deny } = h.permissions;
     if (allow.length + ask.length + deny.length) {
       skipAll(n, "permissions", [{ id: "policy" }], "Antigravity solo define permisos a nivel de usuario");

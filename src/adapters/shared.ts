@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import YAML from "yaml";
+import { renderBrainIndex } from "../core/brain.ts";
 import { parseFrontmatter } from "../core/loader.ts";
 import {
   appliesTo,
@@ -28,6 +29,15 @@ export class Notes {
   add(feature: Feature, item: string, fidelity: Fidelity, reason?: string): void {
     this.list.push({ target: this.target, feature, item, fidelity, reason });
   }
+}
+
+/**
+ * Comando de un hook para un agente: sustituye `{agent}` y `{root}`.
+ * Claude ejecuta los hooks desde cualquier cwd: se ancla a $CLAUDE_PROJECT_DIR.
+ */
+export function hookCommand(command: string, target: TargetId): string {
+  const root = target === "claude" ? '"$CLAUDE_PROJECT_DIR"/' : "";
+  return command.replaceAll("{agent}", target).replaceAll("{root}", root);
 }
 
 export const json = (v: unknown): string => JSON.stringify(v, null, 2) + "\n";
@@ -61,7 +71,12 @@ export function agentsMd(h: ResolvedHarness): string {
   const readers = h.targets.filter((t) => AGENTS_MD_READERS.includes(t) || t === "claude");
   const visible = h.rules.filter((r) => !r.targets || r.targets.some((t) => readers.includes(t)));
   const roots = visible.filter((r) => r.root);
-  const parts = [`<!-- ${GENERATED_NOTICE} -->`, ...roots.map(ruleSection), scopedPointers(visible)];
+  const parts = [
+    `<!-- ${GENERATED_NOTICE} -->`,
+    ...roots.map(ruleSection),
+    scopedPointers(visible),
+    renderBrainIndex(h.brain),
+  ];
   return parts.filter(Boolean).join("\n\n") + "\n";
 }
 

@@ -19,6 +19,7 @@ import {
   resolveModel,
   sharedAgentsSkills,
   skipAll,
+  hookCommand,
 } from "./shared.ts";
 
 const EVENTS: Record<HookEvent, string> = {
@@ -102,7 +103,7 @@ export const cursor: Adapter = {
         const specific = specificEvent(hk.event, hk.matcher);
         const ev = specific ?? EVENTS[hk.event];
         (hooks[ev] ??= []).push({
-          command: hk.command,
+          command: hookCommand(hk.command, "cursor"),
           ...(hk.matcher && !specific ? { matcher: hk.matcher } : {}),
           ...(hk.timeout ? { timeout: hk.timeout } : {}),
         });

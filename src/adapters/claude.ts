@@ -15,6 +15,7 @@ import {
   resolveModel,
   sharedMcpJson,
   skillFiles,
+  hookCommand,
 } from "./shared.ts";
 
 const EVENTS: Record<HookEvent, string> = {
@@ -136,7 +137,7 @@ export const claude: Adapter = {
       const ev = EVENTS[hk.event];
       (hooks[ev] ??= []).push({
         matcher: claudeMatcher(hk.matcher),
-        hooks: [{ type: "command", command: hk.command, timeout: hk.timeout }],
+        hooks: [{ type: "command", command: hookCommand(hk.command, "claude"), timeout: hk.timeout }],
       });
       n.add("hooks", hk.id ?? `${hk.event}:${hk.command}`, "full");
     }

@@ -7,6 +7,8 @@
   skills/<nombre>/SKILL.md  # Agent Skills estándar (+ scripts/, references/, assets/)
   agents/*.md             # subagentes
   commands/*.md           # comandos manuales (/nombre)
+  brain/                  # cerebro: mapa, decisiones, lecciones, qa, progreso (docs/CEREBRO.md)
+  sources.yaml            # skills importadas con `arnes add`
   generated.json          # manifiesto de archivos generados (lo escribe arnes)
   .state/backups/         # copias previas a --force (ignorar en git)
 ```
@@ -45,6 +47,16 @@ permissions:                   # herramienta(argumento); deny siempre gana y se 
   allow: ["bash(npm test*)"]
   ask:   ["bash(git push*)"]
   deny:  ["read(.env*)", "bash(rm -rf*)"]
+
+brain:                         # memoria persistente (docs/CEREBRO.md)
+  enabled: true
+  reminder: true
+
+guardian:                      # bloqueo de operaciones destructivas (docs/GUARDIAN.md)
+  enabled: true
+  disable: []                  # ids de reglas integradas a desactivar
+  allow: []                    # excepciones (regex)
+  block: []                    # reglas propias: { pattern, reason }
 
 disable:                       # quitar elementos heredados por id
   rules: [tests]

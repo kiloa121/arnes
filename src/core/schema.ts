@@ -77,6 +77,28 @@ export const ConfigSchema = z.object({
   mcp: z.record(z.string(), McpServerSchema.nullable()).default({}),
   hooks: z.array(HookSchema).default([]),
   permissions: PermissionsSchema.partial().default({}),
+  /** Cerebro: memoria persistente en .arnes/brain/ (ver docs/CEREBRO.md). */
+  brain: z
+    .object({
+      enabled: z.boolean().optional(),
+      /** Recordar registrar lo aprendido al terminar (Claude/Codex). */
+      reminder: z.boolean().optional(),
+    })
+    .default({}),
+  /** Guardián: bloquea operaciones destructivas en todas las IAs. */
+  guardian: z
+    .object({
+      enabled: z.boolean().optional(),
+      /** Reglas extra: regex sobre el comando o la consulta. */
+      block: z
+        .array(z.object({ id: z.string().optional(), pattern: z.string(), reason: z.string() }))
+        .default([]),
+      /** Excepciones (regex). Si un comando coincide, no se bloquea. */
+      allow: z.array(z.string()).default([]),
+      /** Desactivar reglas integradas por id. */
+      disable: z.array(z.string()).default([]),
+    })
+    .default({ block: [], allow: [], disable: [] }),
   /** Quitar elementos heredados de perfiles, por id. */
   disable: z
     .object({
@@ -200,6 +222,49 @@ export interface Hook extends Omit<HookInput, "targets"> {
   from: Provenance;
 }
 
+export interface GuardRule {
+  id: string;
+  category: string;
+  pattern: string;
+  reason: string;
+}
+
+export interface BrainNote {
+  kind: "decision" | "leccion";
+  id: string;
+  title: string;
+  summary?: string;
+  globs?: string[];
+  tags?: string[];
+  status?: string;
+  /** "global" = sirve en todos los proyectos (candidata a promover al perfil). */
+  scope?: string;
+  /** Capa de origen: "repo" o "profile:<x>". */
+  layer: string;
+  /** Ruta relativa a la raíz del repo (solo notas del repo). */
+  path?: string;
+  date?: string;
+}
+
+export interface BrainTask {
+  id: string;
+  title: string;
+  status: "pending" | "in_progress" | "blocked" | "done";
+  notes?: string;
+  updated?: string;
+}
+
+export interface Brain {
+  enabled: boolean;
+  reminder: boolean;
+  /** true si el repo tiene .arnes/brain/ */
+  present: boolean;
+  map?: string;
+  notes: BrainNote[];
+  qaCount: number;
+  tasks: BrainTask[];
+}
+
 export interface Permissions {
   allow: string[];
   ask: string[];
@@ -219,6 +284,8 @@ export interface ResolvedHarness {
   hooks: Hook[];
   permissions: Permissions;
   overrides: Record<string, Record<string, unknown>>;
+  brain: Brain;
+  guardian: { enabled: boolean; rules: GuardRule[]; allow: string[] };
   /** Capas aplicadas, de la más general a la más específica. */
   layers: string[];
 }

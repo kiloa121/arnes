@@ -28,6 +28,11 @@ import {
   type Rule,
   type Skill,
 } from "./schema.ts";
+import { loadBrain } from "./brain.ts";
+import { effectiveRules } from "../guardian/rules.ts";
+
+/** Capa integrada que viaja con arnes (skill `cerebro`, etc.). */
+export const BUILTIN_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../builtin");
 
 export const HARNESS_DIR = ".arnes";
 export const CONFIG_FILE = "arnes.yaml";
@@ -236,7 +241,9 @@ export function findRepoRoot(start: string): string | undefined {
 }
 
 export function loadHarness(root: string): ResolvedHarness {
-  const layers = collectLayers(join(root, HARNESS_DIR), "repo");
+  // La capa integrada (skill `cerebro`, etc.) va primero: cualquier capa puede sobrescribirla.
+  const builtin = existsSync(BUILTIN_DIR) ? [loadLayer(BUILTIN_DIR, "builtin")] : [];
+  const layers = [...builtin, ...collectLayers(join(root, HARNESS_DIR), "repo")];
 
   const rules = new Map<string, Rule>();
   const skills = new Map<string, Skill>();
@@ -251,6 +258,12 @@ export function loadHarness(root: string): ResolvedHarness {
   const overrides: ResolvedHarness["overrides"] = {};
   let targets: ResolvedHarness["targets"] | undefined;
   let gitignore: boolean | undefined;
+  let brainEnabled = true;
+  let brainReminder = true;
+  let guardEnabled = true;
+  const guardBlock: { id?: string; pattern: string; reason: string }[] = [];
+  const guardAllow: string[] = [];
+  const guardDisable: string[] = [];
 
   for (const layer of layers) {
     const c = layer.config;
@@ -305,7 +318,15 @@ export function loadHarness(root: string): ResolvedHarness {
     }
     if (c.targets) targets = c.targets;
     if (c.gitignore !== undefined) gitignore = c.gitignore;
+    if (c.brain.enabled !== undefined) brainEnabled = c.brain.enabled;
+    if (c.brain.reminder !== undefined) brainReminder = c.brain.reminder;
+    if (c.guardian.enabled !== undefined) guardEnabled = c.guardian.enabled;
+    guardBlock.push(...c.guardian.block);
+    guardAllow.push(...c.guardian.allow);
+    guardDisable.push(...c.guardian.disable);
   }
+
+  if (!brainEnabled) skills.delete("cerebro");
 
   // Lo prohibido gana sobre lo permitido.
   for (const p of deny) {
@@ -326,6 +347,13 @@ export function loadHarness(root: string): ResolvedHarness {
     hooks,
     permissions: { allow: [...allow], ask: [...ask], deny: [...deny] },
     overrides,
+    brain: loadBrain(
+      root,
+      join(root, HARNESS_DIR),
+      layers.filter((l) => l.label.startsWith("profile:")).map((l) => ({ dir: l.dir, label: l.label })),
+      { enabled: brainEnabled, reminder: brainReminder },
+    ),
+    guardian: { enabled: guardEnabled, rules: effectiveRules(guardBlock, guardDisable), allow: guardAllow },
     layers: layers.map((l) => l.label),
   };
 }

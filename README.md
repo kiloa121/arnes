@@ -30,6 +30,26 @@ arnes status --exit-code   # para CI: 2 si hay algo desincronizado
 arnes doctor               # agentes instalados, validez y presupuesto de contexto
 ```
 
+## Cerebro: memoria del proyecto para todas las IAs
+
+`arnes init` crea `.arnes/brain/`: mapa del código, decisiones, lecciones, dudas resueltas y
+progreso. Cada cosa va en su lugar, no todo mezclado. Las IAs leen un **índice** en `AGENTS.md`
+(una línea por nota, con su ruta) y abren solo lo que aplica. El cerebro se va llenando solo
+mientras desarrollas: el skill `cerebro` define qué registrar y, en Claude Code y Codex, un hook
+lo recuerda al terminar. → [docs/CEREBRO.md](docs/CEREBRO.md)
+
+## Guardián: nada de operaciones destructivas
+
+Bloquea en **todas** las IAs, antes de ejecutarlos, comandos como `git push --force`,
+`git reset --hard`, `rm -rf /`, `DROP DATABASE`, `DELETE` sin `WHERE`, `prisma migrate reset`
+o `terraform destroy`. Las variantes seguras sí pasan (`--force-with-lease`, `rm -rf node_modules`…).
+Escribir documentación o mensajes de commit que *mencionen* esos comandos no se bloquea.
+Probado en vivo con Claude Code y OpenCode. → [docs/GUARDIAN.md](docs/GUARDIAN.md)
+
+```powershell
+arnes guard test "git push -f"     # ✗ BLOQUEADO [git-force-push]
+```
+
 ## Llévate tu arnés a cualquier máquina
 
 Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos.
@@ -85,6 +105,8 @@ arnes update --profile superpowers                # traer la última versión
 ## Documentación
 
 - [docs/CONFIG.md](docs/CONFIG.md): referencia de `.arnes/`
+- [docs/CEREBRO.md](docs/CEREBRO.md): memoria persistente
+- [docs/GUARDIAN.md](docs/GUARDIAN.md): bloqueo de operaciones destructivas
 - [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): diseño, decisiones y su porqué
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases siguientes (import, `arnes run`, GUI, Orca)
 - [examples/basico](examples/basico/.arnes): ejemplo con todas las piezas

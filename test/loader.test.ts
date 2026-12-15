@@ -31,7 +31,7 @@ test("hereda perfiles y la capa del repo gana por id", () => {
   });
 
   const h = loadHarness(join(root, "repo"));
-  assert.deepEqual(h.layers, ["profile:base", "repo"]);
+  assert.deepEqual(h.layers, ["builtin", "profile:base", "repo"]);
   assert.deepEqual(h.targets, ["claude", "codex"]);
   assert.deepEqual(
     h.rules.map((r) => [r.id, r.body, r.from.layer]),

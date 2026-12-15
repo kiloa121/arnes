@@ -23,6 +23,10 @@
 | `src/core/writer.ts` | Plan seguro de escritura, manifiesto, drift, backups, `.gitignore` |
 | `src/core/engine.ts` | API pública (`build`, `sync`); la usan la CLI y la futura GUI |
 | `src/adapters/*` | Un archivo por agente; funciones puras `ResolvedHarness -> archivos + notas` |
+| `src/core/brain.ts` | Cerebro: carga de notas, índice para AGENTS.md, lint |
+| `src/guardian/` | Reglas, runtime incrustable y generadores del guardián |
+| `src/brain/hook.mjs` | Hook autónomo del cerebro (inicio/cierre de sesión) |
+| `builtin/` | Capa integrada (skill `cerebro`), sobrescribible por cualquier capa |
 | `src/cli/main.ts` | Interfaz de terminal; no contiene lógica de negocio |
 
 El núcleo no sabe nada de terminal, así que la GUI podrá llamar a `build()`/`sync()` directamente.
@@ -42,6 +46,9 @@ El núcleo no sabe nada de terminal, así que la GUI podrá llamar a `build()`/`
 | D9 | **Alias de modelo** (`models:`) | Cada proveedor nombra distinto sus modelos; el subagente declara una intención (`rapido`, `profundo`). |
 | D10 | **Profundidad en 6 agentes**, no amplitud en 100 | rulesync soporta ~100 pero con cambios rompientes constantes (v44). |
 | D11 | **Overrides por archivo** como vía de escape | Siempre podrás usar una opción nativa que el modelo canónico aún no cubre. |
+| D12 | **Cerebro separado por alcance y tipo**, índice en AGENTS.md | Un saco único se vuelve ruido; el índice de una línea por nota da contexto sin gastar el presupuesto. |
+| D13 | **Guardián como código determinista** (script autónomo + plugin) | Las reglas en el prompt se pueden ignorar y los permisos nativos son incompatibles entre IAs. |
+| D14 | **Scripts generados autónomos** (solo Node, sin arnes instalado) | Los compañeros de equipo sin arnes siguen protegidos y con el cerebro funcionando. |
 
 ## Por qué no construir sobre rulesync o Ruler
 

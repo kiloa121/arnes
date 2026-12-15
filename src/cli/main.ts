@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -13,8 +13,13 @@ import {
   HARNESS_DIR,
   HarnessError,
   listProfiles,
+  loadHarness,
   profilesDir,
 } from "../core/loader.ts";
+import { lintBrain } from "../core/brain.ts";
+import { BUILTIN_RULES } from "../guardian/rules.ts";
+// @ts-ignore: runtime en JS puro (se incrusta en los scripts generados)
+import { findViolation } from "../guardian/runtime.mjs";
 import { TARGET_IDS, type TargetId } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
 import type { PlannedChange } from "../core/writer.ts";
@@ -34,6 +39,13 @@ Comandos:
   report                        Matriz de fidelidad: qué se tradujo completo, con pérdida u omitido
   doctor                        Revisa agentes instalados, validez y presupuesto de contexto
   profile list | new <p> [--local]  Perfiles (en el repo de arnes, o solo esta máquina)
+
+Cerebro (memoria del proyecto en .arnes/brain/):
+  brain init | status | lint    Crear, ver o revisar el cerebro
+  brain promote <lección>       Mover una lección a tu perfil (sirve en todos los proyectos)
+
+Guardián (bloquea operaciones destructivas en todas las IAs):
+  guard test "<comando>"        Probar si un comando se bloquearía
 
 Skills desde GitHub (o cualquier repo git):
   add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>] [--list] [--force]
@@ -110,6 +122,7 @@ function main(argv: string[]): number {
       base: { type: "boolean", default: true },
       local: { type: "boolean" },
       verbose: { type: "boolean", short: "v" },
+      quiet: { type: "boolean", short: "q" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -130,6 +143,7 @@ function main(argv: string[]): number {
       const dest = join(cwd, HARNESS_DIR);
       if (existsSync(dest)) throw new HarnessError(`${dest} ya existe`);
       cpSync(join(TEMPLATES, "repo"), dest, { recursive: true });
+      cpSync(join(TEMPLATES, "brain"), join(dest, "brain"), { recursive: true });
       // Por defecto se hereda el perfil `base` si existe (--no-base para evitarlo).
       const profiles = values.profile?.length ? values.profile : values.base && findProfile("base") ? ["base"] : [];
       for (const p of profiles) {
@@ -148,6 +162,7 @@ function main(argv: string[]): number {
     case "sync": {
       const root = requireRoot(cwd);
       const out = sync(root, { dryRun: values["dry-run"], force: values.force, only });
+      if (values.quiet) return out.result?.skipped.some((s) => s.action !== "orphan") ? 1 : 0;
       console.log(c.bold(`arnes sync`) + c.dim(` · capas: ${out.harness.layers.join(" → ")}`));
       printChanges(out.changes, values.verbose);
       if (out.result) {
@@ -160,6 +175,71 @@ function main(argv: string[]): number {
       }
       summarizeNotes(out.notes);
       return out.result?.skipped.some((s) => s.action !== "orphan") ? 1 : 0;
+    }
+
+    case "brain": {
+      const [sub = "status", arg] = rest;
+      const root = requireRoot(cwd);
+      const brainDir = join(root, HARNESS_DIR, "brain");
+      if (sub === "init") {
+        if (existsSync(brainDir)) throw new HarnessError(`${brainDir} ya existe`);
+        cpSync(join(TEMPLATES, "brain"), brainDir, { recursive: true });
+        console.log(`${c.green("✓")} cerebro creado en ${HARNESS_DIR}/brain/ — ejecuta \`arnes sync\``);
+        return 0;
+      }
+      const h = loadHarness(root);
+      const b = h.brain;
+      if (sub === "status") {
+        if (!b.present) console.log(c.yellow(`Este repo no tiene cerebro. Créalo con \`arnes brain init\`.`));
+        const repo = b.notes.filter((n) => n.layer === "repo");
+        const count = (k: string) => repo.filter((n) => n.kind === k).length;
+        console.log(c.bold("Cerebro del proyecto") + c.dim(b.enabled ? "" : " (desactivado en arnes.yaml)"));
+        console.log(`  mapa         ${b.map ? `${b.map.split("\n").length} líneas` : c.dim("vacío")}`);
+        console.log(`  decisiones   ${count("decision")}`);
+        console.log(`  lecciones    ${count("leccion")}`);
+        console.log(`  dudas (qa)   ${b.qaCount}`);
+        console.log(`  tareas       ${b.tasks.filter((t) => t.status !== "done").length} abiertas / ${b.tasks.length}`);
+        const global = b.notes.filter((n) => n.layer !== "repo");
+        console.log(`  globales     ${global.length} lección(es) de perfiles`);
+        return 0;
+      }
+      if (sub === "lint") {
+        const issues = lintBrain(root, b);
+        if (!issues.length) console.log(`${c.green("✓")} cerebro en orden`);
+        for (const i of issues) console.log(`  ${i.level === "error" ? c.red("✗") : c.yellow("!")} ${i.where}: ${i.message}`);
+        return issues.length && values["exit-code"] ? 2 : 0;
+      }
+      if (sub === "promote") {
+        if (!arg) throw new HarnessError("uso: arnes brain promote <lección> [--profile base]");
+        const profile = values.profile?.[0] ?? "base";
+        const src = join(brainDir, "lecciones", `${arg}.md`);
+        if (!existsSync(src)) throw new HarnessError(`no existe ${src}`);
+        const destDir = join(findProfile(profile) ?? join(bundledProfilesDir(), profile), "brain", "lecciones");
+        mkdirSync(destDir, { recursive: true });
+        const text = readFileSync(src, "utf8").replace(/^scope:\s*global\s*\n/m, "");
+        writeFileSync(join(destDir, `${arg}.md`), text);
+        rmSync(src);
+        console.log(`${c.green("✓")} lección movida al perfil ${profile}: ${join(destDir, `${arg}.md`)}`);
+        return 0;
+      }
+      throw new HarnessError("uso: arnes brain init | status | lint | promote <lección>");
+    }
+
+    case "guard": {
+      const [sub, ...cmdParts] = rest;
+      if (sub !== "test" || !cmdParts.length) {
+        throw new HarnessError('uso: arnes guard test "<comando o consulta>"   (prueba si el guardián lo bloquearía)');
+      }
+      const root = findRepoRoot(cwd);
+      const g = root ? loadHarness(root).guardian : { enabled: true, rules: BUILTIN_RULES, allow: [] as string[] };
+      const hit = findViolation([cmdParts.join(" ")], g.rules, g.allow);
+      if (!g.enabled) console.log(c.yellow("(el guardián está desactivado en este repo)"));
+      if (hit) {
+        console.log(`${c.red("✗ BLOQUEADO")} ${c.dim(`[${hit.rule.id}]`)} ${hit.rule.reason}`);
+        return 2;
+      }
+      console.log(`${c.green("✓ permitido")}`);
+      return 0;
     }
 
     case "status": {

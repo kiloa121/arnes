@@ -13,21 +13,11 @@
 - `arnes add | update | sources`: importar skills de cualquier repo git a un repo o a un perfil,
   con commit fijado, licencia, aviso de scripts y protección de ediciones locales
 
-## Fase 1 — Cerebro (memoria persistente agnóstica de IA)
+## ✅ Cerebro y guardián
 
-```
-.arnes/brain/
-  index.md         # índice compacto, lo único que se carga siempre
-  decisiones/      # ADRs: qué se decidió y por qué
-  lecciones/       # errores resueltos, con globs de dónde aplican
-  qa.md            # dudas ya respondidas: la IA consulta antes de preguntar
-  progreso.json    # tareas en curso (sesiones largas)
-```
-
-- [ ] Índice en AGENTS.md + punteros por ruta (búsqueda léxica + globs, sin embeddings)
-- [ ] Skill `cerebro` (consultar / registrar) generado para todas las IAs
-- [ ] Hook de cierre de sesión: proponer lecciones aprendidas
-- [ ] `arnes brain lint`: notas viejas, duplicadas o sin fuente
+- Cerebro separado por alcance y tipo, índice en AGENTS.md, skill `cerebro`, hooks de sesión,
+  `arnes brain init|status|lint|promote` → [CEREBRO.md](CEREBRO.md)
+- Guardián en las 6 IAs (hooks + plugin de OpenCode 2.x), `arnes guard test` → [GUARDIAN.md](GUARDIAN.md)
 
 ## Fase 1b — Adopción en repos reales
 
@@ -35,8 +25,9 @@
       (para migrar tus skills actuales de `~/.claude/skills` a un perfil)
 - [ ] `arnes revert`: restaurar desde `.arnes/.state/backups`
 - [ ] Scope global: `arnes sync --global` (escribe en `~/.claude`, `~/.codex`, `~/.config/opencode`…)
-- [ ] Puente de hooks: plugin TS generado para OpenCode y envoltorio para Antigravity
-- [ ] Permisos `deny` aplicados vía hook `pre-tool` en agentes sin permisos nativos
+- [ ] Puente de hooks propios para OpenCode (el guardián ya tiene plugin)
+- [ ] Permisos `deny` canónicos aplicados también por el guardián en agentes sin permisos nativos
+- [ ] Recordatorio del cerebro para Cursor/Copilot/OpenCode (hoy: skill + instrucción)
 - [ ] Empaquetado nativo de perfiles: Claude plugin + marketplace (`.claude-plugin/`),
       que también leen Codex y Copilot
 

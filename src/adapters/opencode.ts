@@ -105,6 +105,7 @@ export const opencode: Adapter = {
     }
     if (Object.keys(config).length > 1) files.push({ path: "opencode.json", content: json(config) });
 
+    if (h.guardian.enabled) n.add("hooks", "arnes-guardian", "full", "plugin .opencode/plugins/arnes-guardian.js");
     skipAll(
       n,
       "hooks",
