@@ -37,11 +37,11 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 fn start_server() -> Result<(Server, String), String> {
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("cmd");
-        c.args(["/c", "arnes", "ui", "--port", "0"]);
+        c.args(["/c", "arnes", "ui", "--port", "0", "--no-open"]);
         c
     } else {
         let mut c = Command::new("arnes");
-        c.args(["ui", "--port", "0"]);
+        c.args(["ui", "--port", "0", "--no-open"]);
         c
     };
     if let Some(dir) = std::env::args().nth(1) {
@@ -105,6 +105,10 @@ fn main() {
     let event_loop = EventLoop::new();
     let window = WindowBuilder::new()
         .with_title("harnes")
+        .with_window_icon(
+            tao::window::Icon::from_rgba(include_bytes!("../icon/icon-64.rgba").to_vec(), 64, 64)
+                .ok(),
+        )
         .with_inner_size(tao::dpi::LogicalSize::new(1200.0, 820.0))
         .build(&event_loop)
         .expect("ventana");

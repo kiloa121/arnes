@@ -53,6 +53,8 @@ export interface Overview {
   lotes: LoteTask[];
   /** IAs instaladas que la granja puede usar (desplegable de Tareas). */
   ias: string[];
+  /** Malas hierbas activas (las IAs las conocen y no pueden escribirlas). */
+  weeds: number;
 }
 
 function plan(scope: Scope, repo: string | undefined, opts: { dryRun: boolean }) {
@@ -93,6 +95,7 @@ export function overview(scope: Scope, repo?: string): Overview {
     granja: scope === "repo" ? granjaRuns(h.root) : [],
     lotes: scope === "repo" ? granjaLotes(h.root) : [],
     ias: scope === "repo" ? installedAgents() : [],
+    weeds: h.weeds.length,
   };
 }
 

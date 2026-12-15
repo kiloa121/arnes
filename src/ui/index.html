@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="arnes-token" content="__TOKEN__">
 <title>harnes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%231a1e1b%22%2F%3E%3Cpath%20fill%3D%22%23b5e550%22%20d%3D%22M8.3%206.4h3.9v8.1a6.7%206.7%200%200%201%209.6%206v5.1h-3.9v-5.1a2.9%202.9%200%200%200-5.7%200v5.1H8.3z%22%2F%3E%3Ccircle%20cx%3D%2225.9%22%20cy%3D%2223.7%22%20r%3D%222.1%22%20fill%3D%22%23b5e550%22%2F%3E%3C%2Fsvg%3E">
 <style>
   :root {
     --bg: #111312; --panel: #181b19; --line: #2a2f2c; --text: #e6e9e4; --muted: #8d958f;
@@ -22,10 +23,11 @@
     min-height: 100vh;
   }
   /* Todo el contenido en una columna centrada: no se estira al maximizar. */
-  .wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+  .wrap { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
   header { border-bottom: 1px solid var(--line); }
   .bar { display: flex; align-items: center; gap: var(--s5); min-height: 64px; }
-  h1 { font: 600 22px/1 var(--display); letter-spacing: .04em; margin: 0; }
+  h1 { font: 600 22px/1 var(--display); letter-spacing: .04em; margin: 0; display: flex; align-items: center; gap: 10px; }
+  h1 svg { width: 30px; height: 30px; }
   h1 span { color: var(--lime); }
   .project { position: relative; margin-left: auto; }
   #project { display: grid; justify-items: end; gap: 2px; text-align: right; padding: var(--s1) var(--s3); background: none; border-color: transparent; max-width: min(520px, 60vw); }
@@ -108,6 +110,51 @@
     border-radius: 6px; padding: var(--s2) var(--s3); min-height: 36px; resize: vertical;
   }
   .form textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  /* Tareas: formulario + la fábrica al lado en pantallas anchas */
+  .tareas { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1100px) { .tareas { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); } }
+  .tareas .form { margin: 0; padding: var(--s5); }
+  .side { display: grid; gap: var(--s4); }
+  .side h3 { font: 600 12px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 var(--s3); }
+  .flowbox { position: relative; }
+  .flow { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 2px; }
+  .flow::before { content: ""; position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: var(--line); }
+  .flow li { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: var(--s3); align-items: center; padding: 6px 0; }
+  .flow .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--line); font: 600 12px var(--mono); color: var(--muted); z-index: 1; }
+  .flow b { font: 600 14px var(--display); letter-spacing: .02em; display: block; }
+  .flow small { color: var(--muted); font-size: 12px; }
+  .flow li.off { opacity: .4; }
+  .flow .pulse { position: absolute; left: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px var(--lime); z-index: 2; top: 16px; display: none; }
+  .live .flow .pulse { display: block; }
+  .live .flow .dot { border-color: #3e5320; }
+  .knows { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2); }
+  .knows div { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); }
+  .knows b { font: 600 22px/1 var(--display); display: block; color: var(--lime); }
+  .knows small { color: var(--muted); font-size: 12px; }
+  .runs { display: grid; gap: var(--s2); }
+  .run { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: var(--s3) var(--s4); }
+  .run .chip { font: 600 12px var(--body); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .chip.ok { background: #1f2c12; color: var(--lime); } .chip.no { background: #2e1915; color: #f3b1a8; } .chip.go { background: #2a2414; color: var(--amber); }
+  .run .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run .meta { font-size: 12px; color: var(--muted); }
+  .run .bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .run .bar i { display: block; height: 100%; width: 35%; background: var(--amber); border-radius: 2px; }
+  .form details summary { list-style: none; }
+  .form details summary::before { content: "▸ "; } .form details[open] summary::before { content: "▾ "; }
+  @media (prefers-reduced-motion: no-preference) {
+    #view > * { animation: rise .28s ease-out both; }
+    .live .flow .pulse { animation: travel 3.2s ease-in-out infinite; }
+    .live .flow .dot { animation: glow 3.2s ease-in-out infinite; }
+    .live .flow li:nth-child(2) .dot { animation-delay: .5s; } .live .flow li:nth-child(3) .dot { animation-delay: 1.1s; }
+    .live .flow li:nth-child(4) .dot { animation-delay: 1.6s; } .live .flow li:nth-child(5) .dot { animation-delay: 2.1s; }
+    .live .flow li:nth-child(6) .dot { animation-delay: 2.6s; }
+    .run .bar i { animation: slide 1.6s ease-in-out infinite; }
+    button.primary:active:not(:disabled) { transform: scale(.97); }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes travel { 0% { top: 16px; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { top: calc(100% - 26px); opacity: 0; } }
+  @keyframes glow { 0%, 100% { border-color: var(--line); color: var(--muted); } 15% { border-color: var(--lime); color: var(--lime); } 40% { border-color: #3e5320; } }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
   .weed { margin-bottom: var(--s3); display: grid; gap: var(--s2); }
   .weed .row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
   .weed b { font: 600 14px var(--display); } .weed .grow { flex: 1; }
@@ -126,7 +173,7 @@
 </head>
 <body>
 <header><div class="wrap bar">
-  <h1>harnes<span>.</span></h1>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a1e1b"/><path fill="#b5e550" d="M8.3 6.4h3.9v8.1a6.7 6.7 0 0 1 9.6 6v5.1h-3.9v-5.1a2.9 2.9 0 0 0-5.7 0v5.1H8.3z"/><circle cx="25.9" cy="23.7" r="2.1" fill="#b5e550"/></svg>harnes<span>.</span></h1>
   <div class="project">
     <button id="project" aria-haspopup="true" aria-expanded="false"><span id="pname">Elegir proyecto</span><span id="root"></span></button>
     <div class="menu" id="plist" hidden></div>
@@ -306,7 +353,7 @@ const VIEWS = {
       <h2>Lecciones</h2>${list(notes("leccion"))}`;
   },
   tarea(d) {
-    return granjaForm(d) + granjaRuns(d);
+    return `<div class="tareas">${granjaForm(d)}${fabrica(d)}</div>${granjaRuns(d)}`;
   },
   jardin() {
     const j = state.jardin;
@@ -326,7 +373,6 @@ const VIEWS = {
 
 function granjaForm(d) {
   const f = state.form;
-  const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
   const opts = (key, extra) => [...extra, ...d.ias.map((a) => [a, NAMES[a] || a])]
     .map(([v, l]) => `<option value="${esc(v)}" ${f[key] === v ? "selected" : ""}>${esc(l)}</option>`).join("");
   if (!d.ias.length) return '<p class="empty">No encuentro ninguna IA instalada (claude, codex, opencode, cursor-agent o copilot) en el PATH.</p>';
@@ -335,10 +381,10 @@ function granjaForm(d) {
       <textarea id="f-tareas" data-form="tareas" rows="7" placeholder="Pegue aquí el ticket o describa la tarea. Ej.: En el registro, validar que el email tenga formato correcto y mostrar el error debajo del campo.">${esc(f.tareas || "")}</textarea></label>
     <div class="row">
       <label>IA que lo hace<select data-form="implementa">${opts("implementa", [])}</select></label>
-      <span class="muted grow">Trabaja en una rama aparte, corre los tests, otra IA lo revisa y usted decide si lo une. Su código actual no se toca.</span>
+      <span class="muted grow">Su código actual no se toca: todo pasa en una rama aparte.</span>
       <button class="primary" id="launch">Hacer</button>
     </div>
-    <details><summary>Opciones avanzadas</summary>
+    <details ${f.adv ? "open" : ""}><summary>Opciones avanzadas</summary>
       <div class="row">
         <label>Quién prueba (QA)<select data-form="qa">${opts("qa", [["", "La de siempre"], ["__no", "Nadie"]])}</select></label>
         <label>Quién revisa<select data-form="revisa">${opts("revisa", [["", "La de siempre"], ["__no", "Nadie"]])}</select></label>
@@ -348,19 +394,52 @@ function granjaForm(d) {
   </section>`;
 }
 
+const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
+
+// La fábrica: cómo se trabaja una tarea y qué sabe ya la IA del proyecto (por eso basta con decir qué quiere).
+function fabrica(d) {
+  const f = state.form, running = d.lotes.filter((t) => t.approved === null).length;
+  const who = (k, def) => f[k] === "__no" ? null : NAMES[f[k]] || def;
+  const qa = who("qa", "la de siempre"), rev = who("revisa", "otra IA");
+  const steps = [
+    ["Usted pide", "el ticket o la idea, en sus palabras"],
+    [`${NAMES[f.implementa] || NAMES[d.ias[0]] || "La IA"} lo hace`, "en una rama aparte, con el contexto del proyecto"],
+    ["Pruebas", "tests y build de su proyecto"],
+    ["QA", qa ? `lo prueba ${qa}` : "sin QA", !qa],
+    ["Revisión", rev ? `lo revisa ${rev}; si falla, se corrige y repite` : "sin revisión", !rev],
+    ["Usted decide", "ve el informe y une la rama si le gusta"],
+  ];
+  const b = d.brain || { notes: [], tasks: [] };
+  const n = (k) => (b.notes || []).filter((x) => x.kind === k).length;
+  const rules = d.items.filter((i) => i.kind === "rule").length, skills = d.items.filter((i) => i.kind === "skill").length;
+  return `<aside class="side">
+    <section class="card ${running ? "live" : ""}"><h3>${running ? `La fábrica · ${running} en marcha` : "Cómo trabaja la fábrica"}</h3>
+      <div class="flowbox"><span class="pulse"></span><ol class="flow">${steps.map(([t, s, off], i) => `<li class="${off ? "off" : ""}"><span class="dot">${i + 1}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></li>`).join("")}</ol></div>
+    </section>
+    <section class="card"><h3>Lo que la IA ya sabe de este proyecto</h3>
+      <div class="knows">
+        <div><b>${rules}</b><small>reglas de cómo trabajar</small></div>
+        <div><b>${skills}</b><small>habilidades</small></div>
+        <div><b>${n("decision") + n("leccion")}</b><small>decisiones y lecciones</small></div>
+        <div><b>${d.weeds}</b><small>malas prácticas bloqueadas</small></div>
+      </div>
+      <p class="muted" style="font-size:12px;margin:var(--s3) 0 0">Por eso basta con decir qué quiere: el cómo ya lo sabe.</p>
+    </section>
+  </aside>`;
+}
+
 function granjaRuns(d) {
-    const running = d.lotes.filter((t) => t.approved === null);
-    const live = running.length ? `<h2>En curso (se actualiza solo)</h2><table>${running.map((t) =>
-      `<tr><td class="lossy">◐ corriendo</td><td>${esc(t.task.split("\n")[0])}</td></tr>`).join("")}</table>` : "";
-    if (!d.granja.length) return live;
-    return `${live}<h2>Terminadas</h2><table><tr><th>Estado</th><th>Tarea</th><th>Intentos</th><th>Tokens</th><th>Costo</th><th></th></tr>
-      ${d.granja.map((r) => `<tr>
-        <td class="${r.approved ? "full" : "skipped"}">${r.approved ? "✓ aprobado" : "✗ no aprobado"}</td>
-        <td>${esc(r.task)}<br><span class="muted mono">${esc(r.branch)}</span>${r.approved ? "" : `<br><span class="muted">${esc(r.reason)}</span>`}</td>
-        <td>${r.attempts}</td><td class="mono">${r.tokens.toLocaleString("es")}</td>
-        <td class="mono">${r.costUsd ? "$" + r.costUsd.toFixed(3) : "—"}</td>
-        <td><button data-report="${esc(r.id)}">Informe</button></td></tr>`).join("")}
-      </table><div id="report"></div>`;
+  const running = d.lotes.filter((t) => t.approved === null);
+  const live = running.map((t) => `<div class="run"><span class="chip go">En marcha</span>
+    <div><div class="t" title="${esc(t.task)}">${esc(t.task.split("\n")[0])}</div><div class="bar"><i></i></div></div><span></span></div>`).join("");
+  const done = d.granja.map((r) => `<div class="run">
+    <span class="chip ${r.approved ? "ok" : "no"}">${r.approved ? "✓ Lista" : "✗ No salió"}</span>
+    <div><div class="t" title="${esc(r.task)}">${esc(r.task)}</div>
+      <div class="meta">${r.approved ? `Rama <span class="mono">${esc(r.branch)}</span> · revísela y únala si le gusta` : esc(r.reason)}
+      · ${r.attempts} intento(s) · ${r.tokens.toLocaleString("es")} tokens${r.costUsd ? ` · $${r.costUsd.toFixed(3)}` : ""}</div></div>
+    <button data-report="${esc(r.id)}">Informe</button></div>`).join("");
+  if (!live && !done) return "";
+  return `<h2>Sus tareas</h2><div class="runs">${live}${done}</div><div id="report"></div>`;
 }
 
 async function loadJardin() {
@@ -464,6 +543,9 @@ window.addEventListener("focus", async () => {
 });
 
 // Lo escrito en el formulario se guarda en el estado: los refrescos no lo borran.
+// Al cambiar quién hace cada paso, la fábrica de al lado lo refleja.
+document.addEventListener("toggle", (e) => { if (e.target.matches?.(".form details")) state.form.adv = e.target.open; }, true);
+document.addEventListener("change", (e) => { if (e.target.matches?.("select[data-form]")) render(); });
 document.addEventListener("input", (e) => {
   const k = e.target.dataset?.form;
   if (k) state.form[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;

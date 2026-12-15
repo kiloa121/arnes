@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node .agents/hooks/arnes-guardian.mjs copilot",
+        "powershell": "node .agents/hooks/arnes-guardian.mjs copilot",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

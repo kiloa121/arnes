@@ -1,6 +1,6 @@
 version: 1
 extends: [jarvis]
-targets: [claude, codex, opencode]
+targets: [claude, cursor, copilot]
 gitignore: false
 permissions:
   allow: ["bash(npm test*)", "bash(npm run check*)", "bash(node src/cli/main.ts*)"]
