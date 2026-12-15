@@ -86,3 +86,14 @@ test("en modo vendor:false las skills importadas van a .gitignore y update las r
   assert.deepEqual(updateSources(layer)[0]?.added.map((s) => s.name), ["a"]);
   assert.ok(existsSync(join(layer, "skills/a/SKILL.md")));
 });
+
+test("una skill copiada en carpetas de otras IAs se importa una sola vez, la canónica", () => {
+  const src = gitRepo({
+    ".openclaw/skills/a/SKILL.md": "---\nname: a\ndescription: copia\n---\nopenclaw",
+    "skills/a/SKILL.md": "---\nname: a\ndescription: original\n---\ncanónica",
+  });
+  const layer = fixture({});
+  const r = addFromSource(layer, src);
+  assert.deepEqual(r.added.map((s) => s.name), ["a"]);
+  assert.match(readFileSync(join(layer, "skills/a/SKILL.md"), "utf8"), /canónica/);
+});

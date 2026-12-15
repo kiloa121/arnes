@@ -61,9 +61,9 @@ Importar lo que ya tienes en tus IAs (skills, agentes, comandos, reglas):
          [--from claude,cursor] [--only a,b] [--skip a,b] [--rules] [--force] [--profile <p>]
 
 Skills desde GitHub (o cualquier repo git):
-  add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>] [--list] [--force]
+  add <owner/repo[@ref]|url> [--skill a,b] [--profile <p>|--global] [--list] [--force]
                                 Importa skills al .arnes del repo o a un perfil
-  update [owner/repo] [--profile <p>]  Actualiza lo importado (respeta ediciones locales)
+  update [owner/repo] [--profile <p>|--global]Actualiza lo importado (respeta ediciones locales)
   sources [--profile <p>]       Lista los orígenes importados
 
 Opciones comunes:
@@ -409,7 +409,7 @@ function main(argv: string[]): number {
         }
         return 0;
       }
-      const { dir, label, profile } = layerTarget(cwd, values.profile?.[0]);
+      const { dir, label, profile } = layerTarget(cwd, values.profile?.[0], values.global);
       const only = (values.skill ?? []).flatMap((x) => x.split(",")).filter(Boolean);
       // En perfiles no se versionan las skills de terceros (se restauran con update).
       printAdd(addFromSource(dir, spec, { only, force: values.force, vendor: !profile }), label);
@@ -417,7 +417,7 @@ function main(argv: string[]): number {
     }
 
     case "update": {
-      const { dir, label } = layerTarget(cwd, values.profile?.[0]);
+      const { dir, label } = layerTarget(cwd, values.profile?.[0], values.global);
       const results = updateSources(dir, rest[0], values.force);
       if (!results.length) console.log(c.dim("(no hay orígenes importados)"));
       for (const r of results) printAdd(r, label);
@@ -475,9 +475,15 @@ function truncate(s: string, n: number): string {
 }
 
 /** Capa destino: perfil global (--profile) o el .arnes del repo actual. */
-function layerTarget(cwd: string, profile?: string): { dir: string; label: string; profile?: boolean } {
+function layerTarget(cwd: string, profile?: string, global?: boolean): { dir: string; label: string; profile?: boolean } {
   if (profile) {
     return { dir: findProfile(profile) ?? join(bundledProfilesDir(), profile), label: `perfil ${profile}`, profile: true };
+  }
+  if (global) {
+    if (!existsSync(join(arnesHome(), "arnes.yaml"))) {
+      throw new HarnessError("no hay config global: ejecuta `arnes global init` primero");
+    }
+    return { dir: arnesHome(), label: "~/.arnes (global)" };
   }
   const root = requireRoot(cwd);
   return { dir: join(root, HARNESS_DIR), label: `${HARNESS_DIR}/ del repo` };
@@ -522,7 +528,10 @@ function printAdd(r: AddResult, label: string): void {
       console.log(c.dim(`    ${s.name}: ${shown}`));
     }
   }
-  if (r.added.length) console.log(c.dim("\n  Ejecuta `arnes sync` en tus repos para generarlas en cada IA."));
+  if (r.added.length) {
+    const cmd = label.includes("global") ? "arnes sync --global" : "arnes sync";
+    console.log(c.dim(`\n  Ejecuta \`${cmd}\` para generarlas en cada IA.`));
+  }
 }
 
 function which(bin: string): string | undefined {

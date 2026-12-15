@@ -126,7 +126,18 @@ export function discoverSkills(root: string): DiscoveredSkill[] {
     }
   };
   visit(root);
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  // Repos multi-IA copian la misma skill (p. ej. `.openclaw/skills/x`): queda la canónica,
+  // fuera de carpetas ocultas y la menos anidada.
+  const rank = (d: DiscoveredSkill) => {
+    const parts = relative(root, d.dir).split(sep);
+    return (parts.some((p) => p.startsWith(".")) ? 1000 : 0) + parts.length;
+  };
+  const best = new Map<string, DiscoveredSkill>();
+  for (const s of found) {
+    const prev = best.get(s.name);
+    if (!prev || rank(s) < rank(prev)) best.set(s.name, s);
+  }
+  return [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Hash estable del contenido de una carpeta (para detectar ediciones locales). */
