@@ -162,7 +162,9 @@ pub fn qa_prompt(cfg: &Config, task: &str, stat: &str) -> String {
          2. Escribe o ajusta tests que cubran el cambio: caso normal, bordes y errores. Sigue el estilo de tests del repo.\n\
          3. No cambies la lógica de producción. Si encuentras un bug, NO lo arregles: repórtalo.\n\
          4. Ejecuta {}.\n\
-         5. No hagas commit ni push.\n\n\
+         5. Si el cambio afecta una interfaz web y tienes el navegador `obscura` (MCP), compruébala de verdad: \
+         levanta el servidor de desarrollo si hace falta, revisa la página y apaga el servidor al terminar.\n\
+         6. No hagas commit ni push.\n\n\
          Termina con UNA línea exacta, sin nada después:\n\
          VEREDICTO: OK\n\
          o bien\n\
@@ -539,7 +541,8 @@ mod tests {
         assert!(!implement_prompt(&cfg, "t", 1, None).contains("Intento"));
         let p = implement_prompt(&cfg, "t", 2, Some("falla X"));
         assert!(p.contains("Intento 2") && p.contains("falla X") && p.contains("`npm test`"));
-        assert!(qa_prompt(&cfg, "t", "a.ts | 2 +").contains("VEREDICTO: FALLA"));
+        let qa = qa_prompt(&cfg, "t", "a.ts | 2 +");
+        assert!(qa.contains("VEREDICTO: FALLA") && qa.contains("obscura") && qa.contains("6. No hagas commit"));
         assert!(review_prompt("t", "+x").contains("```diff\n+x"));
     }
 }
