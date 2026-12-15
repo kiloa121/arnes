@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addFromSource, parseSource, readSources, updateSources } from "../src/core/sources.ts";
+import { parseFrontmatter } from "../src/core/loader.ts";
 import { fixture } from "./helpers.ts";
 
 function gitRepo(files: Record<string, string>): string {
@@ -96,4 +97,16 @@ test("una skill copiada en carpetas de otras IAs se importa una sola vez, la can
   const r = addFromSource(layer, src);
   assert.deepEqual(r.added.map((s) => s.name), ["a"]);
   assert.match(readFileSync(join(layer, "skills/a/SKILL.md"), "utf8"), /canónica/);
+});
+
+test("add acepta frontmatter YAML laxo y lo deja válido", () => {
+  const src = gitRepo({
+    "skills/laxa/SKILL.md": "---\nname: laxa\ndescription: Revisa el diff (base: develop) y opina\n---\nCuerpo",
+  });
+  const layer = fixture({});
+  const r = addFromSource(layer, src);
+  assert.deepEqual(r.added.map((s) => s.name), ["laxa"]);
+  const text = readFileSync(join(layer, "skills/laxa/SKILL.md"), "utf8");
+  assert.equal(parseFrontmatter(text).data.description, "Revisa el diff (base: develop) y opina");
+  assert.match(text, /Cuerpo/);
 });

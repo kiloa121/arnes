@@ -13,8 +13,7 @@
 // suelen ser de un proyecto concreto y en global aplicarían a todos.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import YAML from "yaml";
-import { parseFrontmatterLenient } from "./loader.ts";
+import { parseFrontmatterLenient, renderFrontmatter } from "./loader.ts";
 import { AgentFrontmatter, SkillFrontmatter, TOOL_IDS, type ResolvedHarness, type ToolId } from "./schema.ts";
 import { treeHash } from "./sources.ts";
 import { readManifest, withBlock } from "./writer.ts";
@@ -270,10 +269,7 @@ const slug = (s: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-function fm(data: Record<string, unknown>, body: string): string {
-  const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== ""));
-  return `---\n${YAML.stringify(clean, { lineWidth: 0 })}---\n\n${body.trim()}\n`;
-}
+const fm = renderFrontmatter;
 
 const ruleFile = (data: Record<string, unknown>, body: string) => fm(data, body);
 

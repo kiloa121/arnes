@@ -98,6 +98,12 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
  * estricto falla, lee `clave: valor` línea a línea (las líneas sangradas continúan
  * el valor anterior). `repaired` indica que hubo que hacerlo.
  */
+/** Frontmatter YAML válido + cuerpo (para reescribir el YAML laxo de otras IAs). */
+export function renderFrontmatter(data: Record<string, unknown>, body: string): string {
+  const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== ""));
+  return `---\n${YAML.stringify(clean, { lineWidth: 0 })}---\n\n${body.trim()}\n`;
+}
+
 export function parseFrontmatterLenient(text: string): { data: Record<string, unknown>; body: string; repaired: boolean } {
   try {
     return { ...parseFrontmatter(text), repaired: false };

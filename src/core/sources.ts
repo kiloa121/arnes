@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
 import YAML from "yaml";
-import { HarnessError, parseFrontmatter } from "./loader.ts";
+import { HarnessError, parseFrontmatterLenient, renderFrontmatter } from "./loader.ts";
 import { gitignoreContent } from "./writer.ts";
 import { SkillFrontmatter } from "./schema.ts";
 
@@ -83,6 +83,8 @@ export interface DiscoveredSkill {
   /** Archivos ejecutables que conviene revisar antes de usar. */
   scripts: string[];
   error?: string;
+  /** SKILL.md con el YAML laxo del autor reescrito válido. */
+  fixed?: string;
 }
 
 const SKIP_DIRS = new Set([".git", "node_modules", "tests", "test", ".github"]);
@@ -104,7 +106,7 @@ export function discoverSkills(root: string): DiscoveredSkill[] {
   const found: DiscoveredSkill[] = [];
   const visit = (dir: string) => {
     if (existsSync(join(dir, "SKILL.md"))) {
-      const { data } = parseFrontmatter(readFileSync(join(dir, "SKILL.md"), "utf8"));
+      const { data, body, repaired } = parseFrontmatterLenient(readFileSync(join(dir, "SKILL.md"), "utf8"));
       const r = SkillFrontmatter.safeParse(data);
       const scripts = walk(dir).filter((f) => SCRIPT_RE.test(f));
       if (!r.success) {
@@ -116,7 +118,8 @@ export function discoverSkills(root: string): DiscoveredSkill[] {
           error: r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
         });
       } else {
-        found.push({ name: r.data.name, description: r.data.description, dir, scripts });
+        const fixed = repaired ? renderFrontmatter(data, body) : undefined;
+        found.push({ name: r.data.name, description: r.data.description, dir, scripts, ...(fixed ? { fixed } : {}) });
       }
       return;
     }
@@ -255,6 +258,8 @@ export function addFromSource(layerDir: string, spec: string, opts: AddOptions =
       }
       mkdirSync(dest, { recursive: true });
       cpSync(s.dir, dest, { recursive: true, filter: (p) => !p.split(sep).includes(".git") });
+      // YAML laxo (Claude lo acepta, el estricto no): se guarda válido para que `sync` no falle.
+      if (s.fixed) writeFileSync(join(dest, "SKILL.md"), s.fixed);
       // Conservar la licencia del autor junto al skill.
       if (licFile && !readdirSync(dest).some((f) => /^licen[cs]e/i.test(f))) {
         cpSync(join(repo.dir, licFile), join(dest, "LICENSE.txt"));
