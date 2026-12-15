@@ -10,3 +10,4 @@
 - `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
 - `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap
 - `granja/` — granja de software en Rust: orquesta IAs (implementa → checks → QA → revisa) en worktrees aislados
+- `app/` — `arnes-app`: app de escritorio en Rust (tao + wry/WebView2) que arranca `arnes ui` y lo muestra en su ventana; se compila en el CI de Windows (el Rust local es GNU sin dlltool)
