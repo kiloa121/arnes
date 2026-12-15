@@ -39,6 +39,11 @@ export const CONFIG_FILE = "arnes.yaml";
 
 export class HarnessError extends Error {}
 
+/** `~/x` → ruta absoluta en el home, para que la config sirva en cualquier máquina. */
+function expandHome(v: string): string {
+  return v.startsWith("~/") ? join(homedir(), v.slice(2)) : v;
+}
+
 export function arnesHome(): string {
   return process.env.ARNES_HOME ?? join(homedir(), ".arnes");
 }
@@ -333,8 +338,8 @@ export function loadHarness(root: string, opts: LoadOptions = {}): ResolvedHarne
       mcp.set(name, {
         name,
         transport: server.transport ?? (server.url ? "http" : "stdio"),
-        command: server.command,
-        args: server.args,
+        command: server.command && expandHome(server.command),
+        args: server.args?.map(expandHome),
         env: server.env,
         url: server.url,
         headers: server.headers,

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { parse as parseToml } from "smol-toml";
-import { buildGlobal, removeGlobal, syncGlobal } from "../src/core/global.ts";
+import { buildGlobal, globalHealth, removeGlobal, syncGlobal } from "../src/core/global.ts";
+import { execFileSync } from "node:child_process";
 import { findRepoRoot } from "../src/core/loader.ts";
 import { mergePatch, unmergePatch, withBlock } from "../src/core/writer.ts";
 import { fixture } from "./helpers.ts";
@@ -152,4 +153,42 @@ test("las copias de seguridad van a ~/.arnes/.state", () => {
   const stamp = readdirSync(join(home, ".arnes/.state/backups"))[0]!;
   const saved = readFileSync(join(home, ".arnes/.state/backups", stamp, ".claude/settings.json"), "utf8");
   assert.deepEqual(JSON.parse(saved), USER_SETTINGS);
+});
+
+test("globalHealth avisa si falta sincronizar, hay cambios sin subir o el remoto va por delante", () => {
+  assert.ok(globalHealth().pending.length > 0, "aún no se sincronizó");
+  assert.equal(globalHealth().git, undefined, "~/.arnes sin git");
+
+  const cfg = join(home, ".arnes");
+  const remote = join(home, "remoto.git");
+  const git = (cwd: string, ...a: string[]) =>
+    execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd, stdio: "ignore" });
+  git(home, "init", "-q", "--bare", "-b", "main", remote);
+  git(cfg, "init", "-q", "-b", "main");
+  git(cfg, "add", ".");
+  git(cfg, "commit", "-qm", "init");
+  git(cfg, "remote", "add", "origin", remote);
+  git(cfg, "push", "-qu", "origin", "main");
+  syncGlobal();
+  writeFileSync(join(cfg, ".gitignore"), ".state/\ngenerated.json\nhooks/\n");
+  git(cfg, "add", ".");
+  git(cfg, "commit", "-qm", "ignore");
+
+  let h = globalHealth();
+  assert.deepEqual(h.pending, []);
+  assert.deepEqual(h.git, { dirty: [], behind: 0, ahead: 1, offline: false });
+
+  // Otra máquina sube un cambio y aquí se edita algo sin commitear.
+  const other = join(home, "otra");
+  git(home, "clone", "-q", remote, other);
+  writeFileSync(join(other, "nota.md"), "x");
+  git(other, "add", ".");
+  git(other, "commit", "-qm", "desde otra máquina");
+  git(other, "push", "-q");
+  writeFileSync(join(cfg, "rules/estilo.md"), "---\nroot: true\n---\nMás corto.\n");
+
+  h = globalHealth({ fetch: true });
+  assert.equal(h.git?.behind, 1);
+  assert.deepEqual(h.git?.dirty, ["rules/estilo.md"]);
+  assert.ok(h.pending.length > 0, "la regla cambió y falta sincronizar");
 });

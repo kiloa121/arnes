@@ -18,6 +18,7 @@
 //   Copilot CLI  ~/.copilot/{copilot-instructions.md,mcp-config.json,agents,skills}
 //                https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli
 //   Antigravity  ~/.gemini/GEMINI.md, ~/.gemini/antigravity/{mcp_config.json,skills} — NO verificado
+import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
 import { ADAPTERS } from "../adapters/index.ts";
 import { applyOverrides, systemArtifacts } from "./engine.ts";
@@ -192,4 +193,54 @@ export function removeGlobal(opts: { dryRun?: boolean } = {}): { root: string; c
   const changes = plan(root, [], { stateDir });
   if (opts.dryRun) return { root, changes };
   return { root, changes, result: apply(root, changes, { stateDir }) };
+}
+
+export interface GlobalHealth {
+  /** Archivos de las IAs que no coinciden con ~/.arnes (falta `arnes sync --global`). */
+  pending: string[];
+  /** Repo git de ~/.arnes, si lo es. */
+  git?: {
+    /** Cambios sin commitear (se perderían al cambiar de máquina). */
+    dirty: string[];
+    /** Commits del remoto que aún no tienes (otra máquina subió config). */
+    behind: number;
+    /** Commits locales sin subir. */
+    ahead: number;
+    /** true si no se pudo consultar el remoto (sin red o sin upstream). */
+    offline: boolean;
+  };
+}
+
+/** ¿Está la config global al día? Con `fetch` consulta el remoto (necesita red). */
+export function globalHealth(opts: { fetch?: boolean } = {}): GlobalHealth {
+  const pending = syncGlobal({ dryRun: true })
+    .changes.filter((c) => c.action !== "unchanged")
+    .map((c) => c.path);
+  const home = arnesHome();
+  const git = (...args: string[]) => execFileSync("git", ["-C", home, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }).trimEnd();
+  try {
+    // Solo si ~/.arnes es la raíz de su propio repo (no una carpeta dentro de otro).
+    if (git("rev-parse", "--show-prefix") !== "") return { pending };
+  } catch {
+    return { pending }; // ~/.arnes no es un repo git
+  }
+  const dirty = git("status", "--porcelain").split("\n").filter(Boolean).map((l) => l.slice(3));
+  let offline = false;
+  if (opts.fetch) {
+    try {
+      git("fetch", "--quiet");
+    } catch {
+      offline = true;
+    }
+  }
+  let behind = 0;
+  let ahead = 0;
+  try {
+    const [b, a] = git("rev-list", "--left-right", "--count", "@{u}...HEAD").split(/\s+/).map(Number);
+    behind = b ?? 0;
+    ahead = a ?? 0;
+  } catch {
+    offline = true; // sin upstream
+  }
+  return { pending, git: { dirty, behind, ahead, offline } };
 }

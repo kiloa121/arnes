@@ -97,12 +97,18 @@ Todo pasa en una rama aislada y tú decides si la unes. Los roles son configurab
 
 ## Llévate tu arnés a cualquier máquina
 
-Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos.
+Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos. En Windows, un comando
+lo deja todo listo: la CLI, tu config privada, las skills de terceros, la granja (si tienes Rust) y el navegador
+Obscura (verificado por SHA-256). Se puede repetir: solo actualiza lo que falta.
 
 ```powershell
-git clone https://github.com/kiloa121/arnes ; cd arnes ; npm install ; npm link
-arnes update --profile base     # descarga las skills de terceros fijadas en sources.yaml
+git clone https://github.com/kiloa121/arnes ; cd arnes
+.install.ps1 -Config https://github.com/<tu-usuario>/arnes-config   # tu repo privado con ~/.arnes
 ```
+
+No instala Node, Git ni Rust por ti ni crea servicios; el encabezado de `install.ps1` dice qué toca y cómo
+deshacerlo. Para saber si tu config está al día (sync pendiente, cambios sin subir u otra máquina que subió
+algo): `arnes global status`. `arnes doctor` también lo revisa, sin red.
 
 El perfil `base` (lo hereda todo `arnes init`) trae:
 - **`jarvis`**: el mismo comportamiento en todas las IAs. Te llaman "señor", responden lo justo y
@@ -115,8 +121,8 @@ El perfil `base` (lo hereda todo `arnes init`) trae:
 Las skills de terceros no se copian al repo: `profiles/base/sources.yaml` fija el repo y
 el commit, y `arnes update` las restaura. Así respetas a los autores y el repo queda liviano.
 
-Tu config personal (`~/.arnes`, con skills de trabajo) va en un repo **privado** aparte. Para restaurarla:
-`git clone <tu-repo-privado> ~/.arnes` y luego `arnes sync --global`.
+Tu config personal (`~/.arnes`, con skills de trabajo) va en un repo **privado** aparte: es el `-Config` del instalador.
+En sus MCP usa rutas con `~/` (p. ej. `~/.local/share/obscura/obscura.exe`) para que sirvan en cualquier máquina.
 
 ## Perfiles: tus reglas en todos los repos
 

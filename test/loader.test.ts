@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadHarness } from "../src/core/loader.ts";
@@ -64,4 +65,13 @@ test("valida el nombre del skill contra su carpeta", () => {
 test("error legible ante config inválida", () => {
   const root = fixture({ ".arnes/arnes.yaml": "targets: [vscode]" });
   assert.throws(() => loadHarness(root), /targets\.0/);
+});
+
+test("~/ en el comando y argumentos de un MCP se expande al home (config portable)", () => {
+  const root = fixture({
+    ".arnes/arnes.yaml": "mcp:\n  nav: { command: ~/bin/nav.exe, args: [mcp, ~/datos, '--x=~/no'] }\n",
+  });
+  const s = loadHarness(root).mcp[0]!;
+  assert.equal(s.command, join(homedir(), "bin/nav.exe"));
+  assert.deepEqual(s.args, ["mcp", join(homedir(), "datos"), "--x=~/no"]);
 });

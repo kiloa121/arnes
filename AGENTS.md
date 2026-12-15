@@ -109,6 +109,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`
 - [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`
 - [src/guardian/generate.ts, src/adapters/opencode.ts] OpenCode 2.x ignora plugins con el formato v1 (export const X = async () => hooks) → `.arnes/brain/lecciones/opencode-2-plugins.md`
+- [install.ps1, **/*.ps1] PowerShell 5.1 lee los .ps1 sin BOM como ANSI y rompe los acentos → `.arnes/brain/lecciones/powershell-51-utf8-bom.md`
 - [test/**] smol-toml devuelve objetos sin prototipo → `.arnes/brain/lecciones/smol-toml-null-prototype.md`
 
 ### Dudas resueltas

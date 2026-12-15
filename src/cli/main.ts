@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ADAPTERS } from "../adapters/index.ts";
 import { build, sync } from "../core/engine.ts";
-import { buildGlobal, globalRoot, loadGlobalHarness, removeGlobal, syncGlobal } from "../core/global.ts";
+import { buildGlobal, globalHealth, globalRoot, loadGlobalHarness, removeGlobal, syncGlobal, type GlobalHealth } from "../core/global.ts";
 import { applyImports, discoverImports, selectImports, type ImportCandidate } from "../core/importer.ts";
 import {
   arnesHome,
@@ -48,6 +48,7 @@ Global (tu config en cualquier carpeta: ~/.claude, ~/.codex, ~/.config/opencode�
   global init [--profile <p>]   Crea ~/.arnes/arnes.yaml (hereda "base", agentes instalados)
   sync --global [--dry-run]     Compila ~/.arnes a la config de usuario de cada IA
   status --global | report --global
+  global status [--exit-code]   ¿Está al día? (sync pendiente, cambios sin subir, remoto adelantado)
   global remove [--dry-run]     Quita lo que escribió arnes (tu config se queda)
 
 Cerebro (memoria del proyecto en .arnes/brain/):
@@ -344,7 +345,9 @@ function main(argv: string[]): number {
       if (!sub || sub === "status") {
         console.log(`config global: ${existsSync(cfg) ? cfg : c.dim("(no existe: arnes global init)")}`);
         console.log(c.dim(`escribe en: ${globalRoot()}`));
-        return 0;
+        if (!existsSync(cfg)) return 0;
+        const stale = printGlobalHealth(globalHealth({ fetch: true }));
+        return stale && values["exit-code"] ? 2 : 0;
       }
       throw new HarnessError(`subcomando desconocido: global ${sub}`);
     }
@@ -368,6 +371,10 @@ function main(argv: string[]): number {
       for (const a of Object.values(ADAPTERS)) {
         const found = a.binaries.map(which).find(Boolean);
         console.log(`  ${found ? c.green("✓") : c.dim("·")} ${a.name.padEnd(20)} ${c.dim(found ?? "no encontrado")}`);
+      }
+      if (existsSync(join(arnesHome(), "arnes.yaml"))) {
+        console.log(c.bold("\nConfig global (~/.arnes)"));
+        if (printGlobalHealth(globalHealth())) problems++;
       }
       const root = findRepoRoot(cwd);
       if (!root) {
@@ -552,6 +559,23 @@ function printAdd(r: AddResult, label: string): void {
     const cmd = label.includes("global") ? "arnes sync --global" : "arnes sync";
     console.log(c.dim(`\n  Ejecuta \`${cmd}\` para generarlas en cada IA.`));
   }
+}
+
+/** Imprime el estado de ~/.arnes. Devuelve true si algo está desactualizado. */
+function printGlobalHealth(h: GlobalHealth): boolean {
+  const warn = (s: string) => console.log(`  ${c.yellow("!")} ${s}`);
+  if (h.pending.length) warn(`${h.pending.length} archivo(s) de tus IAs desactualizados: ejecuta \`arnes sync --global\``);
+  const g = h.git;
+  if (!g) warn("~/.arnes no está en git: si pierdes la máquina, pierdes tu config (súbela a un repo privado)");
+  else {
+    if (g.behind) warn(`hay ${g.behind} commit(s) nuevos en el remoto: \`git -C ~/.arnes pull\` y luego \`arnes sync --global\``);
+    if (g.dirty.length) warn(`${g.dirty.length} cambio(s) sin commitear en ~/.arnes: ${g.dirty.slice(0, 5).join(", ")}`);
+    if (g.ahead) warn(`${g.ahead} commit(s) sin subir: \`git -C ~/.arnes push\``);
+    if (g.offline) console.log(c.dim("  (no se pudo consultar el remoto)"));
+  }
+  const stale = !!h.pending.length || !g || !!g.behind || !!g.dirty.length || !!g.ahead;
+  if (!stale) console.log(`  ${c.green("✓")} al día`);
+  return stale;
 }
 
 function openBrowser(url: string): void {
