@@ -28,5 +28,4 @@ permissions:
   deny:
     - "read(.env)"
     - "read(.env.*)"
-    - "bash(rm -rf*)"
     - "bash(git push --force*)"

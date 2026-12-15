@@ -2,7 +2,7 @@
 version: 1
 
 # Perfiles globales a heredar (~/.arnes/profiles/<nombre>) o rutas relativas.
-extends: []
+extends: [jarvis]
 
 # Agentes para los que se genera configuración. Quita los que no uses.
 # targets: los define cada repo
@@ -28,5 +28,4 @@ permissions:
   deny:
     - "read(.env)"
     - "read(.env.*)"
-    - "bash(rm -rf*)"
     - "bash(git push --force*)"

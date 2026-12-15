@@ -60,6 +60,8 @@ arnes update --profile base     # descarga las skills de terceros fijadas en sou
 ```
 
 El perfil `base` (lo hereda todo `arnes init`) trae:
+- **`jarvis`**: el mismo comportamiento en todas las IAs. Te llaman "señor", responden lo justo y
+  necesario y siguen buenas prácticas: no duplicar, cambios mínimos y verificar antes de decir "listo".
 - [obra/superpowers](https://github.com/obra/superpowers): metodología base (brainstorming, planes, TDD, debugging, review…)
 - [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills): React/Next.js, diseño web, despliegue en Vercel
 
