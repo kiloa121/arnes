@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generado por arnes — guardián de operaciones destructivas. No editar:
-// configúralo en .arnes/arnes.yaml (guardian.block / guardian.allow / guardian.disable).
+// configúralo en .arnes/arnes.yaml (guardian.*) y las malas hierbas en .arnes/jardin/*.md.
 const RULES = [
  {
   "id": "git-force-push",
@@ -94,6 +94,7 @@ const RULES = [
  }
 ];
 const ALLOW = [];
+const WEEDS = [];
 
 // Runtime del guardián. Este archivo se INCRUSTA tal cual en los scripts que
 // genera arnes (.agents/hooks/arnes-guardian.mjs y el plugin de OpenCode), así
@@ -195,9 +196,110 @@ function blockMessage(hit) {
   );
 }
 
-/** Respuesta de bloqueo en el formato de cada agente. */
-function blockResponse(agent, hit) {
-  const msg = blockMessage(hit);
+// ---------- Jardín: malas hierbas que no se pueden escribir ----------
+
+const PATH_KEYS = ["file_path", "filePath", "path", "file", "notebook_path", "target_file"];
+const TEXT_KEYS = ["content", "new_string", "newString", "new_str", "file_text", "new_source", "code_edit", "contents"];
+
+/**
+ * Lo que la IA intenta ESCRIBIR, con su archivo: [{ path, text }]. Solo el texto nuevo
+ * (new_string, content…), no el que se reemplaza. Entiende también los parches de Codex
+ * (`*** Add File: x` / `*** Update File: x` con líneas `+`).
+ */
+function collectWrites(input) {
+  const out = [];
+  const visit = (v, path, depth) => {
+    if (depth > 8 || v == null) return;
+    if (typeof v === "string") {
+      if (v.includes("*** Begin Patch")) out.push(...patchWrites(v));
+      else if (v.startsWith("{") && depth < 8) {
+        try {
+          visit(JSON.parse(v), path, depth + 1); // toolArgs de Copilot llega como JSON en texto
+        } catch {
+          /* no es JSON */
+        }
+      }
+      return;
+    }
+    if (Array.isArray(v)) {
+      for (const x of v) visit(x, path, depth + 1);
+      return;
+    }
+    if (typeof v === "object") {
+      const own = PATH_KEYS.map((k) => v[k]).find((x) => typeof x === "string");
+      const here = own || path;
+      for (const k of TEXT_KEYS) if (typeof v[k] === "string" && here) out.push({ path: here, text: v[k] });
+      for (const [k, x] of Object.entries(v)) if (!TEXT_KEYS.includes(k)) visit(x, here, depth + 1);
+    }
+  };
+  visit(input, undefined, 0);
+  return out;
+}
+
+function patchWrites(patch) {
+  const out = [];
+  let cur = null;
+  for (const line of patch.split(/\r?\n/)) {
+    const m = /^\*\*\* (?:Add|Update) File: (.+)$/.exec(line);
+    if (m) {
+      cur = { path: m[1].trim(), text: "" };
+      out.push(cur);
+    } else if (/^\*\*\* /.test(line)) cur = null;
+    else if (cur && line.startsWith("+")) cur.text += line.slice(1) + "\n";
+  }
+  return out;
+}
+
+/** Glob simple (`**`, `*`, `?`) a RegExp sobre rutas con `/`. */
+function globToRegExp(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      re += glob[i + 2] === "/" ? "(?:.*/)?" : ".*";
+      i += glob[i + 2] === "/" ? 2 : 1;
+    } else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp("(^|/)" + re + "$");
+}
+
+function weedApplies(weed, path) {
+  if (!weed.globs || !weed.globs.length) return true;
+  const p = String(path).replace(/\\/g, "/");
+  return weed.globs.some((g) => globToRegExp(g).test(p));
+}
+
+/** Primera mala hierba que aparece en lo que se va a escribir, o null. */
+function findWeed(writes, weeds) {
+  for (const w of writes) {
+    for (const weed of weeds) {
+      if (!weedApplies(weed, w.path)) continue;
+      const m = new RegExp(weed.pattern, weed.flags || "").exec(w.text);
+      if (m) {
+        const line = w.text.slice(0, m.index).split("\n").length;
+        const snippet = w.text.split("\n")[line - 1].trim().slice(0, 200);
+        return { weed, path: w.path, snippet };
+      }
+    }
+  }
+  return null;
+}
+
+function weedMessage(hit) {
+  return (
+    `BLOQUEADO por el jardín de arnes (${hit.weed.id}): ${hit.weed.title}.\n` +
+    `Archivo: ${hit.path}\nTexto: ${hit.snippet}\n` +
+    `Forma correcta: ${hit.weed.fix}\n` +
+    `Es una mala práctica prohibida en este proyecto. Reescribe el cambio de la forma correcta; ` +
+    `no la disfraces para esquivar el patrón.`
+  );
+}
+
+/** Respuesta de bloqueo en el formato de cada agente. `msg` sustituye al mensaje del guardián. */
+function blockResponse(agent, hit, message) {
+  const msg = message || blockMessage(hit);
   switch (agent) {
     case "cursor":
       return { code: 2, stdout: JSON.stringify({ permission: "deny", user_message: msg, agent_message: msg }), stderr: msg };
@@ -224,8 +326,9 @@ process.stdin.on("end", () => {
   }
   try {
     const hit = findViolation(collectTexts(input), RULES, ALLOW);
-    if (!hit) process.exit(0);
-    const r = blockResponse(agent, hit);
+    const weed = hit ? null : findWeed(collectWrites(input), WEEDS);
+    if (!hit && !weed) process.exit(0);
+    const r = blockResponse(agent, hit, weed && weedMessage(weed));
     if (r.stdout) process.stdout.write(r.stdout);
     if (r.stderr) process.stderr.write(r.stderr);
     process.exitCode = r.code;

@@ -11,7 +11,8 @@ import { globalRoot, syncGlobal } from "../core/global.ts";
 import type { ResolvedHarness } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
 import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
-import { arnesHome } from "../core/loader.ts";
+import { arnesHome, loadHarness } from "../core/loader.ts";
+import { scanWeeds, weedTask } from "../core/jardin.ts";
 
 export type Scope = "repo" | "global";
 
@@ -280,4 +281,24 @@ export function launchGranja(repo: string, l: GranjaLaunch): { tareas: number; l
   closeSync(fd);
   const firstFlag = args.findIndex((a, i) => i > 2 && a.startsWith("--"));
   return { tareas: (firstFlag === -1 ? args.length : firstFlag) - 3, log };
+}
+
+/** Malas hierbas del repo con dónde aparecen (búsqueda sin IA). */
+export function jardin(repo: string) {
+  const h = loadHarness(repo);
+  const hits = scanWeeds(repo, h.weeds);
+  return h.weeds.map((w) => {
+    const mine = hits.filter((x) => x.weed === w.id);
+    return { id: w.id, title: w.title, fix: w.fix, globs: w.globs ?? [], layer: w.from.layer, count: mine.length, hits: mine.slice(0, 30) };
+  });
+}
+
+/** Lanza la granja para arrancar una mala hierba de todo el repo (como un lote de una tarea). */
+export function arrancar(repo: string, id: string) {
+  const h = loadHarness(repo);
+  const w = h.weeds.find((x) => x.id === id);
+  if (!w) throw new Error(`no existe la mala hierba ${id}`);
+  const hits = scanWeeds(repo, [w]);
+  if (!hits.length) throw new Error(`${id} no aparece en el repo: nada que arrancar`);
+  return launchGranja(repo, { tareas: [weedTask(w, hits)] });
 }

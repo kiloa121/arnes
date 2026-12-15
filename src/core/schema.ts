@@ -130,6 +130,26 @@ export const RuleFrontmatter = z.object({
   targets: targetsField,
 });
 
+/** Mala hierba del jardín: una mala práctica que no se puede volver a escribir. */
+export const WeedFrontmatter = z.object({
+  title: z.string().min(1),
+  /** Expresión regular (sintaxis de JavaScript) que reconoce la mala práctica. */
+  pattern: z.string().min(1).refine((p) => {
+    try {
+      new RegExp(p);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "expresión regular inválida"),
+  /** "i" para no distinguir mayúsculas. */
+  flags: z.string().regex(/^[imsu]*$/).optional(),
+  // Archivos a los que aplica (p. ej. "src/**/*.ts"); sin globs, a todos.
+  globs: z.array(z.string()).optional(),
+  /** Cómo se hace bien (se muestra al bloquear). */
+  fix: z.string().min(1),
+});
+
 export const AgentFrontmatter = z.object({
   name: z.string().optional(),
   description: z.string(),
@@ -222,6 +242,18 @@ export interface Hook extends Omit<HookInput, "targets"> {
   from: Provenance;
 }
 
+export interface Weed {
+  id: string;
+  title: string;
+  pattern: string;
+  flags?: string;
+  globs?: string[];
+  fix: string;
+  /** Por qué es mala (cuerpo del archivo). */
+  body: string;
+  from: Provenance;
+}
+
 export interface GuardRule {
   id: string;
   category: string;
@@ -286,6 +318,8 @@ export interface ResolvedHarness {
   overrides: Record<string, Record<string, unknown>>;
   brain: Brain;
   guardian: { enabled: boolean; rules: GuardRule[]; allow: string[] };
+  /** Malas hierbas: prácticas prohibidas en el código (`.arnes/jardin/`). */
+  weeds: Weed[];
   /** Capas aplicadas, de la más general a la más específica. */
   layers: string[];
 }

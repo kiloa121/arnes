@@ -40,7 +40,7 @@ Diagnostica antes de tocar código. Nada de parches a ciegas ni de "probar a ver
 2. **Lee la evidencia completa:** el error entero, el stack, los logs, el diff reciente (`git log`/`git diff`). No te quedes en la primera línea.
 3. **Hipótesis y prueba:** formula una causa concreta y compruébala (log, test mínimo, inspección) antes de cambiar nada. Si se cae, otra hipótesis; no acumules cambios.
 4. **Causa raíz, no síntoma:** pregunta "¿por qué?" hasta llegar al origen. No silencies el error, no subas timeouts, no captures excepciones para esconderlas, no desactives el test.
-5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios.
+5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios; si la causa es una mala práctica que puede repetirse, conviértela en mala hierba del jardín (skill `jardin`) para que no se vuelva a escribir.
 6. **Verifica** con la suite o el build real y reporta el resultado tal cual.
 7. **Explica en corto:** causa en una línea, arreglo en otra. Si fue un aprendizaje no obvio, regístralo como lección en el cerebro (si el proyecto lo tiene).
 

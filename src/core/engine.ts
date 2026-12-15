@@ -70,11 +70,12 @@ export function systemArtifacts(h: ResolvedHarness, targets: TargetId[], opts: S
   if (h.guardian.enabled && targets.length) {
     if (scriptTargets.length) {
       const path = opts.globalRoot ? GLOBAL_GUARDIAN_SCRIPT : GUARDIAN_SCRIPT;
-      files.push({ path, content: guardianScript(h.guardian.rules, h.guardian.allow) });
+      files.push({ path, content: guardianScript(h.guardian.rules, h.guardian.allow, h.weeds) });
       const command = opts.globalRoot
         ? `node "${opts.globalRoot.replace(/\\/g, "/")}/${path}" {agent}`
         : `node {root}${path} {agent}`;
-      for (const matcher of ["bash", "mcp"]) {
+      // Con malas hierbas, el mismo script revisa también lo que se escribe.
+      for (const matcher of h.weeds.length ? ["bash", "mcp", "edit"] : ["bash", "mcp"]) {
         h.hooks.unshift({
           id: `arnes-guardian-${matcher}`,
           event: "pre-tool",
@@ -90,9 +91,25 @@ export function systemArtifacts(h: ResolvedHarness, targets: TargetId[], opts: S
     if (targets.includes("opencode")) {
       files.push({
         path: ".opencode/plugins/arnes-guardian.js",
-        content: guardianOpencodePlugin(h.guardian.rules, h.guardian.allow),
+        content: guardianOpencodePlugin(h.guardian.rules, h.guardian.allow, h.weeds),
       });
     }
+  }
+
+  // Las IAs conocen las malas hierbas de antemano: van en sus instrucciones principales.
+  if (h.weeds.length && !h.rules.some((r) => r.id === "arnes-jardin")) {
+    const list = h.weeds.map((w) => `- **${w.title}**${w.globs ? ` (${w.globs.join(", ")})` : ""}: ${w.fix}`);
+    h.rules.push({
+      id: "arnes-jardin",
+      root: true,
+      description: "Malas hierbas: prácticas prohibidas en este código",
+      body:
+        "## Jardín: malas prácticas prohibidas\n\n" +
+        "No escribas nada de esto: el guardián bloquea la escritura. Si lo ves en código existente, no lo copies; " +
+        "corrígelo o avísalo.\n\n" +
+        list.join("\n"),
+      from,
+    });
   }
 
   if (h.brain.enabled && h.brain.present && !opts.globalRoot) {

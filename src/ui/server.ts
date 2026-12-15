@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { knownRepos } from "../core/repos.ts";
-import { apply, applyOne, fileDiff, granjaReport, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
+import { apply, applyOne, arrancar, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 
@@ -81,6 +81,18 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions & { f
   }
   if (url.pathname === "/api/apply-one" && req.method === "POST") {
     return send(res, 200, applyOne(scope, opts.repo, path));
+  }
+  if (url.pathname === "/api/jardin" && req.method === "GET") {
+    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });
+    return send(res, 200, jardin(opts.repo));
+  }
+  if (url.pathname === "/api/jardin/arrancar" && req.method === "POST") {
+    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });
+    try {
+      return send(res, 200, arrancar(opts.repo, url.searchParams.get("id") ?? ""));
+    } catch (e) {
+      return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    }
   }
   if (url.pathname === "/api/granja/run" && req.method === "POST") {
     if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo para usar la granja" });

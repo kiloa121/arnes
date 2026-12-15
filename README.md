@@ -50,6 +50,12 @@ Probado en vivo con Claude Code y OpenCode. → [docs/GUARDIAN.md](docs/GUARDIAN
 arnes guard test "git push -f"     # ✗ BLOQUEADO [git-force-push]
 ```
 
+## Jardín: malas prácticas que no vuelven a crecer
+
+Cuando un error viene de una mala práctica, se registra como *mala hierba* en `.arnes/jardin/`. Desde ahí:
+todas las IAs la conocen, el guardián **bloquea escribirla**, `arnes jardin` la busca en todo el repo (sin IA)
+y `arnes jardin arrancar <id>` hace que la granja la corrija en todos los sitios. → [docs/JARDIN.md](docs/JARDIN.md)
+
 ## Global: tu arnés en cualquier carpeta
 
 Además de por repo, arnes compila tu config a la **configuración de usuario** de cada IA
@@ -167,6 +173,7 @@ arnes update --profile superpowers                # traer la última versión
 - [docs/CONFIG.md](docs/CONFIG.md): referencia de `.arnes/`
 - [docs/CEREBRO.md](docs/CEREBRO.md): memoria persistente
 - [docs/GUARDIAN.md](docs/GUARDIAN.md): bloqueo de operaciones destructivas
+- [docs/JARDIN.md](docs/JARDIN.md): malas prácticas prohibidas
 - [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): diseño, decisiones y su porqué
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases siguientes (import, `arnes run`, GUI, Orca)
 - [examples/basico](examples/basico/.arnes): ejemplo con todas las piezas

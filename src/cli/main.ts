@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,8 @@ import type { PlannedChange } from "../core/writer.ts";
 import { budgetWarnings } from "../core/budget.ts";
 import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
 import { rememberRepo } from "../core/repos.ts";
+import { scanWeeds, weedTask } from "../core/jardin.ts";
+import { granjaBin } from "../ui/api.ts";
 import { startUi } from "../ui/server.ts";
 
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");
@@ -69,6 +71,10 @@ Skills desde GitHub (o cualquier repo git):
   update [owner/repo] [--profile <p>|--global]
                                 Actualiza lo importado (respeta ediciones locales)
   sources [--profile <p>]       Lista los orígenes importados
+
+Jardín (malas prácticas prohibidas, en .arnes/jardin/):
+  jardin [--exit-code] [-v]     Busca las malas hierbas en todo el repo (sin IA)
+  jardin arrancar <id>          La granja las corrige todas en una rama aislada
 
 Interfaz gráfica:
   ui [--port <n>] [--no-open]   Panel en el navegador (repo actual y global); Ctrl+C para cerrar
@@ -352,6 +358,41 @@ function main(argv: string[]): number {
         return stale && values["exit-code"] ? 2 : 0;
       }
       throw new HarnessError(`subcomando desconocido: global ${sub}`);
+    }
+
+    case "jardin": {
+      const [sub = "revisar", id] = rest;
+      const root = requireRoot(cwd);
+      const h = loadHarness(root);
+      if (!h.weeds.length) {
+        console.log(c.dim(`Sin malas hierbas definidas. Créalas en ${HARNESS_DIR}/jardin/<id>.md (ver docs/JARDIN.md).`));
+        return 0;
+      }
+      const hits = scanWeeds(root, h.weeds);
+      if (sub === "revisar") {
+        for (const w of h.weeds) {
+          const mine = hits.filter((x) => x.weed === w.id);
+          console.log(`${mine.length ? c.yellow("✗") : c.green("✓")} ${c.bold(w.id)} ${c.dim(`— ${w.title}`)}  ${mine.length ? `${mine.length} sitio(s)` : c.dim("limpio")}`);
+          for (const x of mine.slice(0, values.verbose ? Infinity : 10)) console.log(c.dim(`    ${x.file}:${x.line}  ${x.text}`));
+          if (mine.length > 10 && !values.verbose) console.log(c.dim(`    … y ${mine.length - 10} más (-v para verlos)`));
+        }
+        if (hits.length) console.log(c.dim(`\n  Para arrancarlas con la granja: arnes jardin arrancar <id>`));
+        return hits.length && values["exit-code"] ? 2 : 0;
+      }
+      if (sub === "arrancar") {
+        const w = h.weeds.find((x) => x.id === id);
+        if (!w) throw new HarnessError(`uso: arnes jardin arrancar <id> (${h.weeds.map((x) => x.id).join(", ")})`);
+        const mine = hits.filter((x) => x.weed === w.id);
+        if (!mine.length) {
+          console.log(`${c.green("✓")} ${w.id}: no aparece en el repo`);
+          return 0;
+        }
+        const bin = granjaBin();
+        if (!bin) throw new HarnessError("no encuentro `granja`: instálala con install.ps1 o `cargo install --path granja`");
+        const r = spawnSync(bin, ["-C", root, "run", weedTask(w, mine)], { stdio: "inherit" });
+        return r.status ?? 1;
+      }
+      throw new HarnessError("uso: arnes jardin [revisar] [--exit-code] | arrancar <id>");
     }
 
     case "ui": {

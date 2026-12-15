@@ -2,13 +2,15 @@
   "version": 1,
   "files": {
     ".agents/hooks/arnes-brain.mjs": "bd2711afeefa479a9027812a707190218bd7628873e27ff19a70ce8c25c84264",
-    ".agents/hooks/arnes-guardian.mjs": "76277ce8c511fd4cbfa0cc7781e860c07bf6ae2dd8fb44776731a048bcde2294",
+    ".agents/hooks/arnes-guardian.mjs": "6a20da8dbd9926f6256b2f6d4836d9d2a331f4b029ac9b8b295d2c16311fdc9e",
     ".agents/skills/cerebro/SKILL.md": "6b08154dd54e366c653420ce84ccd490d1bc7892cce0a5ec206af9785a7d954d",
+    ".agents/skills/jardin/SKILL.md": "8d46f59d04a5c4d7240d8ceec5da47903257a88c26010062c2cd32dbc99aac09",
     ".claude/settings.json": "9c13792870ca27a84a0b07c12b6e4dea9673ae3cb73fb86c1a365f689653b502",
     ".claude/skills/cerebro/SKILL.md": "6b08154dd54e366c653420ce84ccd490d1bc7892cce0a5ec206af9785a7d954d",
+    ".claude/skills/jardin/SKILL.md": "8d46f59d04a5c4d7240d8ceec5da47903257a88c26010062c2cd32dbc99aac09",
     ".codex/hooks.json": "76f821e7705257fe46ec7376db6e28b62e83426d424503b3c79477c24609a843",
-    ".opencode/plugins/arnes-guardian.js": "4b483b910d0ea5ada10b028bf85b688c09d6851ee9d8536b882f1f15fe60670d",
-    "AGENTS.md": "d759ba75922cb51e1c1c00e62caa0eb37957e7cee08f5b19c79c98d922273a92",
+    ".opencode/plugins/arnes-guardian.js": "57609295ac253488b8ffeea5c813fe2be2e9cdbcac3e2adbf75be0b82c1e8d5f",
+    "AGENTS.md": "8bfed4bb06ec02de17490c9ba4bf508a9fd25e4e52843c36015ff720dbcb43e7",
     "CLAUDE.md": "1223d19d1cf5f6c1d4e40813b093088ab6150cc86ba4740dd1f1ebb78131fcdb",
     "opencode.json": "2ef26d7b38789e7b5f5a9d8f82349d56f3a57ff54ed6f3b80911fdb577d9f6ee"
   }

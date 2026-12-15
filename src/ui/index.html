@@ -81,6 +81,10 @@
     border-radius: 6px; padding: var(--s2) var(--s3); min-height: 36px; resize: vertical;
   }
   .form textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  .weed { margin-bottom: var(--s3); display: grid; gap: var(--s2); }
+  .weed .row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+  .weed b { font: 600 14px var(--display); } .weed .grow { flex: 1; }
+  .weed p { margin: 0; font-size: 13px; }
   .actions { white-space: nowrap; text-align: right; }
   .actions button { min-height: 32px; padding: var(--s1) var(--s3); margin-left: var(--s1); }
   .diff { font: 12px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) 0; overflow-x: auto; }
@@ -146,7 +150,7 @@ async function load() {
 function tabs() {
   const d = state.data;
   const list = [["resumen", "Resumen"], ["pendiente", "Pendiente", d.pending.length], ["fidelidad", "Fidelidad"], ["contenido", "Contenido", d.items.length]];
-  if (d.scope === "repo") list.push(["cerebro", "Cerebro"], ["granja", "Granja", d.granja.length + d.lotes.filter((t) => t.approved === null).length]);
+  if (d.scope === "repo") list.push(["cerebro", "Cerebro"], ["jardin", "Jardín"], ["granja", "Granja", d.granja.length + d.lotes.filter((t) => t.approved === null).length]);
   if (!list.some(([id]) => id === state.tab)) state.tab = "resumen";
   $("tabs").innerHTML = list.map(([id, label, n]) =>
     `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}">${label}${n !== undefined ? `<span class="count">${n}</span>` : ""}</button>`).join("");
@@ -237,6 +241,20 @@ const VIEWS = {
   granja(d) {
     return granjaForm() + granjaRuns(d);
   },
+  jardin() {
+    const j = state.jardin;
+    if (!j) return '<p class="empty">Buscando malas hierbas en el repo…</p>';
+    if (j.error) return `<p class="empty">${esc(j.error)}</p>`;
+    if (!j.length) return '<p class="empty">Sin malas hierbas definidas. Cuando una IA arregle un error causado por una mala práctica, la registrará en <span class="mono">.arnes/jardin/</span> (skill <span class="mono">jardin</span>).</p>';
+    return `<p class="muted">Prácticas prohibidas: las IAs las ven en sus instrucciones y el guardián bloquea escribirlas. Aquí, dónde siguen creciendo.</p>
+      ${j.map((w) => `<section class="card weed">
+        <div class="row"><b class="${w.count ? "lossy" : "full"}">${w.count ? "✗ " + w.count + " sitio(s)" : "✓ limpio"}</b>
+          <span class="grow"><strong>${esc(w.title)}</strong> <span class="tag">${esc(w.id)}</span> <span class="tag">${esc(w.layer)}</span></span>
+          ${w.count ? `<button class="primary" data-arrancar="${esc(w.id)}">Arrancar con la granja</button>` : ""}</div>
+        <p class="muted">Forma correcta: ${esc(w.fix)}${w.globs.length ? " · aplica a " + w.globs.map(esc).join(", ") : ""}</p>
+        ${w.hits.length ? `<div class="diff">${w.hits.map((h) => `<div class="d-del">${esc(h.file)}:${h.line}  ${esc(h.text)}</div>`).join("")}${w.count > w.hits.length ? `<div class="d-skip">… y ${w.count - w.hits.length} más (arnes jardin -v)</div>` : ""}</div>` : ""}
+      </section>`).join("")}`;
+  },
 };
 
 function granjaForm() {
@@ -263,7 +281,7 @@ function granjaForm() {
 function granjaRuns(d) {
     const running = d.lotes.filter((t) => t.approved === null);
     const live = running.length ? `<h2>En curso (se actualiza solo)</h2><table>${running.map((t) =>
-      `<tr><td class="lossy">◐ corriendo</td><td>${esc(t.task)}</td></tr>`).join("")}</table>` : "";
+      `<tr><td class="lossy">◐ corriendo</td><td>${esc(t.task.split("\n")[0])}</td></tr>`).join("")}</table>` : "";
     if (!d.granja.length) return live || '<p class="empty">Sin ejecuciones. Lanza una con <span class="mono">granja run "tarea"</span> o <span class="mono">granja paralelo "A" "B"</span>.</p>';
     return `${live}${running.length ? "<h2>Terminadas</h2>" : ""}<table><tr><th>Estado</th><th>Tarea</th><th>Intentos</th><th>Tokens</th><th>Costo</th><th></th></tr>
       ${d.granja.map((r) => `<tr>
@@ -273,6 +291,12 @@ function granjaRuns(d) {
         <td class="mono">${r.costUsd ? "$" + r.costUsd.toFixed(3) : "—"}</td>
         <td><button data-report="${esc(r.id)}">Informe</button></td></tr>`).join("")}
       </table><div id="report"></div>`;
+}
+
+async function loadJardin() {
+  state.jardin = null;
+  try { state.jardin = await api("/api/jardin"); } catch (e) { state.jardin = { error: e.message }; }
+  if (state.tab === "jardin") render();
 }
 
 function contentRows(d) {
@@ -291,6 +315,15 @@ document.addEventListener("click", async (e) => {
     state.scope = t.dataset.scope; flash(""); load();
   } else if (t.dataset.tab) {
     state.tab = t.dataset.tab; render();
+    if (state.tab === "jardin") loadJardin();
+  } else if (t.dataset.arrancar) {
+    if (!confirm(`La granja corregirá "${t.dataset.arrancar}" en todo el repo, en una rama aparte (gasta tokens).
+¿Lanzar?`)) return;
+    t.disabled = true;
+    try {
+      await api(`/api/jardin/arrancar?id=${encodeURIComponent(t.dataset.arrancar)}`, { method: "POST" });
+      flash("Lanzado: síguelo en la pestaña Granja.");
+    } catch (err) { flash(err.message, "err"); t.disabled = false; }
   } else if (t.dataset.report) {
     const r = await api(`/api/granja/${encodeURIComponent(t.dataset.report)}`).catch((err) => ({ markdown: err.message }));
     $("report").innerHTML = `<h2>Informe</h2><pre>${esc(r.markdown)}</pre>`;

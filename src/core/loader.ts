@@ -17,6 +17,7 @@ import {
   CommandFrontmatter,
   ConfigSchema,
   RuleFrontmatter,
+  WeedFrontmatter,
   SkillFrontmatter,
   TARGET_IDS,
   type Agent,
@@ -26,6 +27,7 @@ import {
   type McpServer,
   type ResolvedHarness,
   type Rule,
+  type Weed,
   type Skill,
 } from "./schema.ts";
 import { loadBrain } from "./brain.ts";
@@ -92,18 +94,28 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
   return { data, body: (m[2] ?? "").trim() };
 }
 
-/**
- * Como parseFrontmatter, pero tolera el YAML "laxo" que aceptan Claude Code y
- * Cursor (p. ej. `description: texto con: dos puntos` sin comillas). Si el YAML
- * estricto falla, lee `clave: valor` línea a línea (las líneas sangradas continúan
- * el valor anterior). `repaired` indica que hubo que hacerlo.
- */
+/** Lee el frontmatter de un archivo de .arnes/; un YAML inválido da un error legible con su ruta. */
+function readFrontmatter(file: string): { data: Record<string, unknown>; body: string } {
+  try {
+    return parseFrontmatter(readFileSync(file, "utf8"));
+  } catch (e) {
+    const msg = (e instanceof Error ? e.message : String(e)).split("\n")[0];
+    throw new HarnessError(`${file}: YAML inválido en el frontmatter: ${msg}`);
+  }
+}
+
 /** Frontmatter YAML válido + cuerpo (para reescribir el YAML laxo de otras IAs). */
 export function renderFrontmatter(data: Record<string, unknown>, body: string): string {
   const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== ""));
   return `---\n${YAML.stringify(clean, { lineWidth: 0 })}---\n\n${body.trim()}\n`;
 }
 
+/**
+ * Como parseFrontmatter, pero tolera el YAML "laxo" que aceptan Claude Code y
+ * Cursor (p. ej. `description: texto con: dos puntos` sin comillas). Si el YAML
+ * estricto falla, lee `clave: valor` línea a línea (las líneas sangradas continúan
+ * el valor anterior). `repaired` indica que hubo que hacerlo.
+ */
 export function parseFrontmatterLenient(text: string): { data: Record<string, unknown>; body: string; repaired: boolean } {
   try {
     return { ...parseFrontmatter(text), repaired: false };
@@ -146,6 +158,7 @@ interface Layer {
   skills: Skill[];
   agents: Agent[];
   commands: Command[];
+  weeds: Weed[];
 }
 
 function listMarkdown(dir: string): string[] {
@@ -172,7 +185,7 @@ function loadLayer(dir: string, label: string): Layer {
   const config = validate(ConfigSchema, raw, cfgPath);
 
   const rules = listMarkdown(join(dir, "rules")).map((file): Rule => {
-    const { data, body } = parseFrontmatter(readFileSync(file, "utf8"));
+    const { data, body } = readFrontmatter(file);
     const fm = validate(RuleFrontmatter, data, file);
     return {
       id: basename(file, ".md"),
@@ -186,7 +199,7 @@ function loadLayer(dir: string, label: string): Layer {
   });
 
   const agents = listMarkdown(join(dir, "agents")).map((file): Agent => {
-    const { data, body } = parseFrontmatter(readFileSync(file, "utf8"));
+    const { data, body } = readFrontmatter(file);
     const fm = validate(AgentFrontmatter, data, file);
     return {
       id: fm.name ?? basename(file, ".md"),
@@ -200,7 +213,7 @@ function loadLayer(dir: string, label: string): Layer {
   });
 
   const commands = listMarkdown(join(dir, "commands")).map((file): Command => {
-    const { data, body } = parseFrontmatter(readFileSync(file, "utf8"));
+    const { data, body } = readFrontmatter(file);
     const fm = validate(CommandFrontmatter, data, file);
     return {
       id: basename(file, ".md"),
@@ -212,6 +225,12 @@ function loadLayer(dir: string, label: string): Layer {
     };
   });
 
+  const weeds = listMarkdown(join(dir, "jardin")).map((file): Weed => {
+    const { data, body } = readFrontmatter(file);
+    const fm = validate(WeedFrontmatter, data, file);
+    return { id: basename(file, ".md"), ...fm, body, from: { layer: label, file } };
+  });
+
   const skillsRoot = join(dir, "skills");
   const skills: Skill[] = [];
   if (existsSync(skillsRoot)) {
@@ -219,7 +238,7 @@ function loadLayer(dir: string, label: string): Layer {
       const skillDir = join(skillsRoot, name);
       const skillFile = join(skillDir, "SKILL.md");
       if (!statSync(skillDir).isDirectory() || !existsSync(skillFile)) continue;
-      const { data } = parseFrontmatter(readFileSync(skillFile, "utf8"));
+      const { data } = readFrontmatter(skillFile);
       const fm = validate(SkillFrontmatter, data, skillFile);
       if (fm.name !== name) {
         throw new HarnessError(`${skillFile}: name "${fm.name}" debe coincidir con la carpeta "${name}"`);
@@ -235,7 +254,7 @@ function loadLayer(dir: string, label: string): Layer {
     }
   }
 
-  return { label, dir, config, rules, skills, agents, commands };
+  return { label, dir, config, rules, skills, agents, commands, weeds };
 }
 
 function resolveProfile(ref: string, fromDir: string): { dir: string; label: string } {
@@ -302,6 +321,7 @@ export function loadHarness(root: string, opts: LoadOptions = {}): ResolvedHarne
   const skills = new Map<string, Skill>();
   const agents = new Map<string, Agent>();
   const commands = new Map<string, Command>();
+  const weeds = new Map<string, Weed>();
   const mcp = new Map<string, McpServer>();
   const hooks: Hook[] = [];
   const allow = new Set<string>();
@@ -335,6 +355,7 @@ export function loadHarness(root: string, opts: LoadOptions = {}): ResolvedHarne
     mergeById(skills, layer.skills);
     mergeById(agents, layer.agents);
     mergeById(commands, layer.commands);
+    mergeById(weeds, layer.weeds);
 
     for (const [name, server] of Object.entries(c.mcp)) {
       if (server === null) {
@@ -407,6 +428,7 @@ export function loadHarness(root: string, opts: LoadOptions = {}): ResolvedHarne
       { enabled: brainEnabled, reminder: brainReminder },
     ),
     guardian: { enabled: guardEnabled, rules: effectiveRules(guardBlock, guardDisable), allow: guardAllow },
+    weeds: [...weeds.values()],
     layers: layers.map((l) => l.label),
   };
 }

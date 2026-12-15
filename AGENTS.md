@@ -38,7 +38,7 @@ Diagnostica antes de tocar código. Nada de parches a ciegas ni de "probar a ver
 2. **Lee la evidencia completa:** el error entero, el stack, los logs, el diff reciente (`git log`/`git diff`). No te quedes en la primera línea.
 3. **Hipótesis y prueba:** formula una causa concreta y compruébala (log, test mínimo, inspección) antes de cambiar nada. Si se cae, otra hipótesis; no acumules cambios.
 4. **Causa raíz, no síntoma:** pregunta "¿por qué?" hasta llegar al origen. No silencies el error, no subas timeouts, no captures excepciones para esconderlas, no desactives el test.
-5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios.
+5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios; si la causa es una mala práctica que puede repetirse, conviértela en mala hierba del jardín (skill `jardin`) para que no se vuelva a escribir.
 6. **Verifica** con la suite o el build real y reporta el resultado tal cual.
 7. **Explica en corto:** causa en una línea, arreglo en otra. Si fue un aprendizaje no obvio, regístralo como lección en el cerebro (si el proyecto lo tiene).
 
@@ -98,6 +98,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`
 - 2026-12-15 La granja de software es un binario Rust aparte que orquesta los CLI de las IAs; arnes sigue en TypeScript → `.arnes/brain/decisiones/2026-12-15-granja-rust.md`
 - 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`
+- 2026-12-15 Las malas prácticas se bloquean al escribirlas, no se avisan después → `.arnes/brain/decisiones/2026-12-15-jardin.md`
 - 2026-12-15 El comportamiento común de las IAs vive en el perfil `jarvis`, separado de `base` → `.arnes/brain/decisiones/2026-12-15-perfil-jarvis.md`
 - 2026-12-15 Las skills de terceros en perfiles no se versionan; se fijan por commit → `.arnes/brain/decisiones/2026-12-15-skills-terceros-no-versionadas.md`
 - 2026-12-15 TypeScript sobre Node 24 sin paso de build (no Rust) → `.arnes/brain/decisiones/2026-12-15-typescript-node24.md`
