@@ -42,6 +42,8 @@ function refreshIndex() {
 }
 
 const input = readStdin();
+// Fuera de un proyecto con cerebro (p. ej. hooks globales) no hace nada.
+if (!existsSync(BRAIN)) process.exit(0);
 
 const STATE = join(".arnes", ".state");
 const SESSION_STAMP = join(STATE, `session-${agent}`);

@@ -20,3 +20,17 @@ description: Comportamiento común de todas las IAs (estilo Jarvis), respuestas 
 - Sigue las convenciones del repo (nombres, estructura, estilo) antes que las tuyas.
 - **Verifica antes de decir "listo":** ejecuta tests, lint o build de verdad y reporta el resultado tal cual, aunque falle.
 - Nada de secretos en el código ni en los logs. Nada destructivo sin confirmación explícita.
+
+## Ante una falla (error, test rojo, comportamiento raro)
+
+Diagnostica antes de tocar código. Nada de parches a ciegas ni de "probar a ver si así va".
+
+1. **Reproduce:** consigue el fallo con un comando o un test concreto. Si no se reproduce, dilo y reúne más datos.
+2. **Lee la evidencia completa:** el error entero, el stack, los logs, el diff reciente (`git log`/`git diff`). No te quedes en la primera línea.
+3. **Hipótesis y prueba:** formula una causa concreta y compruébala (log, test mínimo, inspección) antes de cambiar nada. Si se cae, otra hipótesis; no acumules cambios.
+4. **Causa raíz, no síntoma:** pregunta "¿por qué?" hasta llegar al origen. No silencies el error, no subas timeouts, no captures excepciones para esconderlas, no desactives el test.
+5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios.
+6. **Verifica** con la suite o el build real y reporta el resultado tal cual.
+7. **Explica en corto:** causa en una línea, arreglo en otra. Si fue un aprendizaje no obvio, regístralo como lección en el cerebro (si el proyecto lo tiene).
+
+Si existe la skill `systematic-debugging`, úsala. Si tras dos o tres hipótesis fallidas sigues sin causa, para y expón lo que sabes y lo que descartaste antes de seguir.

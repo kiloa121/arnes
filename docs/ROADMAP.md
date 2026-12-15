@@ -24,7 +24,7 @@
 - [ ] `arnes import`: leer `CLAUDE.md`, `.claude/`, `.cursor/`, `opencode.json`… existentes hacia `.arnes/`
       (para migrar tus skills actuales de `~/.claude/skills` a un perfil)
 - [ ] `arnes revert`: restaurar desde `.arnes/.state/backups`
-- [ ] Scope global: `arnes sync --global` (escribe en `~/.claude`, `~/.codex`, `~/.config/opencode`…)
+- [x] Scope global: `arnes sync --global` (escribe en `~/.claude`, `~/.codex`, `~/.config/opencode`…), con fusión y `arnes global remove`
 - [ ] Puente de hooks propios para OpenCode (el guardián ya tiene plugin)
 - [ ] Permisos `deny` canónicos aplicados también por el guardián en agentes sin permisos nativos
 - [ ] Recordatorio del cerebro para Cursor/Copilot/OpenCode (hoy: skill + instrucción)

@@ -50,19 +50,30 @@ export const GUARDIAN_SCRIPT = ".agents/hooks/arnes-guardian.mjs";
 export const BRAIN_SCRIPT = ".agents/hooks/arnes-brain.mjs";
 const BRAIN_HOOK_SOURCE = new URL("../brain/hook.mjs", import.meta.url);
 
+/** Script del guardián en modo global (relativo a la carpeta de usuario). */
+export const GLOBAL_GUARDIAN_SCRIPT = ".arnes/hooks/arnes-guardian.mjs";
+
+export interface SystemOptions {
+  /** Modo global: el script vive en ~/.arnes/hooks y se invoca con ruta absoluta. */
+  globalRoot?: string;
+}
+
 /**
  * Añade al harness los hooks del guardián y del cerebro, y devuelve sus scripts.
  * `{root}` y `{agent}` se sustituyen en cada adaptador (ver shared.hookCommand).
  */
-function systemArtifacts(h: ResolvedHarness, targets: TargetId[]): GeneratedFile[] {
+export function systemArtifacts(h: ResolvedHarness, targets: TargetId[], opts: SystemOptions = {}): GeneratedFile[] {
   const files: GeneratedFile[] = [];
   const from = { layer: "arnes", file: "(integrado)" };
   const scriptTargets = targets.filter((t) => t !== "opencode");
 
   if (h.guardian.enabled && targets.length) {
     if (scriptTargets.length) {
-      files.push({ path: GUARDIAN_SCRIPT, content: guardianScript(h.guardian.rules, h.guardian.allow) });
-      const command = `node {root}${GUARDIAN_SCRIPT} {agent}`;
+      const path = opts.globalRoot ? GLOBAL_GUARDIAN_SCRIPT : GUARDIAN_SCRIPT;
+      files.push({ path, content: guardianScript(h.guardian.rules, h.guardian.allow) });
+      const command = opts.globalRoot
+        ? `node "${opts.globalRoot.replace(/\\/g, "/")}/${path}" {agent}`
+        : `node {root}${path} {agent}`;
       for (const matcher of ["bash", "mcp"]) {
         h.hooks.unshift({
           id: `arnes-guardian-${matcher}`,
@@ -84,7 +95,7 @@ function systemArtifacts(h: ResolvedHarness, targets: TargetId[]): GeneratedFile
     }
   }
 
-  if (h.brain.enabled && h.brain.present) {
+  if (h.brain.enabled && h.brain.present && !opts.globalRoot) {
     const brainTargets = targets.filter((t) => t === "claude" || t === "codex");
     if (brainTargets.length) {
       files.push({ path: BRAIN_SCRIPT, content: readFileSync(BRAIN_HOOK_SOURCE, "utf8") });

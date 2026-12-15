@@ -50,6 +50,25 @@ Probado en vivo con Claude Code y OpenCode. → [docs/GUARDIAN.md](docs/GUARDIAN
 arnes guard test "git push -f"     # ✗ BLOQUEADO [git-force-push]
 ```
 
+## Global: tu arnés en cualquier carpeta
+
+Además de por repo, arnes compila tu config a la **configuración de usuario** de cada IA
+(`~/.claude`, `~/.codex`, `~/.config/opencode`, `~/.cursor`, `~/.copilot`). Así el comportamiento
+Jarvis, el guardián y las skills valen en cualquier carpeta, también fuera de un repo con `.arnes/`.
+
+```powershell
+arnes global init                # crea ~/.arnes/arnes.yaml (hereda base, detecta tus IAs)
+arnes sync --global --dry-run    # qué tocaría
+arnes sync --global              # aplica
+arnes global remove              # quita solo lo de arnes
+```
+
+Esos archivos ya tienen configuración tuya (p. ej. los hooks de Orca en `~/.claude/settings.json`).
+arnes **no los pisa**: en JSON/TOML fusiona solo su parte, y en Markdown escribe dentro de un bloque
+delimitado. Guarda qué añadió para poder quitarlo después, y hace copia en `~/.arnes/.state/backups`
+antes de tocar cualquier archivo tuyo. Probado en vivo: guardián y "señor" en Claude Code y OpenCode
+desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
+
 ## Llévate tu arnés a cualquier máquina
 
 Este repo **es tu arnés**: la herramienta y tus perfiles (`profiles/`) viajan juntos.
@@ -62,6 +81,8 @@ arnes update --profile base     # descarga las skills de terceros fijadas en sou
 El perfil `base` (lo hereda todo `arnes init`) trae:
 - **`jarvis`**: el mismo comportamiento en todas las IAs. Te llaman "señor", responden lo justo y
   necesario y siguen buenas prácticas: no duplicar, cambios mínimos y verificar antes de decir "listo".
+  Ante una falla diagnostican: reproducen, buscan la causa raíz con evidencia, arreglan lo mínimo con un
+  test de regresión y explican la causa en una línea.
 - [obra/superpowers](https://github.com/obra/superpowers): metodología base (brainstorming, planes, TDD, debugging, review…)
 - [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills): React/Next.js, diseño web, despliegue en Vercel
 

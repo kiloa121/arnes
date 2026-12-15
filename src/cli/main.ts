@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ADAPTERS } from "../adapters/index.ts";
 import { build, sync } from "../core/engine.ts";
+import { buildGlobal, globalRoot, removeGlobal, syncGlobal } from "../core/global.ts";
 import {
+  arnesHome,
   bundledProfilesDir,
   findProfile,
   findRepoRoot,
@@ -40,6 +42,12 @@ Comandos:
   doctor                        Revisa agentes instalados, validez y presupuesto de contexto
   profile list | new <p> [--local]  Perfiles (en el repo de arnes, o solo esta máquina)
 
+Global (tu config en cualquier carpeta: ~/.claude, ~/.codex, ~/.config/opencode…):
+  global init [--profile <p>]   Crea ~/.arnes/arnes.yaml (hereda "base", agentes instalados)
+  sync --global [--dry-run]     Compila ~/.arnes a la config de usuario de cada IA
+  status --global | report --global
+  global remove [--dry-run]     Quita lo que escribió arnes (tu config se queda)
+
 Cerebro (memoria del proyecto en .arnes/brain/):
   brain init | status | lint    Crear, ver o revisar el cerebro
   brain promote <lección>       Mover una lección a tu perfil (sirve en todos los proyectos)
@@ -70,6 +78,7 @@ const ACTION_LABEL: Record<PlannedChange["action"], string> = {
   create: c.green("+ crear     "),
   update: c.green("~ actualizar"),
   unchanged: c.dim("= igual     "),
+  unmerge: c.yellow("- quitar    "),
   adopt: c.dim("= adoptar   "),
   drift: c.yellow("! editado   "),
   conflict: c.red("! ajeno     "),
@@ -77,10 +86,12 @@ const ACTION_LABEL: Record<PlannedChange["action"], string> = {
   orphan: c.yellow("? huérfano  "),
 };
 
-function printChanges(changes: PlannedChange[], verbose = false): void {
+function printChanges(changes: PlannedChange[], verbose = false, prefix = ""): void {
   for (const ch of changes) {
     if (!verbose && (ch.action === "unchanged" || ch.action === "adopt")) continue;
-    console.log(`  ${ACTION_LABEL[ch.action]} ${ch.path}`);
+    const shared = ch.mode === "merge" ? " (fusión)" : ch.mode === "block" ? " (bloque)" : "";
+    const why = ch.reason ? ` — ${ch.reason}` : "";
+    console.log(`  ${ACTION_LABEL[ch.action]} ${prefix}${ch.path}${c.dim(shared + why)}`);
   }
   const blocked = changes.filter((x) => x.action === "drift" || x.action === "conflict");
   if (blocked.length) {
@@ -123,6 +134,7 @@ function main(argv: string[]): number {
       local: { type: "boolean" },
       verbose: { type: "boolean", short: "v" },
       quiet: { type: "boolean", short: "q" },
+      global: { type: "boolean", short: "g" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -160,11 +172,13 @@ function main(argv: string[]): number {
     }
 
     case "sync": {
-      const root = requireRoot(cwd);
-      const out = sync(root, { dryRun: values["dry-run"], force: values.force, only });
+      const g = values.global;
+      const out = g
+        ? syncGlobal({ dryRun: values["dry-run"], force: values.force, only })
+        : sync(requireRoot(cwd), { dryRun: values["dry-run"], force: values.force, only });
       if (values.quiet) return out.result?.skipped.some((s) => s.action !== "orphan") ? 1 : 0;
-      console.log(c.bold(`arnes sync`) + c.dim(` · capas: ${out.harness.layers.join(" → ")}`));
-      printChanges(out.changes, values.verbose);
+      console.log(c.bold(g ? "arnes sync --global" : "arnes sync") + c.dim(` · capas: ${out.harness.layers.join(" → ")}`));
+      printChanges(out.changes, values.verbose, g ? "~/" : "");
       if (out.result) {
         console.log(
           `\n${c.green("✓")} ${out.result.written.length} escrito(s), ${out.result.deleted.length} borrado(s), ` +
@@ -243,20 +257,18 @@ function main(argv: string[]): number {
     }
 
     case "status": {
-      const root = requireRoot(cwd);
-      const out = sync(root, { dryRun: true, only });
+      const out = values.global ? syncGlobal({ dryRun: true, only }) : sync(requireRoot(cwd), { dryRun: true, only });
       const pending = out.changes.filter((x) => x.action !== "unchanged");
       if (!pending.length) {
         console.log(`${c.green("✓")} todo sincronizado (${out.files.length} archivos)`);
         return 0;
       }
-      printChanges(pending, true);
+      printChanges(pending, true, values.global ? "~/" : "");
       return values["exit-code"] ? 2 : 0;
     }
 
     case "report": {
-      const root = requireRoot(cwd);
-      const out = build(root, only);
+      const out = values.global ? buildGlobal(only) : build(requireRoot(cwd), only);
       const byTarget = new Map<string, FidelityNote[]>();
       for (const n of out.notes) byTarget.set(n.target, [...(byTarget.get(n.target) ?? []), n]);
       const icon = { full: c.green("✓"), lossy: c.yellow("◐"), skipped: c.red("✗") };
@@ -270,6 +282,55 @@ function main(argv: string[]): number {
         console.log(c.dim(`  ${full}/${notes.length} completos`));
       }
       return 0;
+    }
+
+    case "global": {
+      const [sub] = rest;
+      const home = arnesHome();
+      const cfg = join(home, "arnes.yaml");
+      if (sub === "init") {
+        if (existsSync(cfg)) throw new HarnessError(`${cfg} ya existe`);
+        const installed = Object.values(ADAPTERS)
+          .filter((a) => a.binaries.some((b) => which(b)))
+          .map((a) => a.id);
+        const targets = only.length ? only : installed.length ? installed : ["claude"];
+        const profiles = values.profile?.length ? values.profile : values.base && findProfile("base") ? ["base"] : [];
+        mkdirSync(home, { recursive: true });
+        writeFileSync(
+          cfg,
+          [
+            "# Configuración GLOBAL de arnes: vale para tus IAs en cualquier carpeta.",
+            "# Se compila con `arnes sync --global` a ~/.claude, ~/.codex, ~/.config/opencode…",
+            "# En los repos con .arnes/ propio, lo del repo se suma encima.",
+            "# Puedes añadir rules/, skills/, agents/ y commands/ junto a este archivo.",
+            "version: 1",
+            `targets: [${targets.join(", ")}]`,
+            `extends: [${profiles.join(", ")}]`,
+            "",
+          ].join("\n"),
+        );
+        console.log(`${c.green("✓")} creado ${cfg}`);
+        console.log(c.dim(`  agentes: ${targets.join(", ")} · hereda: ${profiles.join(", ") || "(nada)"}`));
+        console.log(c.dim("  Revisa con `arnes sync --global --dry-run` y aplica con `arnes sync --global`."));
+        return 0;
+      }
+      if (sub === "remove") {
+        const out = removeGlobal({ dryRun: values["dry-run"] });
+        if (!out.changes.length) {
+          console.log(c.dim("nada que quitar"));
+          return 0;
+        }
+        printChanges(out.changes, true, "~/");
+        if (out.result) console.log(`\n${c.green("✓")} ${out.result.written.length} limpiado(s), ${out.result.deleted.length} borrado(s)`);
+        else console.log(c.dim("\n(simulación: no se escribió nada)"));
+        return 0;
+      }
+      if (!sub || sub === "status") {
+        console.log(`config global: ${existsSync(cfg) ? cfg : c.dim("(no existe: arnes global init)")}`);
+        console.log(c.dim(`escribe en: ${globalRoot()}`));
+        return 0;
+      }
+      throw new HarnessError(`subcomando desconocido: global ${sub}`);
     }
 
     case "doctor": {

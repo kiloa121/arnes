@@ -232,18 +232,29 @@ function mergeById<T extends { id: string }>(acc: Map<string, T>, items: T[]): v
 
 export function findRepoRoot(start: string): string | undefined {
   let dir = resolve(start);
+  // ~/.arnes es la config global y los perfiles locales, no un repo: se salta.
+  const globals = [resolve(arnesHome()), resolve(homedir(), HARNESS_DIR)];
   for (;;) {
-    if (existsSync(join(dir, HARNESS_DIR))) return dir;
+    const candidate = join(dir, HARNESS_DIR);
+    if (existsSync(candidate) && !globals.includes(resolve(candidate))) return dir;
     const parent = resolve(dir, "..");
     if (parent === dir) return undefined;
     dir = parent;
   }
 }
 
-export function loadHarness(root: string): ResolvedHarness {
+export interface LoadOptions {
+  /** Carpeta de la capa principal. Por defecto `<root>/.arnes` (en modo global, `~/.arnes`). */
+  layerDir?: string;
+  /** Etiqueta de la capa principal. */
+  label?: string;
+}
+
+export function loadHarness(root: string, opts: LoadOptions = {}): ResolvedHarness {
+  const layerDir = opts.layerDir ?? join(root, HARNESS_DIR);
   // La capa integrada (skill `cerebro`, etc.) va primero: cualquier capa puede sobrescribirla.
   const builtin = existsSync(BUILTIN_DIR) ? [loadLayer(BUILTIN_DIR, "builtin")] : [];
-  const layers = [...builtin, ...collectLayers(join(root, HARNESS_DIR), "repo")];
+  const layers = [...builtin, ...collectLayers(layerDir, opts.label ?? "repo")];
 
   const rules = new Map<string, Rule>();
   const skills = new Map<string, Skill>();
@@ -349,7 +360,7 @@ export function loadHarness(root: string): ResolvedHarness {
     overrides,
     brain: loadBrain(
       root,
-      join(root, HARNESS_DIR),
+      layerDir,
       layers.filter((l) => l.label.startsWith("profile:")).map((l) => ({ dir: l.dir, label: l.label })),
       { enabled: brainEnabled, reminder: brainReminder },
     ),

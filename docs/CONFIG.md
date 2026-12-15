@@ -15,6 +15,25 @@
 
 Un **perfil** (`~/.arnes/profiles/<nombre>/`) tiene exactamente la misma estructura.
 
+## Config global (`~/.arnes/`)
+
+`~/.arnes/arnes.yaml` (lo crea `arnes global init`) usa el mismo formato, más `rules/`, `skills/`…
+a su lado. `arnes sync --global` lo compila a la config de usuario de cada IA:
+
+| IA | Instrucciones (bloque) | Fusión JSON/TOML | Propios |
+| --- | --- | --- | --- |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/settings.json`, `~/.claude.json` (MCP) | `~/.claude/{skills,agents,commands,rules}` |
+| Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml`, `~/.codex/hooks.json` | `~/.codex/agents`, `~/.agents/skills` |
+| OpenCode | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/opencode.json` | `~/.config/opencode/{agents,plugins}`, `~/.agents/skills` |
+| Cursor | — (reglas de usuario en la app) | `~/.cursor/mcp.json`, `~/.cursor/hooks.json` | `~/.cursor/{agents,skills}` |
+| Copilot CLI | `~/.copilot/copilot-instructions.md` | `~/.copilot/mcp-config.json` | `~/.copilot/{agents,skills,hooks}` |
+| Antigravity (sin verificar) | `~/.gemini/GEMINI.md` | `~/.gemini/antigravity/mcp_config.json` | `~/.gemini/antigravity/skills` |
+
+El guardián global vive en `~/.arnes/hooks/arnes-guardian.mjs` y se invoca con ruta absoluta.
+El cerebro es por proyecto: en global no hay hooks del cerebro ni skill `cerebro`.
+El manifiesto global es `~/.arnes/generated.json` y las copias van a `~/.arnes/.state/backups/`.
+Un JSON con comentarios o inválido no se toca: aparece como conflicto.
+
 ## arnes.yaml
 
 ```yaml

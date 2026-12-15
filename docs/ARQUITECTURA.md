@@ -49,6 +49,7 @@ El núcleo no sabe nada de terminal, así que la GUI podrá llamar a `build()`/`
 | D12 | **Cerebro separado por alcance y tipo**, índice en AGENTS.md | Un saco único se vuelve ruido; el índice de una línea por nota da contexto sin gastar el presupuesto. |
 | D13 | **Guardián como código determinista** (script autónomo + plugin) | Las reglas en el prompt se pueden ignorar y los permisos nativos son incompatibles entre IAs. |
 | D14 | **Scripts generados autónomos** (solo Node, sin arnes instalado) | Los compañeros de equipo sin arnes siguen protegidos y con el cerebro funcionando. |
+| D15 | **Global = mismos adaptadores + traducción de rutas**, y archivos compartidos por fusión | No se duplica la lógica de cada IA. En el home los archivos ya son del usuario: JSON/TOML se fusionan con el parche guardado en el manifiesto para poder quitarlo (`unmerge`), y el Markdown va en un bloque delimitado. Siempre con copia previa. |
 
 ## Por qué no construir sobre rulesync o Ruler
 

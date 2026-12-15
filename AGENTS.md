@@ -19,6 +19,20 @@
 - **Verifica antes de decir "listo":** ejecuta tests, lint o build de verdad y reporta el resultado tal cual, aunque falle.
 - Nada de secretos en el código ni en los logs. Nada destructivo sin confirmación explícita.
 
+## Ante una falla (error, test rojo, comportamiento raro)
+
+Diagnostica antes de tocar código. Nada de parches a ciegas ni de "probar a ver si así va".
+
+1. **Reproduce:** consigue el fallo con un comando o un test concreto. Si no se reproduce, dilo y reúne más datos.
+2. **Lee la evidencia completa:** el error entero, el stack, los logs, el diff reciente (`git log`/`git diff`). No te quedes en la primera línea.
+3. **Hipótesis y prueba:** formula una causa concreta y compruébala (log, test mínimo, inspección) antes de cambiar nada. Si se cae, otra hipótesis; no acumules cambios.
+4. **Causa raíz, no síntoma:** pregunta "¿por qué?" hasta llegar al origen. No silencies el error, no subas timeouts, no captures excepciones para esconderlas, no desactives el test.
+5. **Arreglo mínimo + test de regresión** que falle sin el arreglo y pase con él. Busca si el mismo fallo existe en otros sitios.
+6. **Verifica** con la suite o el build real y reporta el resultado tal cual.
+7. **Explica en corto:** causa en una línea, arreglo en otra. Si fue un aprendizaje no obvio, regístralo como lección en el cerebro (si el proyecto lo tiene).
+
+Si existe la skill `systematic-debugging`, úsala. Si tras dos o tres hipótesis fallidas sigues sin causa, para y expón lo que sabes y lo que descartaste antes de seguir.
+
 # arnes
 
 Compilador de configuración agnóstico de IA: `.arnes/` → formato nativo de Claude Code,
@@ -64,12 +78,12 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### En curso
 
 - [pending] arnes import: migrar configs existentes (~/.claude/skills, CLAUDE.md…) a .arnes/
-- [pending] arnes sync --global (escribir en ~/.claude, ~/.codex, ~/.config/opencode)
 - [pending] arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)
 - [pending] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)
 
 ### Decisiones vigentes
 
+- 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`
 - 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`
 - 2026-12-15 El comportamiento común de las IAs vive en el perfil `jarvis`, separado de `base` → `.arnes/brain/decisiones/2026-12-15-perfil-jarvis.md`
 - 2026-12-15 Las skills de terceros en perfiles no se versionan; se fijan por commit → `.arnes/brain/decisiones/2026-12-15-skills-terceros-no-versionadas.md`
@@ -78,6 +92,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### Lecciones (léelas si tocas esas rutas)
 
 - [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
+- [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`
 - [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`
 - [src/guardian/generate.ts, src/adapters/opencode.ts] OpenCode 2.x ignora plugins con el formato v1 (export const X = async () => hooks) → `.arnes/brain/lecciones/opencode-2-plugins.md`
 - [test/**] smol-toml devuelve objetos sin prototipo → `.arnes/brain/lecciones/smol-toml-null-prototype.md`

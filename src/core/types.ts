@@ -18,7 +18,16 @@ export interface GeneratedFile {
   path: string;
   /** Texto (utf-8) o binario (recursos de skills). */
   content: string | Uint8Array;
+  /**
+   * Cómo se escribe:
+   *  - own (por defecto): el archivo es entero del arnés.
+   *  - merge: JSON/TOML compartido con el usuario; se fusiona solo lo nuestro y se puede quitar después.
+   *  - block: Markdown compartido; lo nuestro va dentro de un bloque delimitado.
+   */
+  mode?: WriteMode;
 }
+
+export type WriteMode = "own" | "merge" | "block";
 
 export interface AdapterOutput {
   files: GeneratedFile[];
