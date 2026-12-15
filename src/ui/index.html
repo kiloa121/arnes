@@ -68,6 +68,14 @@
   .msg { margin: 0 var(--s6); padding: var(--s3) var(--s4); border-radius: 6px; border: 1px solid var(--line); }
   .msg.ok { border-color: #3e5320; } .msg.err { border-color: #6b2c25; color: #f3b1a8; }
   pre { white-space: pre-wrap; font: 12px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s4); }
+  .actions { white-space: nowrap; text-align: right; }
+  .actions button { min-height: 32px; padding: var(--s1) var(--s3); margin-left: var(--s1); }
+  .diff { font: 12px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) 0; overflow-x: auto; }
+  .diff div { padding: 0 var(--s4); white-space: pre; }
+  .d-add { background: #1c2a14; color: #cdeb9a; }
+  .d-del { background: #2e1915; color: #f3b1a8; }
+  .d-eq { color: var(--muted); }
+  .d-skip { color: #5f6862; font-style: italic; }
   .legend { display: flex; gap: var(--s4); color: var(--muted); font-size: 12px; margin-bottom: var(--s3); }
   @media (max-width: 700px) { header, nav, main { padding-left: var(--s4); padding-right: var(--s4); } }
   @media (prefers-reduced-motion: no-preference) { nav button, button { transition: color .15s, border-color .15s, background .15s; } }
@@ -167,10 +175,13 @@ const VIEWS = {
   },
   pendiente(d) {
     if (!d.pending.length) return '<p class="empty">Todo sincronizado. Nada que escribir.</p>';
-    return `<table><tr><th>Acción</th><th>Archivo</th><th>Motivo</th></tr>
-      ${d.pending.map((c) => `<tr><td>${esc(ACTION[c.action] || c.action)}</td><td class="mono">${esc(c.path)}</td><td class="muted">${esc(c.reason)}</td></tr>`).join("")}
+    const risky = (a) => a === "conflict" || a === "drift";
+    return `<table><tr><th>Acción</th><th>Archivo</th><th>Motivo</th><th></th></tr>
+      ${d.pending.map((c) => `<tr><td class="${risky(c.action) ? "lossy" : ""}">${esc(ACTION[c.action] || c.action)}</td><td class="mono">${esc(c.path)}</td><td class="muted">${esc(c.reason)}</td>
+        <td class="actions"><button data-diff="${esc(c.path)}">Ver cambio</button>${c.action === "orphan" ? "" : `<button data-one="${esc(c.path)}" data-risky="${risky(c.action)}">${risky(c.action) ? "Reemplazar (con copia)" : "Aplicar este"}</button>`}</td></tr>`).join("")}
     </table>
-    <p class="muted">"Sincronizar" nunca pisa archivos editados a mano: los deja como conflicto (para forzar, usa <span class="mono">arnes sync --force</span>, que guarda copia).</p>`;
+    <p class="muted">"Sincronizar" nunca pisa archivos editados a mano: los deja como conflicto. Para esos, mira el cambio y usa "Reemplazar": guarda antes una copia en <span class="mono">.state/backups</span>.</p>
+    <div id="diff"></div>`;
   },
   fidelidad(d) {
     const rows = new Map();
@@ -244,6 +255,23 @@ document.addEventListener("click", async (e) => {
   } else if (t.dataset.report) {
     const r = await api(`/api/granja/${encodeURIComponent(t.dataset.report)}`).catch((err) => ({ markdown: err.message }));
     $("report").innerHTML = `<h2>Informe</h2><pre>${esc(r.markdown)}</pre>`;
+  } else if (t.dataset.diff) {
+    const q = `scope=${state.scope}&path=${encodeURIComponent(t.dataset.diff)}`;
+    try {
+      const r = await api(`/api/diff?${q}`);
+      const body = r.lines.map((l) => l.t === "…" ? `<div class="d-skip">${esc(l.s || "⋯")}</div>` : `<div class="d-${l.t === "+" ? "add" : l.t === "-" ? "del" : "eq"}">${l.t} ${esc(l.s)}</div>`).join("");
+      $("diff").innerHTML = `<h2>${esc(r.path)}</h2><div class="diff">${body || '<div class="d-skip">sin diferencias de contenido</div>'}</div>`;
+      $("diff").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    } catch (err) { flash(err.message, "err"); }
+  } else if (t.dataset.one) {
+    if (t.dataset.risky === "true" && !confirm(`${t.dataset.one} tiene cambios hechos a mano.\n¿Reemplazarlo? Se guarda una copia antes.`)) return;
+    t.disabled = true;
+    try {
+      const r = await api(`/api/apply-one?scope=${state.scope}&path=${encodeURIComponent(t.dataset.one)}`, { method: "POST" });
+      if (r.skipped.length) flash(`${t.dataset.one}: ${r.skipped[0].reason}`, "err");
+      else flash(`${t.dataset.one} aplicado${r.backups ? " (copia guardada en .state/backups)" : ""}.`);
+    } catch (err) { flash(err.message, "err"); }
+    load();
   } else if (t.id === "reload") {
     load();
   } else if (t.id === "sync") {

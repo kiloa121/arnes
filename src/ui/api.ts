@@ -9,7 +9,8 @@ import { sync } from "../core/engine.ts";
 import { globalRoot, syncGlobal } from "../core/global.ts";
 import type { ResolvedHarness } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
-import type { PlannedChange } from "../core/writer.ts";
+import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
+import { arnesHome } from "../core/loader.ts";
 
 export type Scope = "repo" | "global";
 
@@ -165,4 +166,67 @@ export function granjaReport(repo: string, id: string): string | undefined {
   const dir = granjaDir(repo);
   const file = dir && join(dir, id, "informe.md");
   return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
+export interface DiffLine {
+  /** " " igual, "+" añadido, "-" quitado, "…" líneas iguales omitidas. */
+  t: " " | "+" | "-" | "…";
+  s: string;
+}
+
+const MAX_DIFF_LINES = 3000;
+
+/** Diff por líneas (LCS) con 3 líneas de contexto; los archivos de config son pequeños. */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before.split(/\r?\n/);
+  const b = after.split(/\r?\n/);
+  if (a.length + b.length > MAX_DIFF_LINES) return [{ t: "…", s: `archivo grande (${a.length} → ${b.length} líneas): abre el archivo para compararlo` }];
+  const lcs = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--) lcs[i]![j] = a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+  const all: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) (all.push({ t: " ", s: a[i]! }), i++, j++);
+    else if (i < a.length && (j >= b.length || lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) all.push({ t: "-", s: a[i++]! });
+    else all.push({ t: "+", s: b[j++]! });
+  }
+  const near = (k: number) => all.slice(Math.max(0, k - 3), k + 4).some((l) => l.t !== " ");
+  const out: DiffLine[] = [];
+  all.forEach((l, k) => {
+    if (l.t !== " " || near(k)) out.push(l);
+    else if (out.at(-1)?.t !== "…") out.push({ t: "…", s: "" });
+  });
+  return out;
+}
+
+function findChange(scope: Scope, repo: string | undefined, path: string) {
+  const out = plan(scope, repo, { dryRun: true });
+  const change = out.changes.find((c) => c.path === path);
+  if (!change) throw new Error(`no hay cambios pendientes para ${path}`);
+  return { root: scope === "global" ? globalRoot() : out.harness.root, change };
+}
+
+const text = (c: string | Uint8Array | undefined) => (c === undefined ? "" : typeof c === "string" ? c : Buffer.from(c).toString("utf8"));
+
+/** Qué cambiaría en un archivo: su contenido actual contra el que generaría arnes. */
+export function fileDiff(scope: Scope, repo: string | undefined, path: string) {
+  const { root, change } = findChange(scope, repo, path);
+  const abs = join(root, path);
+  const before = existsSync(abs) ? readFileSync(abs, "utf8") : "";
+  const removes = change.action === "delete" || (change.action === "unmerge" && change.content === undefined);
+  return { path, action: change.action, reason: change.reason, lines: lineDiff(before, removes ? "" : text(change.content)) };
+}
+
+/** Aplica un solo archivo, también si está editado a mano (con copia previa en .state/backups). */
+export function applyOne(scope: Scope, repo: string | undefined, path: string) {
+  const { root, change } = findChange(scope, repo, path);
+  const r = applyChanges(root, [change], { force: true, ...(scope === "global" ? { stateDir: arnesHome() } : {}) });
+  const skipped = r.skipped.filter((s) => s.action !== "orphan");
+  return {
+    written: r.written.length + r.deleted.length,
+    backups: r.backups.length,
+    skipped: skipped.map((s) => ({ path: s.path, reason: s.reason ?? "no se pudo aplicar (¿JSON ilegible?)" })),
+  };
 }

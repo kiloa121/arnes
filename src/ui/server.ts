@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
-import { apply, granjaReport, overview, type Scope } from "./api.ts";
+import { apply, applyOne, fileDiff, granjaReport, overview, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 
@@ -63,6 +63,13 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: UiOptions, toke
   }
   if (url.pathname === "/api/sync" && req.method === "POST") {
     return send(res, 200, apply(scope, opts.repo));
+  }
+  const path = url.searchParams.get("path") ?? "";
+  if (url.pathname === "/api/diff" && req.method === "GET") {
+    return send(res, 200, fileDiff(scope, opts.repo, path));
+  }
+  if (url.pathname === "/api/apply-one" && req.method === "POST") {
+    return send(res, 200, applyOne(scope, opts.repo, path));
   }
   const m = url.pathname.match(/^\/api\/granja\/([^/]+)$/);
   if (m && req.method === "GET" && opts.repo) {

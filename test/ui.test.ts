@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
-import { granjaReport, overview } from "../src/ui/api.ts";
+import { granjaReport, lineDiff, overview } from "../src/ui/api.ts";
 import { startUi } from "../src/ui/server.ts";
 import { fixture } from "./helpers.ts";
 
@@ -78,7 +78,29 @@ test("el servidor exige token y host propio; sincroniza el repo", async () => {
     assert.ok(existsSync(join(root, "CLAUDE.md")));
     const after = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
     assert.equal(after.pending.length, 0, "queda sincronizado");
+
+    // Edición a mano: aparece como pendiente, se ve el diff y se reemplaza con copia.
+    appendFileSync(join(root, "CLAUDE.md"), "\nlínea mía\n");
+    const p = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body).pending;
+    assert.deepEqual(p.map((c: { path: string }) => c.path), ["CLAUDE.md"]);
+    const d = JSON.parse((await call(`${ui.url}api/diff?scope=repo&path=CLAUDE.md`, { token: ui.token })).body);
+    assert.ok(d.lines.some((l: { t: string; s: string }) => l.t === "-" && l.s === "línea mía"), JSON.stringify(d));
+    const one = JSON.parse((await call(`${ui.url}api/apply-one?scope=repo&path=CLAUDE.md`, { method: "POST", token: ui.token })).body);
+    assert.deepEqual([one.written, one.backups, one.skipped.length], [1, 1, 0]);
+    assert.doesNotMatch(readFileSync(join(root, "CLAUDE.md"), "utf8"), /línea mía/);
+    assert.ok(readdirSync(join(root, ".arnes/.state/backups")).length === 1);
+    const fin = JSON.parse((await call(`${ui.url}api/overview?scope=repo`, { token: ui.token })).body);
+    assert.equal(fin.pending.length, 0, "el registro de los demás archivos sigue intacto");
   } finally {
     ui.server.close();
   }
+});
+
+test("lineDiff marca añadidos y quitados con contexto", () => {
+  const before = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].join("\n");
+  const after = before.replace("e", "E");
+  const d = lineDiff(before, after);
+  assert.deepEqual(d.filter((l) => l.t !== " " && l.t !== "…").map((l) => l.t + l.s), ["-e", "+E"]);
+  assert.equal(d[0]?.t, "…", "omite lo que está lejos del cambio");
+  assert.deepEqual(lineDiff("x", "x").map((l) => l.t), ["…"]);
 });
