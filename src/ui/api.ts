@@ -47,6 +47,7 @@ export interface Overview {
   notes: FidelityNote[];
   brain?: ResolvedHarness["brain"];
   granja: GranjaRun[];
+  lotes: LoteTask[];
 }
 
 function plan(scope: Scope, repo: string | undefined, opts: { dryRun: boolean }) {
@@ -85,6 +86,7 @@ export function overview(scope: Scope, repo?: string): Overview {
     notes: out.notes,
     brain: scope === "repo" ? h.brain : undefined,
     granja: scope === "repo" ? granjaRuns(h.root) : [],
+    lotes: scope === "repo" ? granjaLotes(h.root) : [],
   };
 }
 
@@ -132,6 +134,30 @@ export function granjaRuns(repo: string): GranjaRun[] {
     });
   }
   return runs.sort((a, b) => b.id.localeCompare(a.id));
+}
+
+export interface LoteTask {
+  lote: string;
+  task: string;
+  /** null mientras corre. */
+  approved: boolean | null;
+  reason?: string;
+}
+
+/** Tareas de `granja paralelo`: las que aún no dejaron resultado siguen en curso. */
+export function granjaLotes(repo: string): LoteTask[] {
+  const dir = granjaDir(repo);
+  const lotes = dir && join(dir, "lotes");
+  if (!lotes || !existsSync(lotes)) return [];
+  const out: LoteTask[] = [];
+  for (const lote of readdirSync(lotes).sort().reverse().slice(0, 10)) {
+    for (const f of readdirSync(join(lotes, lote)).filter((f) => /^tarea-\d+\.txt$/.test(f))) {
+      const res = join(lotes, lote, f.replace("tarea-", "resultado-").replace(".txt", ".json"));
+      const r = existsSync(res) ? JSON.parse(readFileSync(res, "utf8")) : undefined;
+      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason });
+    }
+  }
+  return out;
 }
 
 export function granjaReport(repo: string, id: string): string | undefined {

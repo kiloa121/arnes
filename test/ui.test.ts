@@ -26,6 +26,11 @@ test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   writeFileSync(join(root, ".git/granja/20261215-x/run.json"), JSON.stringify(run));
   writeFileSync(join(root, ".git/granja/20261215-x/informe.md"), "# informe");
 
+  mkdirSync(join(root, ".git/granja/lotes/1"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/lotes/1/tarea-1.txt"), "A");
+  writeFileSync(join(root, ".git/granja/lotes/1/resultado-1.json"), JSON.stringify({ id: "x", approved: true, reason: "ok" }));
+  writeFileSync(join(root, ".git/granja/lotes/1/tarea-2.txt"), "B");
+
   const o = overview("repo", root);
   assert.deepEqual(o.targets, ["claude", "opencode"]);
   assert.ok(o.items.some((i) => i.kind === "skill" && i.id === "saludo" && i.layer === "repo"));
@@ -33,6 +38,7 @@ test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   assert.ok(o.pending.length > 0 && o.pending.every((p) => p.action !== "unchanged"));
   assert.ok(o.notes.length > 0);
   assert.deepEqual(o.granja.map((r) => [r.id, r.tokens, r.costUsd]), [["20261215-x", 150, 0.01]]);
+  assert.deepEqual(o.lotes.map((t) => [t.task, t.approved]), [["A", true], ["B", null]], "B sigue en curso");
   assert.equal(granjaReport(root, "20261215-x"), "# informe");
   assert.equal(granjaReport(root, "../../etc"), undefined, "no sale de la carpeta de informes");
 });
