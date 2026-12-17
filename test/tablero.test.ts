@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addCard, board, discardCard, mergeCard, removeCard } from "../src/ui/tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, removeCard } from "../src/ui/tablero.ts";
 import { fixture } from "./helpers.ts";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -69,4 +69,23 @@ test("tablero: borrar solo lo no lanzado; lo de la CLI aparece y se puede descar
   assert.deepEqual(ext.map((c) => [c.id, c.column, c.reason, c.external]), [["run:r9", "bloqueada", "tests rojos", true]]);
   discardCard(root, "run:r9");
   assert.equal(board(root).length, 0);
+});
+
+test("tablero: mover entre columnas como en DevOps (con efecto real y reglas)", () => {
+  const root = repo();
+  // Una bloqueada que vino de la CLI: se puede devolver a Por hacer (pasa a ser ticket propio) o cerrar.
+  mkdirSync(join(root, ".git/granja/r5"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/r5/run.json"), JSON.stringify({ id: "r5", task: "arreglar login", branch: "granja/r5", approved: false, reason: "tests rojos", attempts: 3, steps: [] }));
+  assert.equal(board(root)[0]!.column, "bloqueada");
+  assert.throws(() => moveCard(root, "run:r5", "revisar"), /no tiene sentido/);
+  assert.deepEqual(moveCard(root, "run:r5", "porHacer"), { action: "devolver" });
+  const [back] = board(root);
+  assert.deepEqual([back!.task, back!.column, back!.external], ["arreglar login", "porHacer", undefined], "un solo ticket, sin duplicado");
+
+  // Por hacer → Hecha no existe; cerrar solo desde Bloqueada.
+  assert.throws(() => moveCard(root, back!.id, "hecha"), /no tiene sentido/);
+  mkdirSync(join(root, ".git/granja/r6"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/r6/run.json"), JSON.stringify({ id: "r6", task: "otra", branch: "granja/r6", approved: false, reason: "x", attempts: 1, steps: [] }));
+  assert.deepEqual(moveCard(root, "run:r6", "hecha"), { action: "cerrar" });
+  assert.deepEqual(board(root).map((c) => [c.task, c.column]).sort(), [["arreglar login", "porHacer"], ["otra", "hecha"]]);
 });

@@ -225,3 +225,42 @@ export function discardCard(repo: string, id: string): void {
   else if (card?.runId) store.runs[card.runId] = "descartada";
   save(repo, store);
 }
+
+/** Qué hace cada arrastre entre columnas (como en un tablero de DevOps, pero con efecto real). */
+export const MOVES: Record<string, string> = {
+  "porHacer>enMarcha": "lanzar",
+  "bloqueada>enMarcha": "reintentar",
+  "bloqueada>porHacer": "devolver",
+  "hecha>porHacer": "devolver",
+  "revisar>porHacer": "devolver",
+  "revisar>hecha": "unir",
+  "bloqueada>hecha": "cerrar",
+};
+
+/** Mueve una tarjeta de columna. Lo que está trabajando no se mueve: lo mueve la granja. */
+export function moveCard(repo: string, id: string, to: Column): { action: string; merged?: string } {
+  const card = board(repo).find((c) => c.id === id);
+  if (!card) throw new Error("esa tarea no existe");
+  if (card.column === "enMarcha" || card.column === "qa") throw new Error("está trabajando: la granja la moverá sola");
+  const action = MOVES[`${card.column}>${to}`];
+  if (!action) throw new Error("ese movimiento no tiene sentido para esta tarea");
+  if (action === "unir") return { action, ...mergeCard(repo, id) };
+
+  const store = load(repo);
+  let own = store.cards.find((c) => c.id === id);
+  if (!own) {
+    // Tarjeta sin ticket (vino de la CLI): se convierte en ticket propio y la ejecución vieja se oculta.
+    own = { id: randomBytes(6).toString("hex"), task: card.task, created: new Date().toISOString() };
+    store.cards.push(own);
+    if (card.runId) store.runs[card.runId] = "descartada";
+  }
+  if (action === "cerrar") own.state = "hecha";
+  else {
+    own.started = undefined;
+    own.lote = undefined;
+    own.state = undefined;
+  }
+  save(repo, store);
+  if (action === "lanzar" || action === "reintentar") startCard(repo, own.id);
+  return { action };
+}

@@ -166,6 +166,9 @@
   .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: var(--s3); overflow-x: auto; align-items: start; padding-bottom: var(--s3); }
   .col { background: #151816; border: 1px solid var(--line); border-radius: 12px; padding: var(--s3); min-height: 240px; display: grid; gap: var(--s2); align-content: start; transition: border-color .15s, background .15s; }
   .col.drop { border-color: var(--lime); background: #182010; }
+  .col.nodrop { opacity: .45; }
+  .tcard.dragging { opacity: .4; }
+  .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--display); color: #10150b; background: var(--c, var(--lime)); flex: none; }
   .col h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s1); font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
   .col h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
   .col h3 .n { margin-left: auto; color: var(--muted); }
@@ -450,7 +453,7 @@ const VIEWS = {
         ${id === "porHacer" ? '<button class="addcard" data-new>+ Añadir tarea</button>' : ""}
       </section>`;
     }).join("");
-    return `<p class="hint">Arrastre una tarjeta de "Por hacer" a "En marcha" para lanzarla. Toque una tarjeta para ver el detalle.</p><div class="board">${cols}</div>`;
+    return `<p class="hint">Arrastre las tarjetas entre columnas: a "En marcha" la lanza, a "Por hacer" la devuelve, de "Para revisar" a "Hecha" la une a su código. Toque una para ver el detalle.</p><div class="board">${cols}</div>`;
   },
   jardin() {
     const j = state.jardin;
@@ -488,7 +491,7 @@ function cardHtml(c) {
   const a = live ? agentOf(c, c.step) : agentOf(c, "implementa");
   const who = a ? `<span class="who"><span class="av" style="--c:${COLORS[a] || "#b5e550"}">${esc((NAMES[a] || a)[0])}</span>${esc(NAMES[a] || a)}${live ? " · " + esc(STEP[c.step] || "arrancando") : ""}</span>` : "";
   const meta = [c.attempts ? `${c.attempts} intento(s)` : "", c.tokens ? `${c.tokens.toLocaleString("es")} tokens` : "", c.external ? "desde la CLI" : ""].filter(Boolean);
-  return `<button class="tcard ${live ? "live" : ""}" data-card="${esc(c.id)}" ${c.column === "porHacer" ? 'draggable="true"' : ""} style="--c:${live ? COLS.find(([id]) => id === c.column)[2] : "var(--line)"}">
+  return `<button class="tcard ${live ? "live" : ""}" data-card="${esc(c.id)}" ${live ? "" : 'draggable="true"'} style="--c:${live ? COLS.find(([id]) => id === c.column)[2] : "var(--line)"}">
     <span class="tt">${esc(c.task.split("\n")[0])}</span>
     ${live ? '<span class="bar"><i></i></span>' : ""}
     ${c.column === "bloqueada" && c.reason ? `<span class="meta">${esc(c.reason.slice(0, 110))}</span>` : ""}
@@ -688,21 +691,49 @@ document.addEventListener("change", (e) => {
   if (k) state.form[k] = e.target.value;
 });
 
-// Arrastrar de "Por hacer" a "En marcha" = lanzar.
+// Arrastrar entre columnas, como en DevOps. Mismas reglas que MOVES en src/ui/tablero.ts.
+const MOVES = { "porHacer>enMarcha": 1, "bloqueada>enMarcha": 1, "bloqueada>porHacer": 1, "hecha>porHacer": 1,
+  "revisar>porHacer": 1, "revisar>hecha": 1, "bloqueada>hecha": 1 };
+const MOVE_CONFIRM = {
+  "porHacer>enMarcha": "¿Lanzar esta tarea con la granja? (gasta tokens)",
+  "bloqueada>enMarcha": "¿Reintentar esta tarea con la granja? (gasta tokens)",
+  "revisar>hecha": "Se unirá la rama de esta tarea a la rama en la que está ahora (merge). ¿Seguir?",
+  "bloqueada>hecha": "¿Cerrar esta tarea sin unir nada?",
+};
+const clearDrag = () => document.querySelectorAll(".col.drop, .col.nodrop, .tcard.dragging").forEach((x) => x.classList.remove("drop", "nodrop", "dragging"));
 document.addEventListener("dragstart", (e) => {
   const c = e.target.closest?.(".tcard[draggable='true']");
-  if (c) e.dataTransfer.setData("text/plain", c.dataset.card);
+  if (!c) return;
+  const card = state.board.find((x) => x.id === c.dataset.card);
+  state.drag = card && { id: card.id, from: card.column };
+  e.dataTransfer.setData("text/plain", c.dataset.card);
+  e.dataTransfer.effectAllowed = "move";
+  c.classList.add("dragging");
+  // Se atenúan las columnas a las que no se puede llevar.
+  document.querySelectorAll(".col").forEach((col) => {
+    if (col.dataset.col !== state.drag?.from && !MOVES[`${state.drag?.from}>${col.dataset.col}`]) col.classList.add("nodrop");
+  });
 });
 document.addEventListener("dragover", (e) => {
-  const col = e.target.closest?.('.col[data-col="enMarcha"]');
+  const col = e.target.closest?.(".col");
   document.querySelectorAll(".col.drop").forEach((x) => x !== col && x.classList.remove("drop"));
-  if (col) { e.preventDefault(); col.classList.add("drop"); }
+  if (col && state.drag && MOVES[`${state.drag.from}>${col.dataset.col}`]) { e.preventDefault(); col.classList.add("drop"); }
 });
-document.addEventListener("drop", (e) => {
-  const col = e.target.closest?.('.col[data-col="enMarcha"]');
-  document.querySelectorAll(".col.drop").forEach((x) => x.classList.remove("drop"));
-  const id = e.dataTransfer.getData("text/plain");
-  if (col && id) { e.preventDefault(); act("start", id); }
+document.addEventListener("dragend", () => { clearDrag(); state.drag = null; });
+document.addEventListener("drop", async (e) => {
+  const col = e.target.closest?.(".col");
+  const drag = state.drag;
+  clearDrag(); state.drag = null;
+  if (!col || !drag) return;
+  const key = `${drag.from}>${col.dataset.col}`;
+  if (!MOVES[key]) return;
+  e.preventDefault();
+  if (MOVE_CONFIRM[key] && !confirm(MOVE_CONFIRM[key])) return;
+  try {
+    const r = await api(`/api/tablero/move?id=${encodeURIComponent(drag.id)}&to=${col.dataset.col}`, { method: "POST" });
+    flash({ lanzar: "En marcha.", reintentar: "Reintentando.", devolver: "Devuelta a Por hacer.", unir: `Unida: ${r.merged || ""} ya está en su código.`, cerrar: "Cerrada." }[r.action] || "Movida.");
+  } catch (err) { flash(err.message, "err"); }
+  refreshBoard();
 });
 
 // Mientras algo trabaja, el tablero se actualiza solo cada 4 s (y al volver a la ventana).

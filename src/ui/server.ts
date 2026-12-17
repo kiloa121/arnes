@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
-import { addCard, board, discardCard, mergeCard, removeCard, startCard, type CardRoles } from "./tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "./tablero.ts";
 import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
@@ -148,6 +148,7 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: st
       "/api/tablero/merge": () => mergeCard(repo, id),
       "/api/tablero/discard": () => (discardCard(repo, id), {}),
       "/api/tablero/remove": () => (removeCard(repo, id), {}),
+      "/api/tablero/move": () => moveCard(repo, id, url.searchParams.get("to") as Column),
     };
     const act = actions[url.pathname];
     if (act && req.method === "POST") {
