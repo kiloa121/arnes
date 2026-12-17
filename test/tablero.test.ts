@@ -12,6 +12,9 @@ const git = (cwd: string, ...args: string[]) =>
 function repo(): string {
   const root = fixture({ "README.md": "hola\n" });
   git(root, "init", "-q", "-b", "main");
+  // El merge crea un commit: el repo necesita identidad propia (en CI no hay una global).
+  git(root, "config", "user.email", "t@t");
+  git(root, "config", "user.name", "t");
   git(root, "add", ".");
   git(root, "commit", "-qm", "init");
   return root;
