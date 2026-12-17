@@ -28,6 +28,7 @@
   .bar { display: flex; align-items: center; gap: var(--s5); min-height: 64px; }
   h1 { font: 600 22px/1 var(--display); letter-spacing: .04em; margin: 0; display: flex; align-items: center; gap: 10px; }
   h1 svg { width: 30px; height: 30px; }
+  h1 b { font: inherit; }
   h1 span { color: var(--lime); }
   .project { position: relative; margin-left: auto; }
   #project { display: grid; justify-items: end; gap: 2px; text-align: right; padding: var(--s1) var(--s3); background: none; border-color: transparent; max-width: min(520px, 60vw); }
@@ -60,10 +61,14 @@
     border: 1px solid var(--line); border-radius: 6px; padding: var(--s2) var(--s4); min-height: 36px; cursor: pointer;
   }
   button:hover:not(:disabled) { color: var(--text); border-color: #3b423e; }
-  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  button:focus { outline: none; }
+  button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--lime); }
+  button:active:not(:disabled) { transform: translateY(1px); }
   button:disabled { opacity: .45; cursor: not-allowed; }
   button.primary { background: var(--lime); color: #142006; border-color: var(--lime); font-weight: 600; }
-  button.primary:hover:not(:disabled) { color: #142006; filter: brightness(1.08); }
+  button.primary:hover:not(:disabled) { color: #142006; background: #c3ee63; border-color: #c3ee63; }
+  button.primary:active:not(:disabled) { background: #a2d043; border-color: #a2d043; }
+  #newtask { padding: var(--s2) var(--s5); border-radius: 8px; font-weight: 600; letter-spacing: .01em; }
   nav { border-bottom: 1px solid var(--line); }
   nav .wrap { display: flex; gap: var(--s1); overflow-x: auto; }
   nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: var(--s3) var(--s3); }
@@ -133,19 +138,26 @@
   .side-h { font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: var(--s2) var(--s2) var(--s1); }
   #tabs { display: grid; gap: 2px; }
   #tabs button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; min-height: 36px; }
-  #tabs button .ico { width: 18px; text-align: center; color: var(--muted); }
+  #tabs button .ico { width: 18px; height: 18px; display: grid; place-items: center; color: var(--muted); }
   #tabs button[aria-selected="true"] { background: #1d231e; color: var(--text); box-shadow: inset 2px 0 0 var(--lime); }
   #tabs button[aria-selected="true"] .ico { color: var(--lime); }
   #tabs .count { margin-left: auto; }
-  .roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .roles li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 6px var(--s2); border-radius: 8px; font-size: 13px; }
-  .roles small { display: block; color: var(--muted); font-size: 11px; }
-  .roles li.on { background: #1a2014; }
-  .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--display); color: #10150b; background: var(--c, var(--lime)); }
-  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); padding: 0 var(--s2); }
-  .facts div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2); }
-  .facts b { display: block; font: 600 18px/1 var(--display); color: var(--lime); }
-  .facts small { color: var(--muted); font-size: 11px; line-height: 1.2; }
+  /* La fábrica: pasos unidos por una línea; el que trabaja se ilumina */
+  .pipe { list-style: none; margin: 0; padding: 0 var(--s2); }
+  .pipe li { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 7px 0 7px 24px; font-size: 13px; }
+  .pipe li::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+  .pipe li:first-child::before { top: 50%; } .pipe li:last-child::before { bottom: 50%; }
+  .pipe i { position: absolute; left: 0; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #131614; border: 2px solid var(--c); }
+  .pipe b { font-weight: 600; color: var(--text); }
+  .pipe span { color: var(--muted); font-size: 12px; }
+  .pipe li.on i { background: var(--c); }
+  .pipe li.on b { color: var(--c); }
+  /* Lo que la IA ya sabe: lista compacta con el número a la derecha */
+  .kn { margin: 0; padding: 0 var(--s2); }
+  .kn div { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #1f2421; font-size: 13px; color: var(--muted); }
+  .kn div:last-child { border-bottom: 0; }
+  .kn dd { margin: 0; font: 600 13px var(--mono); color: var(--text); }
+  .kn dd.hi { color: var(--lime); }
   .main { min-width: 0; padding: var(--s3) clamp(16px, 2.5vw, 32px) var(--s6); }
   .topbar { display: flex; align-items: center; gap: var(--s3); min-height: 52px; border-bottom: 1px solid var(--line); margin-bottom: var(--s4); }
   .crumb { flex: 1; color: var(--muted); font-size: 14px; } .crumb b { color: var(--text); font-weight: 600; }
@@ -185,14 +197,14 @@
     .app { grid-template-columns: 1fr; }
     .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
     #tabs { grid-auto-flow: column; overflow-x: auto; }
-    .sidebar .roles, .sidebar .facts, .sidebar .side-h { display: none; }
+    .sidebar .pipe, .sidebar .kn, .sidebar .side-h { display: none; }
   }
   @media (prefers-reduced-motion: no-preference) {
     button { transition: color .15s, border-color .15s, background .15s, transform .15s; }
     .tcard:hover:not(:disabled) { transform: translateY(-1px); }
     #view > * { animation: rise .25s ease-out both; }
     .tcard.live .bar i { animation: slide 1.6s ease-in-out infinite; }
-    .roles li.on .av { animation: beat 1.4s ease-in-out infinite; }
+    .pipe li.on i { animation: beat 1.4s ease-in-out infinite; }
     dialog[open] { animation: rise .2s ease-out; }
     dialog.drawer[open] { animation: enter .22s ease-out; }
   }
@@ -205,7 +217,7 @@
 <body>
 <div class="app">
 <aside class="sidebar">
-  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a1e1b"/><path fill="#b5e550" d="M8.3 6.4h3.9v8.1a6.7 6.7 0 0 1 9.6 6v5.1h-3.9v-5.1a2.9 2.9 0 0 0-5.7 0v5.1H8.3z"/><circle cx="25.9" cy="23.7" r="2.1" fill="#b5e550"/></svg>harnes<span>.</span></h1>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a1e1b"/><path fill="#b5e550" d="M8.3 6.4h3.9v8.1a6.7 6.7 0 0 1 9.6 6v5.1h-3.9v-5.1a2.9 2.9 0 0 0-5.7 0v5.1H8.3z"/><circle cx="25.9" cy="23.7" r="2.1" fill="#b5e550"/></svg><b>harnes<span>.</span></b></h1>
   <div class="project">
     <button id="project" aria-haspopup="true" aria-expanded="false"><span id="pname">Elegir proyecto</span><span id="root"></span></button>
     <div class="menu" id="plist" hidden></div>
@@ -257,7 +269,8 @@ async function load() {
   }
 }
 
-const TABS = [["tablero", "Tablero", "▦"], ["jardin", "Jardín", "❀"], ["cerebro", "Memoria", "◎"], ["ajustes", "Configuración", "⚙"]];
+const ICONS = {"tablero":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.5\"/><rect x=\"10\" y=\"4\" width=\"5\" height=\"11\" rx=\"1.5\"/><rect x=\"17\" y=\"4\" width=\"4\" height=\"7\" rx=\"1.5\"/></svg>","jardin":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21v-9\"/><path d=\"M12 12c0-4 3-7 8-7 0 5-3 8-8 7z\"/><path d=\"M12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6 7 5.5z\"/></svg>","cerebro":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z\"/><path d=\"M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z\"/></svg>","ajustes":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>"};
+const TABS = [["tablero", "Tablero"], ["jardin", "Jardín"], ["cerebro", "Memoria"], ["ajustes", "Configuración"]];
 const SUBS = [["resumen", "Resumen"], ["pendiente", "Cambios pendientes"], ["contenido", "Qué saben sus IAs"], ["fidelidad", "Compatibilidad"]];
 const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
 const COLORS = { claude: "#e8b54a", copilot: "#5fc9b0", cursor: "#c9cfc9", codex: "#9ab0ff", opencode: "#b5e550" };
@@ -275,8 +288,8 @@ function render() {
     return;
   }
   const badge = { tablero: running().length, ajustes: d.pending.length };
-  $("tabs").innerHTML = TABS.map(([id, label, ico]) =>
-    `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}"><span class="ico" aria-hidden="true">${ico}</span>${label}${badge[id] ? `<span class="count">${badge[id]}</span>` : ""}</button>`).join("");
+  $("tabs").innerHTML = TABS.map(([id, label]) =>
+    `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}"><span class="ico" aria-hidden="true">${ICONS[id]}</span>${label}${badge[id] ? `<span class="count">${badge[id]}</span>` : ""}</button>`).join("");
   $("sidefacts").innerHTML = sidebarFacts(d);
   const label = TABS.find(([id]) => id === state.tab)?.[1] || "";
   $("crumb").innerHTML = `${esc(baseName(state.repo))} › <b>${label}</b>`;
@@ -293,21 +306,21 @@ function render() {
 function sidebarFacts(d) {
   const steps = new Set(running().map((c) => c.step || "implementa"));
   const impl = d.roles?.implementa || d.ias[0], qa = d.roles?.qa, rev = d.roles?.revisa;
-  const row = (agent, title, sub, on, color) => `<li class="${on ? "on" : ""}"><span class="av" style="--c:${color}">${esc((title || "?")[0])}</span><span>${esc(title)}<small>${esc(sub)}</small></span></li>`;
+  const row = (title, sub, on, color) => `<li class="${on ? "on" : ""}" style="--c:${color}"><i></i><b>${esc(title)}</b><span>${esc(sub)}</span></li>`;
   const rows = [
-    row(impl, NAMES[impl] || impl || "IA", "programa", steps.has("implementa") || steps.has("preparar"), COLORS[impl]),
-    row("tests", "Tests", "verifican gratis", steps.has("verifica"), "#8d958f"),
-    qa ? row(qa, NAMES[qa] || qa, "prueba (QA)", steps.has("QA"), COLORS[qa]) : "",
-    rev ? row(rev, NAMES[rev] || rev, "revisa", steps.has("revisa"), COLORS[rev]) : "",
-    row("usted", "Usted", "decide y une", false, "#e6e9e4"),
+    row(NAMES[impl] || impl || "IA", "programa", steps.has("implementa") || steps.has("preparar"), COLORS[impl] || "#b5e550"),
+    row("Tests", "verifican", steps.has("verifica"), "#8d958f"),
+    qa ? row(NAMES[qa] || qa, "prueba", steps.has("QA"), COLORS[qa] || "#5fc9b0") : "",
+    rev ? row(NAMES[rev] || rev, "revisa", steps.has("revisa"), COLORS[rev] || "#9ab0ff") : "",
+    row("Usted", "decide", false, "#e6e9e4"),
   ].join("");
   const b = d.brain || { notes: [] };
   const n = (k) => (b.notes || []).filter((x) => x.kind === k).length;
   const rules = d.items.filter((i) => i.kind === "rule").length, skills = d.items.filter((i) => i.kind === "skill").length;
-  return `<p class="side-h">La fábrica</p><ul class="roles">${rows}</ul>
-    <p class="side-h">Lo que ya sabe</p>
-    <div class="facts"><div><b>${rules}</b><small>reglas</small></div><div><b>${skills}</b><small>skills</small></div>
-      <div><b>${n("decision") + n("leccion")}</b><small>decisiones y lecciones</small></div><div><b>${d.weeds}</b><small>malas prácticas bloqueadas</small></div></div>`;
+  const kv = (label, v) => `<div><dt>${label}</dt><dd class="${v ? "hi" : ""}">${v}</dd></div>`;
+  return `<p class="side-h">La fábrica</p><ol class="pipe">${rows}</ol>
+    <p class="side-h">Lo que la IA ya sabe</p>
+    <dl class="kn">${kv("Reglas", rules)}${kv("Skills", skills)}${kv("Decisiones y lecciones", n("decision") + n("leccion"))}${kv("Malas prácticas bloqueadas", d.weeds)}</dl>`;
 }
 
 function ajustes(d) {
