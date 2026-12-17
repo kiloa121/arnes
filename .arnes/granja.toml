@@ -1,0 +1,4 @@
+# Granja en este repo: los roles vienen de ~/.arnes/granja.toml (Claude implementa, Copilot QA).
+# setup = al crear la rama aislada; checks = verificación gratis y determinista tras cada intento.
+setup = ["npm ci"]
+checks = ["npm run check"]
