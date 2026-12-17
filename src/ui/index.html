@@ -196,6 +196,23 @@
   dialog.drawer .db { overflow: auto; align-content: start; }
   .ticket { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); font-size: 13px; max-height: 40vh; overflow: auto; }
   button.danger { color: #f3b1a8; border-color: #6b2c25; }
+  button.danger-fill, button.danger-fill:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+  dialog.ask { width: min(440px, 92vw); }
+  dialog.ask .dh { border-bottom: 0; padding-bottom: 0; }
+  dialog.ask .db { padding-top: var(--s3); padding-bottom: var(--s2); }
+  dialog.ask .db p { margin: 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+  dialog.ask .df { border-top: 0; }
+  .ai { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--display); background: #1f2c12; color: var(--lime); flex: none; }
+  .ai.danger { background: #2e1915; color: var(--red); }
+  /* Notificaciones flotantes */
+  #msg { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: grid; gap: var(--s2); width: min(380px, calc(100vw - 40px)); }
+  .toast { display: flex; align-items: flex-start; gap: var(--s3); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--lime); border-radius: 10px; padding: var(--s3) var(--s3) var(--s3) var(--s4); box-shadow: 0 12px 32px #0009; font-size: 13px; }
+  .toast.err { border-left-color: var(--red); }
+  .toast .ti { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--display); background: #1f2c12; color: var(--lime); flex: none; }
+  .toast.err .ti { background: #2e1915; color: var(--red); }
+  .toast .tx { flex: 1; padding-top: 1px; }
+  .toast button { border: 0; background: none; min-height: 0; padding: 0 var(--s1); color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { .toast { animation: enter .22s ease-out; } }
   .choice { display: grid; grid-template-columns: 110px 1fr; gap: var(--s3); align-items: center; }
   .choice .lbl { font-size: 13px; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -244,6 +261,7 @@
 </div>
 <dialog id="modal" aria-labelledby="modal-t"></dialog>
 <dialog id="drawer" class="drawer" aria-labelledby="drawer-t"></dialog>
+<dialog id="ask" class="ask" aria-labelledby="ask-t"></dialog>
 
 <script>
 const TOKEN = document.querySelector('meta[name="arnes-token"]').content;
@@ -263,8 +281,33 @@ async function api(path, opts = {}) {
   return body;
 }
 
+/** Notificación flotante (abajo a la derecha). Los errores duran más y se pueden cerrar. */
 function flash(text, kind = "ok") {
-  $("msg").innerHTML = text ? `<p class="msg ${kind}">${esc(text)}</p>` : "";
+  if (!text) return;
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<span class="ti" aria-hidden="true">${kind === "err" ? "!" : "✓"}</span><span class="tx">${esc(text)}</span><button aria-label="Cerrar">✕</button>`;
+  el.querySelector("button").onclick = () => el.remove();
+  $("msg").append(el);
+  setTimeout(() => el.remove(), kind === "err" ? 9000 : 4000);
+}
+
+/**
+ * Confirmación con el diseño de la app (en vez del confirm() del navegador).
+ * ask({ title, body, ok, danger }) → Promise<boolean>
+ */
+function ask({ title, body = "", ok = "Aceptar", danger = false }) {
+  const d = $("ask");
+  d.innerHTML = `<div class="dh"><span class="ai ${danger ? "danger" : ""}" aria-hidden="true">${danger ? "!" : "?"}</span><h2 id="ask-t">${esc(title)}</h2></div>
+    ${body ? `<div class="db"><p>${esc(body)}</p></div>` : ""}
+    <div class="df"><button data-ans="0">Cancelar</button><button class="${danger ? "primary danger-fill" : "primary"}" data-ans="1">${esc(ok)}</button></div>`;
+  return new Promise((done) => {
+    const finish = (v) => { d.close(); done(v); };
+    d.querySelectorAll("[data-ans]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); finish(b.dataset.ans === "1"); }));
+    d.oncancel = (e) => { e.preventDefault(); finish(false); };
+    d.showModal();
+    d.querySelector('[data-ans="1"]').focus();
+  });
 }
 
 async function load() {
@@ -364,7 +407,7 @@ async function pickProject() {
     const r = await api("/api/pick", { method: "POST" });
     if (r.cancelled) return;
     if (r.needsInit) {
-      if (!confirm(`${r.needsInit}\n\nEsta carpeta aún no usa harnes. ¿Prepararla?\nSe crea .arnes/ (memoria, reglas) y las instrucciones para sus IAs. Su código no se toca.`)) return;
+      if (!(await ask({ title: "¿Preparar este proyecto?", body: `${r.needsInit}\n\nAún no usa harnes. Se crea .arnes/ (memoria y reglas) y las instrucciones para sus IAs. Su código no se toca.`, ok: "Prepararlo" }))) return;
       await api("/api/init", { method: "POST" });
       flash(`${baseName(r.needsInit)} listo para usar.`);
     }
@@ -563,13 +606,14 @@ async function openCard(id) {
 }
 
 const CONFIRM = {
-  merge: "Se unirá la rama de esta tarea a la rama en la que está ahora (merge). ¿Seguir?",
-  discard: "Se borrará la rama de esta tarea y saldrá del tablero. ¿Seguir?",
-  remove: "¿Borrar esta tarea? Aún no se lanzó.",
+  start: { title: "¿Lanzar esta tarea?", body: "La granja empieza a trabajar en una rama aparte. Gasta tokens.", ok: "Lanzar" },
+  merge: { title: "¿Unir a su código?", body: "La rama de esta tarea se une a la rama en la que está ahora (merge).", ok: "Unir" },
+  discard: { title: "¿Descartar esta tarea?", body: "Se borra su rama y sale del tablero.", ok: "Descartar", danger: true },
+  remove: { title: "¿Borrar esta tarea?", body: "Aún no se lanzó; se borra el ticket.", ok: "Borrar", danger: true },
 };
 
 async function act(name, id, btn) {
-  if (CONFIRM[name] && !confirm(CONFIRM[name])) return;
+  if (CONFIRM[name] && !(await ask(CONFIRM[name]))) return;
   if (btn) btn.disabled = true;
   try {
     const r = await api(`/api/tablero/${name}?id=${encodeURIComponent(id)}`, { method: "POST" });
@@ -638,8 +682,7 @@ document.addEventListener("click", async (e) => {
     state.tab = t.dataset.tab; render();
     if (state.tab === "jardin") loadJardin();
   } else if (t.dataset.arrancar) {
-    if (!confirm(`La granja corregirá "${t.dataset.arrancar}" en todo el repo, en una rama aparte (gasta tokens).
-¿Lanzar?`)) return;
+    if (!(await ask({ title: "¿Arrancar esta mala hierba?", body: `La granja corregirá "${t.dataset.arrancar}" en todo el repo, en una rama aparte. Gasta tokens.`, ok: "Arrancar" }))) return;
     t.disabled = true;
     try {
       await api(`/api/jardin/arrancar?id=${encodeURIComponent(t.dataset.arrancar)}`, { method: "POST" });
@@ -657,7 +700,7 @@ document.addEventListener("click", async (e) => {
       $("diff").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } catch (err) { flash(err.message, "err"); }
   } else if (t.dataset.one) {
-    if (t.dataset.risky === "true" && !confirm(`${t.dataset.one} tiene cambios hechos a mano.\n¿Reemplazarlo? Se guarda una copia antes.`)) return;
+    if (t.dataset.risky === "true" && !(await ask({ title: "¿Reemplazar este archivo?", body: `${t.dataset.one} tiene cambios hechos a mano. Se guarda una copia antes.`, ok: "Reemplazar", danger: true }))) return;
     t.disabled = true;
     try {
       const r = await api(`/api/apply-one?scope=${state.scope}&path=${encodeURIComponent(t.dataset.one)}`, { method: "POST" });
@@ -695,10 +738,10 @@ document.addEventListener("change", (e) => {
 const MOVES = { "porHacer>enMarcha": 1, "bloqueada>enMarcha": 1, "bloqueada>porHacer": 1, "hecha>porHacer": 1,
   "revisar>porHacer": 1, "revisar>hecha": 1, "bloqueada>hecha": 1 };
 const MOVE_CONFIRM = {
-  "porHacer>enMarcha": "¿Lanzar esta tarea con la granja? (gasta tokens)",
-  "bloqueada>enMarcha": "¿Reintentar esta tarea con la granja? (gasta tokens)",
-  "revisar>hecha": "Se unirá la rama de esta tarea a la rama en la que está ahora (merge). ¿Seguir?",
-  "bloqueada>hecha": "¿Cerrar esta tarea sin unir nada?",
+  "porHacer>enMarcha": { title: "¿Lanzar esta tarea?", body: "La granja empieza a trabajar en una rama aparte. Gasta tokens.", ok: "Lanzar" },
+  "bloqueada>enMarcha": { title: "¿Reintentar esta tarea?", body: "La granja vuelve a empezar desde cero en una rama nueva. Gasta tokens.", ok: "Reintentar" },
+  "revisar>hecha": { title: "¿Unir a su código?", body: "La rama de esta tarea se une a la rama en la que está ahora (merge).", ok: "Unir" },
+  "bloqueada>hecha": { title: "¿Cerrar sin unir?", body: "La tarea pasa a Hecha sin tocar su código.", ok: "Cerrar" },
 };
 const clearDrag = () => document.querySelectorAll(".col.drop, .col.nodrop, .tcard.dragging").forEach((x) => x.classList.remove("drop", "nodrop", "dragging"));
 document.addEventListener("dragstart", (e) => {
@@ -728,7 +771,7 @@ document.addEventListener("drop", async (e) => {
   const key = `${drag.from}>${col.dataset.col}`;
   if (!MOVES[key]) return;
   e.preventDefault();
-  if (MOVE_CONFIRM[key] && !confirm(MOVE_CONFIRM[key])) return;
+  if (MOVE_CONFIRM[key] && !(await ask(MOVE_CONFIRM[key]))) return;
   try {
     const r = await api(`/api/tablero/move?id=${encodeURIComponent(drag.id)}&to=${col.dataset.col}`, { method: "POST" });
     flash({ lanzar: "En marcha.", reintentar: "Reintentando.", devolver: "Devuelta a Por hacer.", unir: `Unida: ${r.merged || ""} ya está en su código.`, cerrar: "Cerrada." }[r.action] || "Movida.");
