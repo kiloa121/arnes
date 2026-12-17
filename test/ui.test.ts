@@ -5,7 +5,7 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { rememberRepo } from "../src/core/repos.ts";
 import { test } from "node:test";
-import { granjaArgs, granjaReport, identify, lineDiff, overview } from "../src/ui/api.ts";
+import { granjaArgs, granjaDefaults, granjaReport, identify, lineDiff, overview } from "../src/ui/api.ts";
 import { initRepo } from "../src/core/init.ts";
 import { startUi } from "../src/ui/server.ts";
 import { fixture } from "./helpers.ts";
@@ -156,5 +156,18 @@ test("elegir carpeta: reconoce el proyecto o lo prepara; /api/init solo tras ele
     assert.equal((await call(`${ui.url}api/init`, { method: "POST", token: ui.token })).status, 400, "sin carpeta elegida no prepara nada");
   } finally {
     ui.server.close();
+  }
+});
+
+test("roles por defecto de la granja: global y el repo encima", () => {
+  const prev = process.env.ARNES_HOME;
+  process.env.ARNES_HOME = fixture({ "granja.toml": '[roles.implement]\nagent = "claude"\n[roles.qa]\nagent = "copilot"\n' });
+  try {
+    const root = fixture({ ".arnes/granja.toml": '[roles.qa]\nagent = "cursor"\n' });
+    assert.deepEqual(granjaDefaults(root), { implementa: "claude", qa: "cursor" });
+    assert.deepEqual(granjaDefaults(fixture({})), { implementa: "claude", qa: "copilot" });
+  } finally {
+    if (prev === undefined) delete process.env.ARNES_HOME;
+    else process.env.ARNES_HOME = prev;
   }
 });

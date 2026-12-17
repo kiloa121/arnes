@@ -5,6 +5,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { parse as parseToml } from "smol-toml";
 import { estimateTokens } from "../core/budget.ts";
 import { sync } from "../core/engine.ts";
 import { globalRoot, syncGlobal } from "../core/global.ts";
@@ -55,6 +56,8 @@ export interface Overview {
   ias: string[];
   /** Malas hierbas activas (las IAs las conocen y no pueden escribirlas). */
   weeds: number;
+  /** Roles por defecto de la granja (para preseleccionar en Tareas). */
+  roles: { implementa?: string; qa?: string; revisa?: string };
 }
 
 function plan(scope: Scope, repo: string | undefined, opts: { dryRun: boolean }) {
@@ -96,6 +99,7 @@ export function overview(scope: Scope, repo?: string): Overview {
     lotes: scope === "repo" ? granjaLotes(h.root) : [],
     ias: scope === "repo" ? installedAgents() : [],
     weeds: h.weeds.length,
+    roles: scope === "repo" ? granjaDefaults(h.root) : {},
   };
 }
 
@@ -351,4 +355,21 @@ export function identify(dir: string): { repo: string } | { needsInit: string } 
   } catch {
     return { needsInit: resolve(dir) };
   }
+}
+
+/** Roles por defecto de la granja (~/.arnes/granja.toml y luego <repo>/.arnes/granja.toml), para preseleccionarlos. */
+export function granjaDefaults(repo: string): { implementa?: string; qa?: string; revisa?: string } {
+  const out: { implementa?: string; qa?: string; revisa?: string } = {};
+  for (const file of [join(arnesHome(), "granja.toml"), join(repo, ".arnes", "granja.toml")]) {
+    if (!existsSync(file)) continue;
+    try {
+      const roles = (parseToml(readFileSync(file, "utf8")) as { roles?: Record<string, { agent?: string }> }).roles ?? {};
+      if (roles.implement?.agent) out.implementa = roles.implement.agent;
+      if (roles.qa?.agent) out.qa = roles.qa.agent;
+      if (roles.review?.agent) out.revisa = roles.review.agent;
+    } catch {
+      // Un granja.toml roto lo reporta `granja doctor`; aquí solo no se preselecciona nada.
+    }
+  }
+  return out;
 }
