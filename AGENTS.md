@@ -60,7 +60,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
 - `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
 - `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
-- `src/ui/` — `arnes ui`: datos para la interfaz (`api.ts`), servidor local con token (`server.ts`) y página sin dependencias (`index.html`)
+- `src/ui/` — `arnes ui`: datos (`api.ts`), tablero de tareas (`tablero.ts`, tickets en .git/granja/tablero.json), servidor local con token (`server.ts`) y página sin dependencias (`index.html`)
 - `src/cli/main.ts` — CLI; sin lógica de negocio
 - `builtin/` — capa integrada (skill `cerebro`)
 - `profiles/` — perfiles versionados (`base` = superpowers + vercel)

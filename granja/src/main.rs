@@ -158,7 +158,9 @@ fn real_main() -> Result<()> {
             };
             let out = config::load(&repo).and_then(|(cfg, _)| {
                 let (roles, max_attempts) = roles.resolve(&cfg);
-                run(&repo, &cfg, RunOptions { task, roles, max_attempts })
+                // Junto al resultado, el paso en curso (lo lee el tablero de la interfaz).
+                let estado = resultado.as_ref().map(|f| f.with_extension("estado"));
+                run(&repo, &cfg, RunOptions { task, roles, max_attempts }, estado)
             });
             if let Some(f) = resultado {
                 let r = match &out {
@@ -271,7 +273,7 @@ fn doctor(repo: &Path) -> Result<()> {
     Ok(())
 }
 
-fn run(repo: &Path, cfg: &Config, opts: RunOptions) -> Result<pipeline::Outcome> {
+fn run(repo: &Path, cfg: &Config, opts: RunOptions, estado: Option<PathBuf>) -> Result<pipeline::Outcome> {
     println!("{B}granja{X} · {}", opts.task);
     print_roles(&opts.roles);
     if git::has_uncommitted(repo)? {
@@ -281,6 +283,9 @@ fn run(repo: &Path, cfg: &Config, opts: RunOptions) -> Result<pipeline::Outcome>
     let mut progress = |s: &Step, done: bool| {
         let tag = if s.attempt == 0 { "   ".to_string() } else { format!("[{}]", s.attempt) };
         if !done {
+            if let Some(f) = &estado {
+                let _ = std::fs::write(f, s.kind.label());
+            }
             println!("{D}{tag} → {} · {}…{X}", s.kind.label(), s.who);
             return;
         }

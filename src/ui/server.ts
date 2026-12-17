@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
+import { addCard, board, discardCard, mergeCard, removeCard, startCard, type CardRoles } from "./tablero.ts";
 import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
@@ -123,6 +124,38 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: st
       return send(res, 200, arrancar(opts.repo, url.searchParams.get("id") ?? ""));
     } catch (e) {
       return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  // Tablero: tickets y estado de cada tarea de la granja.
+  if (url.pathname.startsWith("/api/tablero")) {
+    if (!opts.repo) return send(res, 400, { error: "elija primero un proyecto" });
+    const repo = opts.repo;
+    const fail = (e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    if (url.pathname === "/api/tablero" && req.method === "GET") return send(res, 200, board(repo));
+    if (url.pathname === "/api/tablero" && req.method === "POST") {
+      return void readJson(req)
+        .then((b) => {
+          const body = b as { task?: string; roles?: CardRoles; start?: boolean };
+          const card = addCard(repo, body.task ?? "", body.roles);
+          if (body.start) startCard(repo, card.id);
+          return card;
+        })
+        .then((card) => send(res, 200, card), fail);
+    }
+    const id = url.searchParams.get("id") ?? "";
+    const actions: Record<string, () => unknown> = {
+      "/api/tablero/start": () => startCard(repo, id),
+      "/api/tablero/merge": () => mergeCard(repo, id),
+      "/api/tablero/discard": () => (discardCard(repo, id), {}),
+      "/api/tablero/remove": () => (removeCard(repo, id), {}),
+    };
+    const act = actions[url.pathname];
+    if (act && req.method === "POST") {
+      try {
+        return send(res, 200, act());
+      } catch (e) {
+        return fail(e);
+      }
     }
   }
   if (url.pathname === "/api/granja/run" && req.method === "POST") {

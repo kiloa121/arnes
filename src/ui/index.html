@@ -9,7 +9,7 @@
 <style>
   :root {
     --bg: #111312; --panel: #181b19; --line: #2a2f2c; --text: #e6e9e4; --muted: #8d958f;
-    --lime: #b5e550; --amber: #e8b54a; --red: #ef6b5b;
+    --lime: #b5e550; --amber: #e8b54a; --red: #ef6b5b; --teal: #5fc9b0;
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
     --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", sans-serif;
     --body: "Segoe UI Variable Text", "Aptos", "Helvetica Neue", sans-serif;
@@ -110,51 +110,6 @@
     border-radius: 6px; padding: var(--s2) var(--s3); min-height: 36px; resize: vertical;
   }
   .form textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-  /* Tareas: formulario + la fábrica al lado en pantallas anchas */
-  .tareas { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1fr); align-items: start; }
-  @media (min-width: 1100px) { .tareas { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); } }
-  .tareas .form { margin: 0; padding: var(--s5); }
-  .side { display: grid; gap: var(--s4); }
-  .side h3 { font: 600 12px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 var(--s3); }
-  .flowbox { position: relative; }
-  .flow { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 2px; }
-  .flow::before { content: ""; position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: var(--line); }
-  .flow li { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: var(--s3); align-items: center; padding: 6px 0; }
-  .flow .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--line); font: 600 12px var(--mono); color: var(--muted); z-index: 1; }
-  .flow b { font: 600 14px var(--display); letter-spacing: .02em; display: block; }
-  .flow small { color: var(--muted); font-size: 12px; }
-  .flow li.off { opacity: .4; }
-  .flow .pulse { position: absolute; left: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px var(--lime); z-index: 2; top: 16px; display: none; }
-  .live .flow .pulse { display: block; }
-  .live .flow .dot { border-color: #3e5320; }
-  .knows { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2); }
-  .knows div { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); }
-  .knows b { font: 600 22px/1 var(--display); display: block; color: var(--lime); }
-  .knows small { color: var(--muted); font-size: 12px; }
-  .runs { display: grid; gap: var(--s2); }
-  .run { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: var(--s3) var(--s4); }
-  .run .chip { font: 600 12px var(--body); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-  .chip.ok { background: #1f2c12; color: var(--lime); } .chip.no { background: #2e1915; color: #f3b1a8; } .chip.go { background: #2a2414; color: var(--amber); }
-  .run .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .run .meta { font-size: 12px; color: var(--muted); }
-  .run .bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 6px; }
-  .run .bar i { display: block; height: 100%; width: 35%; background: var(--amber); border-radius: 2px; }
-  .form details summary { list-style: none; }
-  .form details summary::before { content: "▸ "; } .form details[open] summary::before { content: "▾ "; }
-  @media (prefers-reduced-motion: no-preference) {
-    #view > * { animation: rise .28s ease-out both; }
-    .live .flow .pulse { animation: travel 3.2s ease-in-out infinite; }
-    .live .flow .dot { animation: glow 3.2s ease-in-out infinite; }
-    .live .flow li:nth-child(2) .dot { animation-delay: .5s; } .live .flow li:nth-child(3) .dot { animation-delay: 1.1s; }
-    .live .flow li:nth-child(4) .dot { animation-delay: 1.6s; } .live .flow li:nth-child(5) .dot { animation-delay: 2.1s; }
-    .live .flow li:nth-child(6) .dot { animation-delay: 2.6s; }
-    .run .bar i { animation: slide 1.6s ease-in-out infinite; }
-    button.primary:active:not(:disabled) { transform: scale(.97); }
-  }
-  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @keyframes travel { 0% { top: 16px; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { top: calc(100% - 26px); opacity: 0; } }
-  @keyframes glow { 0%, 100% { border-color: var(--line); color: var(--muted); } 15% { border-color: var(--lime); color: var(--lime); } 40% { border-color: #3e5320; } }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
   .weed { margin-bottom: var(--s3); display: grid; gap: var(--s2); }
   .weed .row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
   .weed b { font: 600 14px var(--display); } .weed .grow { flex: 1; }
@@ -168,28 +123,112 @@
   .d-eq { color: var(--muted); }
   .d-skip { color: #5f6862; font-style: italic; }
   .legend { display: flex; gap: var(--s4); color: var(--muted); font-size: 12px; margin-bottom: var(--s3); }
-  @media (prefers-reduced-motion: no-preference) { nav button, button { transition: color .15s, border-color .15s, background .15s; } }
+  /* App: barra lateral + contenido */
+  .app { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
+  .sidebar { position: sticky; top: 0; height: 100vh; overflow: auto; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) var(--s3); background: #131614; border-right: 1px solid var(--line); }
+  .sidebar h1 { padding: var(--s1) var(--s2); }
+  .sidebar .project { margin: 0; }
+  .sidebar #project { width: 100%; max-width: none; justify-items: start; text-align: left; border-color: var(--line); background: var(--panel); padding: var(--s2) var(--s3); }
+  .sidebar .menu { left: 0; right: auto; min-width: 100%; }
+  .side-h { font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: var(--s2) var(--s2) var(--s1); }
+  #tabs { display: grid; gap: 2px; }
+  #tabs button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; min-height: 36px; }
+  #tabs button .ico { width: 18px; text-align: center; color: var(--muted); }
+  #tabs button[aria-selected="true"] { background: #1d231e; color: var(--text); box-shadow: inset 2px 0 0 var(--lime); }
+  #tabs button[aria-selected="true"] .ico { color: var(--lime); }
+  #tabs .count { margin-left: auto; }
+  .roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .roles li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 6px var(--s2); border-radius: 8px; font-size: 13px; }
+  .roles small { display: block; color: var(--muted); font-size: 11px; }
+  .roles li.on { background: #1a2014; }
+  .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--display); color: #10150b; background: var(--c, var(--lime)); }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); padding: 0 var(--s2); }
+  .facts div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2); }
+  .facts b { display: block; font: 600 18px/1 var(--display); color: var(--lime); }
+  .facts small { color: var(--muted); font-size: 11px; line-height: 1.2; }
+  .main { min-width: 0; padding: var(--s3) clamp(16px, 2.5vw, 32px) var(--s6); }
+  .topbar { display: flex; align-items: center; gap: var(--s3); min-height: 52px; border-bottom: 1px solid var(--line); margin-bottom: var(--s4); }
+  .crumb { flex: 1; color: var(--muted); font-size: 14px; } .crumb b { color: var(--text); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 var(--s3); }
+  /* Tablero */
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: var(--s3); overflow-x: auto; align-items: start; padding-bottom: var(--s3); }
+  .col { background: #151816; border: 1px solid var(--line); border-radius: 12px; padding: var(--s3); min-height: 240px; display: grid; gap: var(--s2); align-content: start; transition: border-color .15s, background .15s; }
+  .col.drop { border-color: var(--lime); background: #182010; }
+  .col h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s1); font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
+  .col h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .col h3 .n { margin-left: auto; color: var(--muted); }
+  .col .empty-col { color: #5f6862; font-size: 12px; padding: var(--s2) 0; }
+  .tcard { width: 100%; text-align: left; display: grid; gap: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: var(--s3); color: var(--text); font: 13px/1.4 var(--body); }
+  .tcard:hover:not(:disabled) { border-color: #3b423e; color: var(--text); }
+  .tcard[draggable="true"] { cursor: grab; }
+  .tcard .tt { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tcard .meta { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; color: var(--muted); font-size: 11px; }
+  .tcard .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .tcard .who .av { width: 18px; height: 18px; font-size: 9px; }
+  .tcard .bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .tcard .bar i { display: block; height: 100%; width: 35%; border-radius: 2px; background: var(--c); }
+  .addcard { width: 100%; text-align: left; border: 1px dashed var(--line); background: none; color: var(--muted); }
+  /* Diálogos */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(720px, 94vw); }
+  dialog::backdrop { background: #000b; }
+  dialog .dh { display: flex; align-items: center; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); }
+  dialog .dh h2 { margin: 0; color: var(--text); text-transform: none; font-size: 17px; flex: 1; }
+  dialog .db { padding: var(--s5); display: grid; gap: var(--s4); }
+  dialog .df { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; padding: var(--s4) var(--s5); border-top: 1px solid var(--line); }
+  dialog .df .grow { flex: 1; }
+  dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(580px, 96vw); border-radius: 0; border-width: 0 0 0 1px; }
+  dialog.drawer[open] { display: grid; grid-template-rows: auto 1fr auto; }
+  dialog.drawer .db { overflow: auto; align-content: start; }
+  .ticket { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); font-size: 13px; max-height: 40vh; overflow: auto; }
+  button.danger { color: #f3b1a8; border-color: #6b2c25; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    #tabs { grid-auto-flow: column; overflow-x: auto; }
+    .sidebar .roles, .sidebar .facts, .sidebar .side-h { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button { transition: color .15s, border-color .15s, background .15s, transform .15s; }
+    .tcard:hover:not(:disabled) { transform: translateY(-1px); }
+    #view > * { animation: rise .25s ease-out both; }
+    .tcard.live .bar i { animation: slide 1.6s ease-in-out infinite; }
+    .roles li.on .av { animation: beat 1.4s ease-in-out infinite; }
+    dialog[open] { animation: rise .2s ease-out; }
+    dialog.drawer[open] { animation: enter .22s ease-out; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes enter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  @keyframes beat { 0%, 100% { box-shadow: 0 0 0 0 #b5e55066; } 50% { box-shadow: 0 0 0 6px #b5e55000; } }
 </style>
 </head>
 <body>
-<header><div class="wrap bar">
+<div class="app">
+<aside class="sidebar">
   <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1a1e1b"/><path fill="#b5e550" d="M8.3 6.4h3.9v8.1a6.7 6.7 0 0 1 9.6 6v5.1h-3.9v-5.1a2.9 2.9 0 0 0-5.7 0v5.1H8.3z"/><circle cx="25.9" cy="23.7" r="2.1" fill="#b5e550"/></svg>harnes<span>.</span></h1>
   <div class="project">
     <button id="project" aria-haspopup="true" aria-expanded="false"><span id="pname">Elegir proyecto</span><span id="root"></span></button>
     <div class="menu" id="plist" hidden></div>
   </div>
-</div></header>
-<div class="wrap" id="pending"></div>
-<div class="wrap" id="msg" role="status" aria-live="polite"></div>
-<nav><div class="wrap" role="tablist" id="tabs"></div></nav>
-<main class="wrap" id="view"><p class="empty">Cargando…</p></main>
+  <nav role="tablist" id="tabs" aria-label="Secciones"></nav>
+  <div id="sidefacts"></div>
+</aside>
+<div class="main">
+  <div class="topbar"><div class="crumb" id="crumb"></div><button class="primary" id="newtask" hidden>+ Nueva tarea</button></div>
+  <div id="pending"></div>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <main id="view"><p class="empty">Cargando…</p></main>
+</div>
+</div>
+<dialog id="modal" aria-labelledby="modal-t"></dialog>
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-t"></dialog>
 
 <script>
 const TOKEN = document.querySelector('meta[name="arnes-token"]').content;
 const TARGET_NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", antigravity: "Antigravity", copilot: "Copilot" };
 const FID = { full: ["✓", "completo"], lossy: ["◐", "con pérdida"], skipped: ["✗", "omitido"] };
 const ACTION = { create: "crear", update: "actualizar", delete: "borrar", conflict: "conflicto", orphan: "huérfano", unmerge: "quitar" };
-const state = { scope: "repo", tab: "tarea", sub: "resumen", data: null, repo: null, repos: [], filter: "", form: {} };
+const state = { scope: "repo", tab: "tablero", sub: "resumen", data: null, board: [], repo: null, repos: [], filter: "", form: {} };
 const baseName = (p) => String(p).split(/[\\/]/).filter(Boolean).pop();
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -210,7 +249,7 @@ async function load() {
   if (!state.repo) { state.data = null; return render(); }
   $("view").innerHTML = '<p class="empty">Cargando…</p>';
   try {
-    state.data = await api("/api/overview?scope=repo");
+    [state.data, state.board] = await Promise.all([api("/api/overview?scope=repo"), api("/api/tablero").catch(() => [])]);
     render();
   } catch (e) {
     state.data = null;
@@ -218,8 +257,11 @@ async function load() {
   }
 }
 
-const TABS = [["tarea", "Tareas"], ["jardin", "Jardín"], ["cerebro", "Memoria"], ["ajustes", "Configuración"]];
+const TABS = [["tablero", "Tablero", "▦"], ["jardin", "Jardín", "❀"], ["cerebro", "Memoria", "◎"], ["ajustes", "Configuración", "⚙"]];
 const SUBS = [["resumen", "Resumen"], ["pendiente", "Cambios pendientes"], ["contenido", "Qué saben sus IAs"], ["fidelidad", "Compatibilidad"]];
+const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
+const COLORS = { claude: "#e8b54a", copilot: "#5fc9b0", cursor: "#c9cfc9", codex: "#9ab0ff", opencode: "#b5e550" };
+const running = () => state.board.filter((c) => c.column === "enMarcha" || c.column === "qa");
 
 function render() {
   const d = state.data;
@@ -227,20 +269,45 @@ function render() {
   $("root").textContent = state.repo || "";
   $("project").title = state.repo || "";
   if (!d) {
-    $("tabs").innerHTML = ""; $("pending").innerHTML = "";
+    $("tabs").innerHTML = ""; $("pending").innerHTML = ""; $("sidefacts").innerHTML = "";
+    $("crumb").innerHTML = ""; $("newtask").hidden = true;
     $("view").innerHTML = welcome();
     return;
   }
-  const running = d.lotes.filter((t) => t.approved === null).length;
-  const badge = { tarea: running, ajustes: d.pending.length };
-  $("tabs").innerHTML = TABS.map(([id, label]) =>
-    `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}">${label}${badge[id] ? `<span class="count">${badge[id]}</span>` : ""}</button>`).join("");
+  const badge = { tablero: running().length, ajustes: d.pending.length };
+  $("tabs").innerHTML = TABS.map(([id, label, ico]) =>
+    `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}"><span class="ico" aria-hidden="true">${ico}</span>${label}${badge[id] ? `<span class="count">${badge[id]}</span>` : ""}</button>`).join("");
+  $("sidefacts").innerHTML = sidebarFacts(d);
+  const label = TABS.find(([id]) => id === state.tab)?.[1] || "";
+  $("crumb").innerHTML = `${esc(baseName(state.repo))} › <b>${label}</b>`;
+  $("newtask").hidden = state.tab !== "tablero" || !d.ias.length;
   // Solo se avisa cuando hay algo que aplicar; si todo está al día no hace falta ningún botón.
   $("pending").innerHTML = d.pending.length && !(state.tab === "ajustes" && state.sub === "pendiente")
     ? `<div class="banner"><span>Hay ${d.pending.length} cambio(s) de configuración sin aplicar a sus IAs.</span><button data-go="pendiente">Ver</button><button class="primary" id="sync">Aplicar</button></div>` : "";
   $("view").innerHTML = state.tab === "ajustes" ? ajustes(d) : VIEWS[state.tab](d);
   const f = $("filter");
   if (f) { f.value = state.filter; f.oninput = () => { state.filter = f.value; $("rows").innerHTML = contentRows(state.data); }; }
+}
+
+/** Barra lateral: quién hace cada paso (se ilumina el que está trabajando) y lo que la IA ya sabe. */
+function sidebarFacts(d) {
+  const steps = new Set(running().map((c) => c.step || "implementa"));
+  const impl = d.roles?.implementa || d.ias[0], qa = d.roles?.qa, rev = d.roles?.revisa;
+  const row = (agent, title, sub, on, color) => `<li class="${on ? "on" : ""}"><span class="av" style="--c:${color}">${esc((title || "?")[0])}</span><span>${esc(title)}<small>${esc(sub)}</small></span></li>`;
+  const rows = [
+    row(impl, NAMES[impl] || impl || "IA", "programa", steps.has("implementa") || steps.has("preparar"), COLORS[impl]),
+    row("tests", "Tests", "verifican gratis", steps.has("verifica"), "#8d958f"),
+    qa ? row(qa, NAMES[qa] || qa, "prueba (QA)", steps.has("QA"), COLORS[qa]) : "",
+    rev ? row(rev, NAMES[rev] || rev, "revisa", steps.has("revisa"), COLORS[rev]) : "",
+    row("usted", "Usted", "decide y une", false, "#e6e9e4"),
+  ].join("");
+  const b = d.brain || { notes: [] };
+  const n = (k) => (b.notes || []).filter((x) => x.kind === k).length;
+  const rules = d.items.filter((i) => i.kind === "rule").length, skills = d.items.filter((i) => i.kind === "skill").length;
+  return `<p class="side-h">La fábrica</p><ul class="roles">${rows}</ul>
+    <p class="side-h">Lo que ya sabe</p>
+    <div class="facts"><div><b>${rules}</b><small>reglas</small></div><div><b>${skills}</b><small>skills</small></div>
+      <div><b>${n("decision") + n("leccion")}</b><small>decisiones y lecciones</small></div><div><b>${d.weeds}</b><small>malas prácticas bloqueadas</small></div></div>`;
 }
 
 function ajustes(d) {
@@ -278,7 +345,7 @@ async function pickProject() {
       await api("/api/init", { method: "POST" });
       flash(`${baseName(r.needsInit)} listo para usar.`);
     }
-    await refreshScopes(); state.tab = "tarea"; load();
+    await refreshScopes(); state.tab = "tablero"; load();
   } catch (e) { flash(e.message, "err"); }
 }
 
@@ -352,8 +419,18 @@ const VIEWS = {
       <h2>Decisiones</h2>${list(notes("decision"))}
       <h2>Lecciones</h2>${list(notes("leccion"))}`;
   },
-  tarea(d) {
-    return `<div class="tareas">${granjaForm(d)}${fabrica(d)}</div>${granjaRuns(d)}`;
+  tablero(d) {
+    if (!d.ias.length) return '<p class="empty">No encuentro ninguna IA instalada (claude, cursor-agent o copilot) en el PATH.</p>';
+    const by = (col) => state.board.filter((c) => c.column === col);
+    const cols = COLS.map(([id, label, color]) => {
+      const cards = id === "hecha" ? by(id).slice(0, 8) : by(id);
+      return `<section class="col" data-col="${id}" style="--c:${color}" aria-label="${label}">
+        <h3><i></i>${label}<span class="n">${by(id).length}</span></h3>
+        ${cards.map(cardHtml).join("") || `<p class="empty-col">${COL_EMPTY[id]}</p>`}
+        ${id === "porHacer" ? '<button class="addcard" data-new>+ Añadir tarea</button>' : ""}
+      </section>`;
+    }).join("");
+    return `<p class="hint">Arrastre una tarjeta de "Por hacer" a "En marcha" para lanzarla. Toque una tarjeta para ver el detalle.</p><div class="board">${cols}</div>`;
   },
   jardin() {
     const j = state.jardin;
@@ -374,75 +451,116 @@ const VIEWS = {
 /** Lo elegido en el formulario o, si no se tocó, el rol por defecto (granja.toml). "" = nadie. */
 const role = (d, k) => state.form[k] ?? d.roles?.[k] ?? "";
 
-function granjaForm(d) {
-  const f = state.form;
+const COLS = [["porHacer", "Por hacer", "#8d958f"], ["enMarcha", "En marcha", "#e8b54a"], ["qa", "En QA", "#5fc9b0"],
+  ["revisar", "Para revisar", "#b5e550"], ["bloqueada", "Bloqueada", "#ef6b5b"], ["hecha", "Hecha", "#6f7a72"]];
+const COL_EMPTY = { porHacer: "Escriba lo que quiere hacer.", enMarcha: "Nada trabajando ahora.", qa: "Nada en pruebas.",
+  revisar: "Aquí llega lo que salió bien.", bloqueada: "Nada bloqueado.", hecha: "Lo que ya unió a su código." };
+const STEP = { preparar: "preparando", implementa: "programando", verifica: "corriendo tests", QA: "probando", revisa: "revisando" };
+
+function agentOf(c, step) {
+  const r = { ...state.data.roles, ...(c.roles || {}) };
+  const a = step === "QA" ? r.qa : step === "revisa" ? r.revisa : r.implementa || state.data.ias[0];
+  return a || "";
+}
+
+function cardHtml(c) {
+  const live = c.column === "enMarcha" || c.column === "qa";
+  const a = live ? agentOf(c, c.step) : agentOf(c, "implementa");
+  const who = a ? `<span class="who"><span class="av" style="--c:${COLORS[a] || "#b5e550"}">${esc((NAMES[a] || a)[0])}</span>${esc(NAMES[a] || a)}${live ? " · " + esc(STEP[c.step] || "arrancando") : ""}</span>` : "";
+  const meta = [c.attempts ? `${c.attempts} intento(s)` : "", c.tokens ? `${c.tokens.toLocaleString("es")} tokens` : "", c.external ? "desde la CLI" : ""].filter(Boolean);
+  return `<button class="tcard ${live ? "live" : ""}" data-card="${esc(c.id)}" ${c.column === "porHacer" ? 'draggable="true"' : ""} style="--c:${live ? COLS.find(([id]) => id === c.column)[2] : "var(--line)"}">
+    <span class="tt">${esc(c.task.split("\n")[0])}</span>
+    ${live ? '<span class="bar"><i></i></span>' : ""}
+    ${c.column === "bloqueada" && c.reason ? `<span class="meta">${esc(c.reason.slice(0, 110))}</span>` : ""}
+    ${who}${meta.length ? `<span class="meta">${meta.map(esc).join(" · ")}</span>` : ""}
+  </button>`;
+}
+
+/** Diálogo "Nueva tarea": el ticket y quién hace cada paso (preseleccionado de granja.toml). */
+function openNewTask() {
+  const d = state.data;
   const opts = (key, extra) => [...extra, ...d.ias.map((a) => [a, NAMES[a] || a])]
     .map(([v, l]) => `<option value="${esc(v)}" ${role(d, key) === v ? "selected" : ""}>${esc(l)}</option>`).join("");
-  if (!d.ias.length) return '<p class="empty">No encuentro ninguna IA instalada (claude, codex, opencode, cursor-agent o copilot) en el PATH.</p>';
-  return `<section class="card form">
-    <label class="wide"><span class="big">¿Qué quiere hacer?</span>
-      <textarea id="f-tareas" data-form="tareas" rows="7" placeholder="Pegue aquí el ticket o describa la tarea. Ej.: En el registro, validar que el email tenga formato correcto y mostrar el error debajo del campo.">${esc(f.tareas || "")}</textarea></label>
-    <div class="row">
-      <label>IA que lo hace<select data-form="implementa">${opts("implementa", [])}</select></label>
-      <span class="muted grow">Su código actual no se toca: todo pasa en una rama aparte.</span>
-      <button class="primary" id="launch">Hacer</button>
-    </div>
-    <details ${f.adv ? "open" : ""}><summary>Opciones avanzadas</summary>
+  $("modal").innerHTML = `<form method="dialog" class="form" id="newform">
+    <div class="dh"><h2 id="modal-t">Nueva tarea</h2><button value="cancel" aria-label="Cerrar">✕</button></div>
+    <div class="db">
+      <label class="wide"><span class="big">¿Qué quiere hacer?</span>
+        <textarea id="f-tareas" data-form="tareas" rows="8" required placeholder="Pegue aquí el ticket o describa la tarea. Ej.: En el registro, validar que el email tenga formato correcto y mostrar el error debajo del campo.">${esc(state.form.tareas || "")}</textarea></label>
       <div class="row">
-        <label>Quién prueba (QA)<select data-form="qa">${opts("qa", [["", "Nadie (bastan los tests)"]])}</select></label>
-        <label>Quién revisa<select data-form="revisa">${opts("revisa", [["", "Nadie (bastan los tests)"]])}</select></label>
-        <label class="small">Intentos<input data-form="intentos" type="number" min="1" max="10" value="${esc(f.intentos || "")}" placeholder="3"></label>
+        <label>Programa<select data-form="implementa">${opts("implementa", [])}</select></label>
+        <label>Prueba (QA)<select data-form="qa">${opts("qa", [["", "Nadie"]])}</select></label>
+        <label>Revisa<select data-form="revisa">${opts("revisa", [["", "Nadie (bastan los tests)"]])}</select></label>
       </div>
-    </details>
-  </section>`;
+      <p class="muted" style="margin:0;font-size:12px">Todo pasa en una rama aparte: su código no se toca hasta que usted la una.</p>
+    </div>
+    <div class="df"><button value="cancel">Cancelar</button><button type="button" data-save="later">Guardar en "Por hacer"</button><button type="button" class="primary" data-save="now">Guardar y lanzar</button></div>
+  </form>`;
+  $("modal").showModal();
+  $("f-tareas").focus();
 }
 
-const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
-
-// La fábrica: cómo se trabaja una tarea y qué sabe ya la IA del proyecto (por eso basta con decir qué quiere).
-function fabrica(d) {
-  const f = state.form, running = d.lotes.filter((t) => t.approved === null).length;
-  const name = (k) => { const v = role(d, k); return v ? NAMES[v] || v : null; };
-  const qa = name("qa"), rev = name("revisa");
-  const steps = [
-    ["Usted pide", "el ticket o la idea, en sus palabras"],
-    [`${name("implementa") || NAMES[d.ias[0]] || "La IA"} lo hace`, "en una rama aparte, con el contexto del proyecto"],
-    ["Pruebas", "tests y build; si fallan, la IA corrige y repite"],
-    ["QA", qa ? `lo prueba ${qa}` : "opcional (Opciones avanzadas)", !qa],
-    ["Revisión", rev ? `lo revisa ${rev}` : "opcional (Opciones avanzadas)", !rev],
-    ["Usted decide", "ve el informe y une la rama si le gusta"],
-  ];
-  const b = d.brain || { notes: [], tasks: [] };
-  const n = (k) => (b.notes || []).filter((x) => x.kind === k).length;
-  const rules = d.items.filter((i) => i.kind === "rule").length, skills = d.items.filter((i) => i.kind === "skill").length;
-  return `<aside class="side">
-    <section class="card ${running ? "live" : ""}"><h3>${running ? `La fábrica · ${running} en marcha` : "Cómo trabaja la fábrica"}</h3>
-      <div class="flowbox"><span class="pulse"></span><ol class="flow">${steps.map(([t, s, off], i) => `<li class="${off ? "off" : ""}"><span class="dot">${i + 1}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></li>`).join("")}</ol></div>
-    </section>
-    <section class="card"><h3>Lo que la IA ya sabe de este proyecto</h3>
-      <div class="knows">
-        <div><b>${rules}</b><small>reglas de cómo trabajar</small></div>
-        <div><b>${skills}</b><small>habilidades</small></div>
-        <div><b>${n("decision") + n("leccion")}</b><small>decisiones y lecciones</small></div>
-        <div><b>${d.weeds}</b><small>malas prácticas bloqueadas</small></div>
-      </div>
-      <p class="muted" style="font-size:12px;margin:var(--s3) 0 0">Por eso basta con decir qué quiere: el cómo ya lo sabe.</p>
-    </section>
-  </aside>`;
+async function saveTask(start) {
+  const d = state.data, f = state.form;
+  if (!(f.tareas || "").trim()) return $("f-tareas").reportValidity();
+  const roles = { implementa: role(d, "implementa") || d.ias[0], qa: role(d, "qa"), revisa: role(d, "revisa") };
+  try {
+    const r = await fetch("/api/tablero", { method: "POST", headers: { "x-arnes-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify({ task: f.tareas, roles, start }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error);
+    state.form = {};
+    $("modal").close();
+    flash(start ? "En marcha: la verá moverse por el tablero." : "Guardada en Por hacer.");
+    refreshBoard();
+  } catch (err) { flash(err.message, "err"); }
 }
 
-function granjaRuns(d) {
-  const running = d.lotes.filter((t) => t.approved === null);
-  const live = running.map((t) => `<div class="run"><span class="chip go">En marcha</span>
-    <div><div class="t" title="${esc(t.task)}">${esc(t.task.split("\n")[0])}</div><div class="bar"><i></i></div></div><span></span></div>`).join("");
-  const done = d.granja.map((r) => `<div class="run">
-    <span class="chip ${r.approved ? "ok" : "no"}">${r.approved ? "✓ Lista" : "✗ No salió"}</span>
-    <div><div class="t" title="${esc(r.task)}">${esc(r.task)}</div>
-      <div class="meta">${r.approved ? `Rama <span class="mono">${esc(r.branch)}</span> · revísela y únala si le gusta` : esc(r.reason)}
-      · ${r.attempts} intento(s) · ${r.tokens.toLocaleString("es")} tokens${r.costUsd ? ` · $${r.costUsd.toFixed(3)}` : ""}</div></div>
-    <button data-report="${esc(r.id)}">Informe</button></div>`).join("");
-  if (!live && !done) return "";
-  return `<h2>Sus tareas</h2><div class="runs">${live}${done}</div><div id="report"></div>`;
+/** Detalle de una tarjeta: ticket completo, informe y acciones según su columna. */
+async function openCard(id) {
+  const c = state.board.find((x) => x.id === id);
+  if (!c) return;
+  const col = COLS.find(([k]) => k === c.column);
+  const acts = {
+    porHacer: `<button class="danger" data-act="remove">Borrar</button><span class="grow"></span><button class="primary" data-act="start">Lanzar ahora</button>`,
+    revisar: `<button class="danger" data-act="discard">Descartar</button><span class="grow"></span><button class="primary" data-act="merge">Unir a mi código</button>`,
+    bloqueada: `<button class="danger" data-act="discard">Descartar</button><span class="grow"></span>${c.external ? "" : '<button class="primary" data-act="start">Reintentar</button>'}`,
+  }[c.column] || "<span class='grow muted'>Se actualiza solo mientras trabaja.</span>";
+  $("drawer").innerHTML = `<div class="dh"><span class="tag" style="color:${col[2]};border-color:${col[2]}">${col[1]}</span><h2 id="drawer-t">Tarea</h2><button data-close aria-label="Cerrar">✕</button></div>
+    <div class="db">
+      <div class="ticket">${esc(c.task)}</div>
+      ${c.branch ? `<p class="muted" style="margin:0">Rama <span class="mono">${esc(c.branch)}</span>${c.attempts ? ` · ${c.attempts} intento(s)` : ""}${c.tokens ? ` · ${c.tokens.toLocaleString("es")} tokens` : ""}${c.costUsd ? ` · $${c.costUsd.toFixed(3)}` : ""}</p>` : ""}
+      ${c.reason ? `<p class="${c.column === "bloqueada" ? "skipped" : "muted"}" style="margin:0">${esc(c.reason)}</p>` : ""}
+      <div id="dreport">${c.runId ? '<p class="muted">Cargando informe…</p>' : ""}</div>
+    </div>
+    <div class="df" data-id="${esc(c.id)}">${acts}</div>`;
+  if (!$("drawer").open) $("drawer").showModal();
+  if (c.runId) {
+    const r = await api(`/api/granja/${encodeURIComponent(c.runId)}`).catch((e) => ({ markdown: e.message }));
+    if ($("dreport")) $("dreport").innerHTML = `<pre>${esc(r.markdown)}</pre>`;
+  }
+}
+
+const CONFIRM = {
+  merge: "Se unirá la rama de esta tarea a la rama en la que está ahora (merge). ¿Seguir?",
+  discard: "Se borrará la rama de esta tarea y saldrá del tablero. ¿Seguir?",
+  remove: "¿Borrar esta tarea? Aún no se lanzó.",
+};
+
+async function act(name, id, btn) {
+  if (CONFIRM[name] && !confirm(CONFIRM[name])) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api(`/api/tablero/${name}?id=${encodeURIComponent(id)}`, { method: "POST" });
+    $("drawer").close();
+    flash({ start: "En marcha.", merge: `Unida: ${r.merged || ""} ya está en su código.`, discard: "Descartada.", remove: "Borrada." }[name]);
+    refreshBoard();
+  } catch (err) { flash(err.message, "err"); if (btn) btn.disabled = false; }
+}
+
+async function refreshBoard() {
+  try {
+    state.board = await api("/api/tablero");
+    if (state.tab === "tablero") render(); else $("sidefacts").innerHTML = sidebarFacts(state.data);
+  } catch {}
 }
 
 async function loadJardin() {
@@ -464,7 +582,17 @@ document.addEventListener("click", async (e) => {
   const menu = $("plist");
   if (!t || (t.id !== "project" && !menu.contains(t))) { menu.hidden = true; $("project").setAttribute("aria-expanded", "false"); }
   if (!t) return;
-  if (t.id === "project") {
+  if (t.id === "newtask" || t.dataset.new !== undefined) {
+    openNewTask();
+  } else if (t.dataset.save) {
+    saveTask(t.dataset.save === "now");
+  } else if (t.dataset.card) {
+    openCard(t.dataset.card);
+  } else if (t.dataset.act) {
+    act(t.dataset.act, t.closest("[data-id]").dataset.id, t);
+  } else if (t.dataset.close !== undefined) {
+    $("drawer").close();
+  } else if (t.id === "project") {
     projectMenu(); menu.hidden = !menu.hidden; t.setAttribute("aria-expanded", String(!menu.hidden));
   } else if (t.dataset.pick !== undefined) {
     menu.hidden = true; pickProject();
@@ -487,7 +615,7 @@ document.addEventListener("click", async (e) => {
     t.disabled = true;
     try {
       await api(`/api/jardin/arrancar?id=${encodeURIComponent(t.dataset.arrancar)}`, { method: "POST" });
-      flash("Lanzado: síguelo en la pestaña Tareas.");
+      flash("Lanzado: aparece en el tablero.");
     } catch (err) { flash(err.message, "err"); t.disabled = false; }
   } else if (t.dataset.report) {
     const r = await api(`/api/granja/${encodeURIComponent(t.dataset.report)}`).catch((err) => ({ markdown: err.message }));
@@ -509,21 +637,6 @@ document.addEventListener("click", async (e) => {
       else flash(`${t.dataset.one} aplicado${r.backups ? " (copia guardada en .state/backups)" : ""}.`);
     } catch (err) { flash(err.message, "err"); }
     load();
-  } else if (t.id === "launch") {
-    const f = state.form;
-    // Por defecto una sola IA: otra IA en QA o revisión solo si se elige (cuesta tokens).
-    const d = state.data, qa = role(d, "qa"), revisa = role(d, "revisa");
-    const body = { tareas: [f.tareas || ""], implementa: role(d, "implementa") || d.ias[0], qa: qa || undefined, revisa: revisa || undefined,
-      sinQa: !qa, sinRevision: !revisa, intentos: f.intentos ? Number(f.intentos) : undefined };
-    t.disabled = true;
-    try {
-      const r = await fetch("/api/granja/run", { method: "POST", headers: { "x-arnes-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) });
-      const out = await r.json();
-      if (!r.ok) throw new Error(out.error);
-      state.form = {};
-      flash("En marcha. Aparece abajo en unos segundos.");
-      setTimeout(load, 2500);
-    } catch (err) { flash(err.message, "err"); t.disabled = false; }
   } else if (t.id === "sync") {
     t.disabled = true; t.textContent = "Sincronizando…";
     try {
@@ -540,28 +653,36 @@ document.addEventListener("click", async (e) => {
   load();
 })();
 
-// Al volver a la ventana, datos frescos (sin botón "Recargar").
-window.addEventListener("focus", async () => {
-  if (!state.repo || state.tab !== "tarea" || document.activeElement?.closest?.(".form")) return;
-  try { state.data = await api("/api/overview?scope=repo"); render(); } catch {}
-});
-
-// Lo escrito en el formulario se guarda en el estado: los refrescos no lo borran.
-// Al cambiar quién hace cada paso, la fábrica de al lado lo refleja.
-document.addEventListener("toggle", (e) => { if (e.target.matches?.(".form details")) state.form.adv = e.target.open; }, true);
-document.addEventListener("change", (e) => { if (e.target.matches?.("select[data-form]")) render(); });
+// Lo escrito en el formulario se guarda en el estado: si se cierra el diálogo, no se pierde.
 document.addEventListener("input", (e) => {
   const k = e.target.dataset?.form;
   if (k) state.form[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
 });
+document.addEventListener("change", (e) => {
+  const k = e.target.dataset?.form;
+  if (k) state.form[k] = e.target.value;
+});
 
-// Mientras haya tareas de la granja corriendo, refresca la pestaña Granja cada 5 s.
-setInterval(async () => {
-  const d = state.data;
-  if (!d || state.tab !== "tarea" || !d.lotes?.some((t) => t.approved === null)) return;
-  if (document.activeElement?.closest?.(".form")) return; // no interrumpir mientras escribe
-  try { state.data = await api(`/api/overview?scope=${state.scope}`); render(); } catch {}
-}, 5000);
+// Arrastrar de "Por hacer" a "En marcha" = lanzar.
+document.addEventListener("dragstart", (e) => {
+  const c = e.target.closest?.(".tcard[draggable='true']");
+  if (c) e.dataTransfer.setData("text/plain", c.dataset.card);
+});
+document.addEventListener("dragover", (e) => {
+  const col = e.target.closest?.('.col[data-col="enMarcha"]');
+  document.querySelectorAll(".col.drop").forEach((x) => x !== col && x.classList.remove("drop"));
+  if (col) { e.preventDefault(); col.classList.add("drop"); }
+});
+document.addEventListener("drop", (e) => {
+  const col = e.target.closest?.('.col[data-col="enMarcha"]');
+  document.querySelectorAll(".col.drop").forEach((x) => x.classList.remove("drop"));
+  const id = e.dataTransfer.getData("text/plain");
+  if (col && id) { e.preventDefault(); act("start", id); }
+});
+
+// Mientras algo trabaja, el tablero se actualiza solo cada 4 s (y al volver a la ventana).
+setInterval(() => { if (state.repo && running().length && !$("modal").open) refreshBoard(); }, 4000);
+window.addEventListener("focus", () => { if (state.repo && !$("modal").open) refreshBoard(); });
 </script>
 </body>
 </html>

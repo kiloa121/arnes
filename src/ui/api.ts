@@ -117,7 +117,7 @@ export function apply(scope: Scope, repo?: string) {
   };
 }
 
-function granjaDir(repo: string): string | undefined {
+export function granjaDir(repo: string): string | undefined {
   try {
     const common = execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).trim();
     return join(resolve(repo, common), "granja");
@@ -155,6 +155,10 @@ export interface LoteTask {
   /** null mientras corre. */
   approved: boolean | null;
   reason?: string;
+  /** Ejecución de la granja que dejó (al terminar). */
+  runId?: string;
+  /** Paso en curso mientras corre: preparar | implementa | verifica | QA | revisa. */
+  step?: string;
 }
 
 /** Tareas de `granja paralelo`: las que aún no dejaron resultado siguen en curso. */
@@ -163,11 +167,12 @@ export function granjaLotes(repo: string): LoteTask[] {
   const lotes = dir && join(dir, "lotes");
   if (!lotes || !existsSync(lotes)) return [];
   const out: LoteTask[] = [];
-  for (const lote of readdirSync(lotes).sort().reverse().slice(0, 10)) {
+  for (const lote of readdirSync(lotes).sort().reverse().slice(0, 30)) {
     for (const f of readdirSync(join(lotes, lote)).filter((f) => /^tarea-\d+\.txt$/.test(f))) {
-      const res = join(lotes, lote, f.replace("tarea-", "resultado-").replace(".txt", ".json"));
-      const r = existsSync(res) ? JSON.parse(readFileSync(res, "utf8")) : undefined;
-      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason });
+      const base = join(lotes, lote, f.replace("tarea-", "resultado-").replace(".txt", ""));
+      const r = existsSync(base + ".json") ? JSON.parse(readFileSync(base + ".json", "utf8")) : undefined;
+      const step = existsSync(base + ".estado") ? readFileSync(base + ".estado", "utf8").trim() : undefined;
+      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, step });
     }
   }
   return out;

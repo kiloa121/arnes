@@ -86,4 +86,10 @@ fn paralelo_lanza_cada_tarea_en_su_rama_y_resume() {
     .unwrap();
     assert!(all.contains("uno.txt") && all.contains("dos.txt"), "{all}");
     assert!(!repo.join("uno.txt").exists());
+
+    // Junto a cada resultado queda el último paso que corrió (lo usa el tablero de la interfaz).
+    let lotes = repo.join(".git/granja/lotes");
+    let lote = std::fs::read_dir(&lotes).unwrap().next().unwrap().unwrap().path();
+    let estado = std::fs::read_to_string(lote.join("resultado-1.estado")).unwrap();
+    assert!(["implementa", "verifica", "QA", "revisa"].contains(&estado.as_str()), "{estado}");
 }
