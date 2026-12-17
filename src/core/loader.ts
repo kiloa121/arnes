@@ -95,7 +95,7 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
 }
 
 /** Lee el frontmatter de un archivo de .arnes/; un YAML inválido da un error legible con su ruta. */
-function readFrontmatter(file: string): { data: Record<string, unknown>; body: string } {
+export function readFrontmatter(file: string): { data: Record<string, unknown>; body: string } {
   try {
     return parseFrontmatter(readFileSync(file, "utf8"));
   } catch (e) {

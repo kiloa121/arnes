@@ -1,8 +1,38 @@
 {
   "tasks": [
-    { "id": "import", "title": "arnes import: migrar configs existentes (~/.claude/skills, CLAUDE.md…) a .arnes/", "status": "done", "notes": "skills, agentes, comandos y reglas; falta MCP y permisos", "updated": "2026-12-15" },
-    { "id": "sync-global", "title": "arnes sync --global (escribir en ~/.claude, ~/.codex, ~/.config/opencode)", "status": "done", "notes": "fusión JSON/TOML + bloque Markdown, global remove; verificado en vivo en Claude y OpenCode", "updated": "2026-12-15" },
-    { "id": "run", "title": "arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)", "status": "pending", "updated": "2026-12-15" },
-    { "id": "gui", "title": "Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)", "status": "in_progress", "notes": "hecho: arnes ui (servidor local + página sin dependencias: resumen, pendiente, fidelidad, contenido con tokens, cerebro, granja). Falta: diff por archivo, editor de skills, varios repos, granja en vivo", "updated": "2026-12-15" }
+    {
+      "id": "import",
+      "title": "arnes import: migrar configs existentes (~/.claude/skills, CLAUDE.md…) a .arnes/",
+      "status": "done",
+      "notes": "skills, agentes, comandos y reglas; falta MCP y permisos",
+      "updated": "2026-12-15"
+    },
+    {
+      "id": "sync-global",
+      "title": "arnes sync --global (escribir en ~/.claude, ~/.codex, ~/.config/opencode)",
+      "status": "done",
+      "notes": "fusión JSON/TOML + bloque Markdown, global remove; verificado en vivo en Claude y OpenCode",
+      "updated": "2026-12-15"
+    },
+    {
+      "id": "run",
+      "title": "arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)",
+      "status": "done",
+      "updated": "2026-12-17",
+      "notes": "lo cubre la granja: implementa → checks → QA opcional, con reintentos y el error como contexto; se lanza desde el tablero"
+    },
+    {
+      "id": "gui",
+      "title": "Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad)",
+      "status": "done",
+      "notes": "app de escritorio en Rust (arnes-app) + tablero kanban (Por hacer → En marcha → QA → Revisar → Hecha), diff por archivo, varios repos, elegir carpeta. Falta: editor de skills/reglas",
+      "updated": "2026-12-17"
+    },
+    {
+      "id": "editor",
+      "title": "Editor de skills, reglas y malas hierbas en la interfaz, con contador de tokens",
+      "status": "pending",
+      "updated": "2026-12-17"
+    }
   ]
 }

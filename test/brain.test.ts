@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { lintBrain } from "../src/core/brain.ts";
 import { build, sync } from "../src/core/engine.ts";
-import { loadHarness } from "../src/core/loader.ts";
+import { HarnessError, loadHarness } from "../src/core/loader.ts";
 import { fixture } from "./helpers.ts";
 
 const TEMPLATES = resolve(import.meta.dirname, "../templates");
@@ -134,4 +134,12 @@ test("hook con marca de sesión: funciona aunque .arnes/ no esté commiteado", a
   writeFileSync(join(root, "src/api/nuevo.ts"), "x");
   writeFileSync(join(root, ".arnes/brain/lecciones/x.md"), "---\ntitle: X\n---\n");
   assert.equal(run("stop").status, 0);
+});
+
+test("cerebro: una nota con YAML mal escrito da un error legible con su archivo", () => {
+  const root = fixture({
+    ".arnes/arnes.yaml": "extends: []\n",
+    ".arnes/brain/lecciones/mala.md": "---\ntitle: git merge falla en CI: sin identidad\nsummary: x\n---\n",
+  });
+  assert.throws(() => loadHarness(root), (e: Error) => e instanceof HarnessError && /lecciones[\\/]mala\.md: YAML inválido/.test(e.message));
 });

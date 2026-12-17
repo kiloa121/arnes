@@ -94,7 +94,17 @@ const RULES = [
  }
 ];
 const ALLOW = [];
-const WEEDS = [];
+const WEEDS = [
+ {
+  "id": "dialogos-nativos",
+  "title": "Nada de confirm/alert/prompt del navegador en la interfaz",
+  "pattern": "(^|[^\\w.])(confirm|alert|prompt)\\(",
+  "globs": [
+   "src/ui/**"
+  ],
+  "fix": "Usa ask({ title, body, ok, danger }) para confirmar y flash(texto) para avisar."
+ }
+];
 
 // Runtime del guardián. Este archivo se INCRUSTA tal cual en los scripts que
 // genera arnes (.agents/hooks/arnes-guardian.mjs y el plugin de OpenCode), así

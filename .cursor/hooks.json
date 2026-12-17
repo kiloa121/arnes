@@ -1,6 +1,13 @@
 {
   "version": 1,
   "hooks": {
+    "preToolUse": [
+      {
+        "command": "node .agents/hooks/arnes-guardian.mjs cursor",
+        "matcher": "edit",
+        "timeout": 10
+      }
+    ],
     "beforeMCPExecution": [
       {
         "command": "node .agents/hooks/arnes-guardian.mjs cursor",

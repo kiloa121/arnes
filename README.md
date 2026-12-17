@@ -87,7 +87,12 @@ desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
 
 ## Interfaz gráfica
 
-`arnes ui` abre un panel en el navegador con tu repo y tu config global:
+**App de escritorio** (`arnes-app`, Rust + WebView2): ventana propia con icono, sin navegador. Se compila en el CI de Windows
+(artefacto `arnes-app-windows`). Lo principal es el **tablero**: escribe el ticket, elige quién programa y quién prueba
+(por defecto Claude y Copilot) y la tarjeta avanza sola por *Por hacer → En marcha → En QA → Para revisar*; desde ahí la unes
+a tu código o la descartas. Las tarjetas se arrastran entre columnas como en DevOps, cada movimiento con su efecto real.
+
+`arnes ui` sirve la misma interfaz en el navegador. Además del tablero:
 - qué falta sincronizar, el cambio exacto de cada archivo y botones para aplicarlo; lo editado a mano solo se
   reemplaza si lo confirmas, y con copia previa;
 - la matriz de fidelidad: qué llega completo, con pérdida u omitido a cada IA, y por qué;

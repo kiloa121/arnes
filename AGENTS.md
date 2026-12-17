@@ -50,6 +50,12 @@ Codex, OpenCode, Cursor, Antigravity y Copilot. TypeScript sobre Node 24 (sin bu
 - Archivos generados (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `opencode.json`) no se editan: se edita `.arnes/`.
 - Textos de usuario en español.
 
+## Jardín: malas prácticas prohibidas
+
+No escribas nada de esto: el guardián bloquea la escritura. Si lo ves en código existente, no lo copies; corrígelo o avísalo.
+
+- **Nada de confirm/alert/prompt del navegador en la interfaz** (src/ui/**): Usa ask({ title, body, ok, danger }) para confirmar y flash(texto) para avisar.
+
 ## Cerebro del proyecto
 
 Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:** usa este índice y abre solo lo que aplique a tu tarea. Registra lo nuevo con el skill `cerebro` (decisiones, lecciones, dudas resueltas, progreso y cambios del mapa) antes de dar una tarea por terminada.
@@ -72,8 +78,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### En curso
 
-- [pending] arnes run: ejecutar cualquier IA con verificación y reintentos (Orca worktrees)
-- [in_progress] Interfaz gráfica sobre engine (repos, perfiles, cerebro, fidelidad) — hecho: arnes ui (servidor local + página sin dependencias: resumen, pendiente, fidelidad, contenido con tokens, cerebro, granja). Falta: diff por archivo, editor de skills, varios repos, granja en vivo
+- [pending] Editor de skills, reglas y malas hierbas en la interfaz, con contador de tokens
 
 ### Decisiones vigentes
 
@@ -88,13 +93,16 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### Lecciones (léelas si tocas esas rutas)
 
+- [src/ui/**] Un <form method="dialog"> con un campo required no se cierra con Cancelar ni con la X → `.arnes/brain/lecciones/dialog-required-no-cierra.md`
 - [src/core/importer.ts, src/core/loader.ts, src/core/writer.ts, src/core/sources.ts] Las skills reales traen frontmatter YAML que Claude y Cursor aceptan pero el YAML estricto rechaza → `.arnes/brain/lecciones/frontmatter-yaml-laxo.md`
 - [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
 - [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`
 - [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`
+- [test/**] git merge --no-ff falla en CI: no hay identidad de git → `.arnes/brain/lecciones/merge-en-ci-sin-identidad.md`
 - [src/guardian/generate.ts, src/adapters/opencode.ts] OpenCode 2.x ignora plugins con el formato v1 (export const X = async () => hooks) → `.arnes/brain/lecciones/opencode-2-plugins.md`
 - [install.ps1, **/*.ps1] PowerShell 5.1 lee los .ps1 sin BOM como ANSI y rompe los acentos → `.arnes/brain/lecciones/powershell-51-utf8-bom.md`
 - [test/**] smol-toml devuelve objetos sin prototipo → `.arnes/brain/lecciones/smol-toml-null-prototype.md`
+- [app/**, src/ui/**] En Windows, matar npm o cmd deja vivo al node hijo → `.arnes/brain/lecciones/windows-arbol-de-procesos.md`
 
 ### Dudas resueltas
 

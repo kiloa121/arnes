@@ -12,7 +12,7 @@
 // nota con su ruta) y abre solo lo que aplica a la tarea.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
-import { parseFrontmatter } from "./loader.ts";
+import { readFrontmatter } from "./loader.ts";
 import type { Brain, BrainNote, BrainTask } from "./schema.ts";
 
 export const BRAIN_DIR = "brain";
@@ -28,7 +28,7 @@ function readNotes(dir: string, kind: BrainNote["kind"], layer: string, root?: s
     .sort()
     .map((f) => {
       const file = join(dir, f);
-      const { data, body } = parseFrontmatter(readFileSync(file, "utf8"));
+      const { data, body } = readFrontmatter(file);
       const id = basename(f, ".md");
       const firstLine = body.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim();
       const heading = /^#\s+(.+)$/m.exec(body)?.[1];
@@ -77,7 +77,7 @@ export function loadBrain(
     notes.push(...readNotes(join(dir, "decisiones"), "decision", "repo", root));
     notes.push(...readNotes(join(dir, "lecciones"), "leccion", "repo", root));
     const mapFile = join(dir, "mapa.md");
-    if (existsSync(mapFile)) map = parseFrontmatter(readFileSync(mapFile, "utf8")).body.replace(/<!--[\s\S]*?-->/g, "").trim();
+    if (existsSync(mapFile)) map = readFrontmatter(mapFile).body.replace(/<!--[\s\S]*?-->/g, "").trim();
     const qa = join(dir, "qa.md");
     if (existsSync(qa)) {
       const text = readFileSync(qa, "utf8").replace(/<!--[\s\S]*?-->/g, "");

@@ -36,7 +36,7 @@
 - [ ] `arnes run <agente> "tarea"`: invocación headless normalizada
       (`claude -p`, `codex exec --json`, `opencode run --format json`, `agy -p`, `copilot -p`, `grok -p`)
       con eventos JSON unificados
-- [ ] Bucle con verificación: tras cada tarea correr gates deterministas (tests, lint) y reintentar
+- [x] Bucle con verificación (lo hace la granja): tras cada tarea correr gates deterministas (tests, lint) y reintentar
       con el error como contexto; firma de fallo para no repetir el mismo intento
 - [ ] Artefactos de progreso (`progress.md`, lista de features en JSON) para sesiones largas
 - [x] Integración con Orca: `granja paralelo` abre una terminal de Orca por tarea, cada una en su rama aislada
@@ -50,6 +50,8 @@ Base: el `engine` ya es una API sin dependencias de terminal.
 - [x] Diff por archivo antes de sincronizar, resolución de conflictos (con copia), varios repos registrados
 - [ ] Editor de skills/reglas con contador de tokens
 - [x] Panel de la granja: lanzar tareas en paralelo y verlas en curso
+- [x] Tablero kanban con el paso en curso de cada tarea, arrastrar entre columnas, unir o descartar
+- [x] App de escritorio en Rust (tao + wry) con icono propio
 
 ## Ideas en evaluación
 
