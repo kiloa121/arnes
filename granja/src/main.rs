@@ -193,16 +193,21 @@ fn init(repo: &Path, force: bool) -> Result<()> {
     let pick = |prefs: &[&str]| {
         prefs.iter().find(|a| installed(&probe, a)).map(|a| Role { agent: a.to_string(), model: None })
     };
+    // Por defecto una sola IA: los checks (tests, build) verifican gratis. Encadenar IAs cuesta
+    // tokens y pierde contexto entre pasos; QA y revisión se piden con --qa / --revisa.
+    // Sin checks no habría nada que verifique: entonces sí se deja un revisor.
     let roles = Roles {
         implement: pick(&["claude", "opencode", "codex", "cursor", "copilot"]),
-        qa: pick(&["copilot", "opencode", "claude"]),
-        review: pick(&["opencode", "codex", "claude", "copilot"]),
+        qa: None,
+        review: if checks.is_empty() { pick(&["claude", "copilot", "cursor", "opencode", "codex"]) } else { None },
     };
     let cfg = Config { setup, checks, roles, ..Default::default() };
     let body = toml::to_string_pretty(&cfg)?;
     let header = "# Granja de software (arnes). Roles: agente = claude | opencode | copilot | cursor | codex\n\
                   # y opcionalmente model = \"…\". Puedes definir agentes nuevos en [agents.<nombre>].\n\
-                  # checks = verificación sin IA (tests, build, lint); setup = se ejecuta al crear la rama aislada.\n\n";
+                  # checks = verificación sin IA (tests, build, lint); setup = se ejecuta al crear la rama aislada.\n\
+                  # Por defecto trabaja una sola IA y la verifican los checks; añade [roles.qa] o [roles.review]\n\
+                  # (o usa --qa / --revisa) solo si de verdad quieres otra IA en el bucle.\n\n";
     std::fs::create_dir_all(path.parent().unwrap())?;
     std::fs::write(&path, format!("{header}{body}"))?;
     println!("{G}✓{X} creado {}", path.display());

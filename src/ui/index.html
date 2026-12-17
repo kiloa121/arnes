@@ -386,8 +386,8 @@ function granjaForm(d) {
     </div>
     <details ${f.adv ? "open" : ""}><summary>Opciones avanzadas</summary>
       <div class="row">
-        <label>Quién prueba (QA)<select data-form="qa">${opts("qa", [["", "La de siempre"], ["__no", "Nadie"]])}</select></label>
-        <label>Quién revisa<select data-form="revisa">${opts("revisa", [["", "La de siempre"], ["__no", "Nadie"]])}</select></label>
+        <label>Quién prueba (QA)<select data-form="qa">${opts("qa", [["", "Nadie (bastan los tests)"]])}</select></label>
+        <label>Quién revisa<select data-form="revisa">${opts("revisa", [["", "Nadie (bastan los tests)"]])}</select></label>
         <label class="small">Intentos<input data-form="intentos" type="number" min="1" max="10" value="${esc(f.intentos || "")}" placeholder="3"></label>
       </div>
     </details>
@@ -399,14 +399,13 @@ const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: 
 // La fábrica: cómo se trabaja una tarea y qué sabe ya la IA del proyecto (por eso basta con decir qué quiere).
 function fabrica(d) {
   const f = state.form, running = d.lotes.filter((t) => t.approved === null).length;
-  const who = (k, def) => f[k] === "__no" ? null : NAMES[f[k]] || def;
-  const qa = who("qa", "la de siempre"), rev = who("revisa", "otra IA");
+  const qa = f.qa ? NAMES[f.qa] || f.qa : null, rev = f.revisa ? NAMES[f.revisa] || f.revisa : null;
   const steps = [
     ["Usted pide", "el ticket o la idea, en sus palabras"],
     [`${NAMES[f.implementa] || NAMES[d.ias[0]] || "La IA"} lo hace`, "en una rama aparte, con el contexto del proyecto"],
-    ["Pruebas", "tests y build de su proyecto"],
-    ["QA", qa ? `lo prueba ${qa}` : "sin QA", !qa],
-    ["Revisión", rev ? `lo revisa ${rev}; si falla, se corrige y repite` : "sin revisión", !rev],
+    ["Pruebas", "tests y build; si fallan, la IA corrige y repite"],
+    ["QA", qa ? `lo prueba ${qa}` : "opcional (Opciones avanzadas)", !qa],
+    ["Revisión", rev ? `lo revisa ${rev}` : "opcional (Opciones avanzadas)", !rev],
     ["Usted decide", "ve el informe y une la rama si le gusta"],
   ];
   const b = d.brain || { notes: [], tasks: [] };
@@ -508,9 +507,9 @@ document.addEventListener("click", async (e) => {
     load();
   } else if (t.id === "launch") {
     const f = state.form;
-    const pick = (v) => (v && v !== "__no" ? v : undefined);
-    const body = { tareas: [f.tareas || ""], implementa: f.implementa || state.data.ias[0], qa: pick(f.qa), revisa: pick(f.revisa),
-      sinQa: f.qa === "__no", sinRevision: f.revisa === "__no", intentos: f.intentos ? Number(f.intentos) : undefined };
+    // Por defecto una sola IA: otra IA en QA o revisión solo si se elige (cuesta tokens).
+    const body = { tareas: [f.tareas || ""], implementa: f.implementa || state.data.ias[0], qa: f.qa || undefined, revisa: f.revisa || undefined,
+      sinQa: !f.qa, sinRevision: !f.revisa, intentos: f.intentos ? Number(f.intentos) : undefined };
     t.disabled = true;
     try {
       const r = await fetch("/api/granja/run", { method: "POST", headers: { "x-arnes-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) });

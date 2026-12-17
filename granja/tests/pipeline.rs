@@ -20,6 +20,7 @@ if (prompt.includes("IMPLEMENTADOR")) {
   writeFileSync("tests/hola.test.txt", "test de QA");
   console.log("probé todo\nVEREDICTO: OK");
 } else if (prompt.includes("REVISOR")) {
+  if (mode === "mudo") process.exit(0);
   const v = readFileSync("hola.txt", "utf8");
   writeFileSync("hola.txt", "el revisor no debería tocar esto");
   if (mode === "exigente" || v !== "v2") console.log("VEREDICTO: CAMBIOS: 1) hola.txt debe decir v2");
@@ -135,7 +136,22 @@ fn ciclo_completo() {
     let out = run(&repo, &cfg, "No hagas nada");
     assert!(!out.approved);
     assert!(out.reason.contains("no cambió ningún archivo"));
+
+    // 3b. Revisor que no responde (p. ej. sin cuota): no se reintenta gastando tokens.
+    unsafe { std::env::set_var("FAKE_MODE", "mudo") };
+    let out = run(&repo, &cfg, "Crear hola.txt");
+    assert!(!out.approved);
+    assert_eq!(out.attempts, 1, "{}", out.reason);
+    assert!(out.reason.contains("no respondió") && out.reason.contains(&out.branch), "{}", out.reason);
     unsafe { std::env::remove_var("FAKE_MODE") };
+
+    // 3c. Por defecto una sola IA: aprueban los checks, sin QA ni revisión.
+    let solo = Roles { implement: Some(Role { agent: "fake".into(), model: None }), qa: None, review: None };
+    let opts = RunOptions { task: "Crear hola.txt".into(), roles: solo, max_attempts: 3 };
+    let out = pipeline::run(&repo, &cfg, &opts, &mut |_, _| {}).unwrap();
+    assert!(out.approved, "{}", out.reason);
+    let kinds: Vec<Kind> = out.steps.iter().map(|s| s.kind).collect();
+    assert_eq!(kinds, [Kind::Setup, Kind::Implement, Kind::Checks]);
 
     // 4. Descartar limpia rama y carpeta.
     git::worktree_remove(&repo, &out.worktree).unwrap();

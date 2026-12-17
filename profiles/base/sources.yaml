@@ -30,9 +30,6 @@ sources:
       deploy-to-vercel: 30db6f4baaf0658a807fdfc7f9826f65631f7794926c5adb4116dddfc0649c11
       vercel-cli-with-tokens: c84244bc0d84da8e684bede5cf50d30f665b4e837859b0059d5c70804f8dc915
       vercel-composition-patterns: c37b6cf34f71017fb1069e8fef2a739d28d65db9487d12d7ed47cc567dee220e
-      vercel-optimize: 7e07cebcbcbf2d7085c007d42f1d382d64cde06178ab2c423f1f3c59ac2d0067
       vercel-react-best-practices: 46266005f9c1b651e48848db48bcd08f96c2c59152ab4683983b22cf3ab57846
-      vercel-react-native-skills: 259ae0c016d343248e87fbf5635971e0aec292b5e72c721ebd42679d73d36287
-      vercel-react-view-transitions: bb22b12c3cd8f607ca53094bf7baf67ea9d97a7e155be0979896ad4466d4c268
       web-design-guidelines: 525df11a9ac86a86f7dea7ff3dffa04054c3f90f4b32f830f56ed0e48c2b4b28
       writing-guidelines: d69d50fa1e1d3a786f9cd68ad177fc33b399c8b7080616df107c60a1aedd5c69

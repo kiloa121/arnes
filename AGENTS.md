@@ -77,6 +77,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### Decisiones vigentes
 
+- 2026-12-17 La granja trabaja con una sola IA por defecto; QA y revisión son opcionales → `.arnes/brain/decisiones/2026-12-17-granja-una-ia.md`
 - 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`
 - 2026-12-15 La granja de software es un binario Rust aparte que orquesta los CLI de las IAs; arnes sigue en TypeScript → `.arnes/brain/decisiones/2026-12-15-granja-rust.md`
 - 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`

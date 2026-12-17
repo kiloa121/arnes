@@ -371,10 +371,15 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
                     }
                     continue;
                 }
+                // Sin respuesta (cuota agotada, error del CLI…): reintentar al implementador no lo
+                // arregla y gasta tokens. Se para y se deja la rama, que ya pasó los checks.
                 Verdict::Missing => {
-                    feedback =
-                        Some("El revisor no dio veredicto; revisa que la tarea esté completa y bien probada.".into());
-                    continue;
+                    out.reason = format!(
+                        "la IA revisora ({}) no respondió (¿sin cuota?); los checks pasaron: revise la rama {} usted",
+                        rv.label(),
+                        out.branch
+                    );
+                    return finish(out);
                 }
             }
         }
