@@ -193,6 +193,13 @@
   dialog.drawer .db { overflow: auto; align-content: start; }
   .ticket { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); font-size: 13px; max-height: 40vh; overflow: auto; }
   button.danger { color: #f3b1a8; border-color: #6b2c25; }
+  .choice { display: grid; grid-template-columns: 110px 1fr; gap: var(--s3); align-items: center; }
+  .choice .lbl { font-size: 13px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; min-height: 34px; padding: 4px 14px; background: var(--bg); color: var(--text); }
+  .chips button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .chips button[aria-checked="true"] { background: #1f2c12; border-color: var(--lime); color: var(--lime); font-weight: 600; }
+  @media (max-width: 600px) { .choice { grid-template-columns: 1fr; gap: var(--s1); } }
   @media (max-width: 900px) {
     .app { grid-template-columns: 1fr; }
     .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -492,21 +499,21 @@ function cardHtml(c) {
 /** Diálogo "Nueva tarea": el ticket y quién hace cada paso (preseleccionado de granja.toml). */
 function openNewTask() {
   const d = state.data;
-  const opts = (key, extra) => [...extra, ...d.ias.map((a) => [a, NAMES[a] || a])]
-    .map(([v, l]) => `<option value="${esc(v)}" ${role(d, key) === v ? "selected" : ""}>${esc(l)}</option>`).join("");
-  $("modal").innerHTML = `<form method="dialog" class="form" id="newform">
-    <div class="dh"><h2 id="modal-t">Nueva tarea</h2><button value="cancel" aria-label="Cerrar">✕</button></div>
+  // Botones de selección en vez de <select>: el desplegable nativo no se puede estilizar y se abría al tocar el nombre.
+  const chips = (key, label, extra) => `<div class="choice"><span class="lbl" id="lbl-${key}">${label}</span>
+    <div class="chips" role="radiogroup" aria-labelledby="lbl-${key}">${[...extra, ...d.ias.map((a) => [a, NAMES[a] || a])]
+      .map(([v, l]) => `<button type="button" role="radio" aria-checked="${role(d, key) === v}" data-rk="${key}" data-rv="${esc(v)}">${v ? `<i style="--c:${COLORS[v] || "#8d958f"}"></i>` : ""}${esc(l)}</button>`).join("")}</div></div>`;
+  $("modal").innerHTML = `<form class="form" id="newform" onsubmit="return false">
+    <div class="dh"><h2 id="modal-t">Nueva tarea</h2><button type="button" data-dismiss aria-label="Cerrar">✕</button></div>
     <div class="db">
       <label class="wide"><span class="big">¿Qué quiere hacer?</span>
         <textarea id="f-tareas" data-form="tareas" rows="8" required placeholder="Pegue aquí el ticket o describa la tarea. Ej.: En el registro, validar que el email tenga formato correcto y mostrar el error debajo del campo.">${esc(state.form.tareas || "")}</textarea></label>
-      <div class="row">
-        <label>Programa<select data-form="implementa">${opts("implementa", [])}</select></label>
-        <label>Prueba (QA)<select data-form="qa">${opts("qa", [["", "Nadie"]])}</select></label>
-        <label>Revisa<select data-form="revisa">${opts("revisa", [["", "Nadie (bastan los tests)"]])}</select></label>
-      </div>
+      ${chips("implementa", "Programa", [])}
+      ${chips("qa", "Prueba (QA)", [["", "Nadie"]])}
+      ${chips("revisa", "Revisa", [["", "Nadie: bastan los tests"]])}
       <p class="muted" style="margin:0;font-size:12px">Todo pasa en una rama aparte: su código no se toca hasta que usted la una.</p>
     </div>
-    <div class="df"><button value="cancel">Cancelar</button><button type="button" data-save="later">Guardar en "Por hacer"</button><button type="button" class="primary" data-save="now">Guardar y lanzar</button></div>
+    <div class="df"><button type="button" data-dismiss>Cancelar</button><button type="button" data-save="later">Guardar en "Por hacer"</button><button type="button" class="primary" data-save="now">Guardar y lanzar</button></div>
   </form>`;
   $("modal").showModal();
   $("f-tareas").focus();
@@ -597,6 +604,11 @@ document.addEventListener("click", async (e) => {
   if (!t) return;
   if (t.id === "newtask" || t.dataset.new !== undefined) {
     openNewTask();
+  } else if (t.dataset.dismiss !== undefined) {
+    $("modal").close();
+  } else if (t.dataset.rk) {
+    state.form[t.dataset.rk] = t.dataset.rv;
+    t.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === t)));
   } else if (t.dataset.save) {
     saveTask(t.dataset.save === "now");
   } else if (t.dataset.card) {
