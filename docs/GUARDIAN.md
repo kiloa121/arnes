@@ -21,6 +21,8 @@ corre en el hook `pre-tool` de cada agente.
 | archivos | `rm -rf /`, `~`, `.`, `*`, `--no-preserve-root`, `Remove-Item -Recurse C:\`, `rd /s /q C:\`, `format`, `mkfs`, `dd of=/dev/sda` | `rm -rf node_modules`, `rm -rf ./dist` |
 | bases de datos | `DROP DATABASE/TABLE/SCHEMA`, `TRUNCATE`, `DELETE`/`UPDATE` sin `WHERE`, `ef database drop`, `prisma migrate reset`, `rails db:drop`, `migrate:fresh`, `FLUSHALL`, `dropDatabase()` | `DELETE … WHERE`, `ef database update`, `prisma migrate dev` |
 | infraestructura | `terraform destroy`, `kubectl delete namespace`, `az group delete`, `aws s3 rb --force`, `docker system prune -a --volumes`, `gh repo delete`, `npm unpublish` | `terraform plan`, `kubectl get` |
+| Azure (borrar) | cualquier `az … delete/purge`, `az rest --method delete`, `azd down`, despliegue `--mode Complete` | `az … list/show`, `what-if`, `az webapp log tail` |
+| nube (crear o cambiar) | `az … create/update/set/scale/restart`, `azd up/provision/deploy`, `terraform apply`, `pulumi up`: se pausa para que la IA explique qué, por qué, costo y cómo deshacerlo | `az login`, `az account set`, `az extension add`, `az bicep build` |
 
 Revisa comandos de shell y consultas que se mandan a herramientas MCP de base de datos.
 **No** revisa el contenido de archivos: escribir una migración con `DROP TABLE` está permitido.

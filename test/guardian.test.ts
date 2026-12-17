@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { guardianOpencodePlugin, guardianScript } from "../src/guardian/generate.ts";
 import { BUILTIN_RULES, effectiveRules } from "../src/guardian/rules.ts";
 // @ts-ignore: runtime en JS puro
-import { collectTexts, findViolation } from "../src/guardian/runtime.mjs";
+import { blockMessage, collectTexts, findViolation } from "../src/guardian/runtime.mjs";
 
 const BLOCK = [
   "git push --force origin main",
@@ -49,6 +49,31 @@ const BLOCK = [
   "docker system prune -a --volumes",
   "gh repo delete kiloa121/x --yes",
   "npm unpublish mi-paquete",
+  // Azure: borrar recursos o datos
+  "az sql db delete -g rg -s srv -n db --yes",
+  "az cosmosdb sql database delete -a acc -n db",
+  "az storage blob delete-batch -s cont --account-name acc",
+  "az keyvault purge --name kv",
+  "az webapp delete -g rg -n app",
+  "az rest --method delete --url https://management.azure.com/x",
+  "azd down --purge --force",
+  "az deployment group create -g rg -f main.bicep --mode Complete",
+];
+
+/** Crear o cambiar recursos en la nube: se bloquea para que la IA explique y pida permiso. */
+const CLOUD = [
+  "az group create -n rg-nuevo -l eastus",
+  "az sql server create -g rg -n srv -u admin -p x",
+  "az webapp up --name app",
+  "az deployment group create -g rg -f main.bicep",
+  "az ad sp create-for-rbac --name ci",
+  "az keyvault secret set --vault-name kv -n x --value y",
+  "az webapp config appsettings set -g rg -n app --settings A=1",
+  "az aks scale -g rg -n aks --node-count 5",
+  "az webapp restart -g rg -n app",
+  "azd up",
+  "azd provision",
+  "terraform apply -auto-approve",
 ];
 
 const ALLOW = [
@@ -73,10 +98,30 @@ const ALLOW = [
   "kubectl get pods",
   "docker compose up -d",
   "npm test",
+  // Azure: mirar está permitido
+  "az group list -o table",
+  "az webapp show -g rg -n app",
+  "az sql db list -g rg -s srv",
+  "az monitor activity-log list --resource-group rg",
+  "az webapp log tail -g rg -n app",
+  "az deployment group what-if -g rg -f main.bicep",
+  "az account set --subscription dev",
+  "az login",
+  "az extension add --name containerapp",
+  "az bicep build -f main.bicep",
+  "azd env list",
 ];
 
 test("bloquea operaciones destructivas", () => {
   for (const cmd of BLOCK) assert.ok(findViolation([cmd], BUILTIN_RULES, []), `debió bloquear: ${cmd}`);
+});
+
+test("crear o cambiar recursos en la nube exige explicar y pedir permiso", () => {
+  for (const cmd of CLOUD) {
+    const hit = findViolation([cmd], BUILTIN_RULES, []);
+    assert.equal(hit?.rule.id, "cloud-change", `debió pedir permiso: ${cmd} (${hit?.rule.id})`);
+    assert.match(blockMessage(hit!), /costo/);
+  }
 });
 
 test("permite las variantes seguras", () => {
@@ -149,6 +194,11 @@ test("script generado responde en el formato de cada agente", () => {
 
   const agy = runScript("antigravity", { toolInput: { command: "git reset --hard" } });
   assert.equal(JSON.parse(agy.stdout).decision, "deny");
+
+  // La categoría viaja al script: la nube pide permiso con costo, no "destructiva".
+  const cloud = runScript("claude", { tool_name: "Bash", tool_input: { command: "az group create -n rg -l eastus" } });
+  assert.equal(cloud.status, 2);
+  assert.match(cloud.stderr, /EN PAUSA.*cloud-change[\s\S]*costo/);
 
   const ok = runScript("claude", { tool_name: "Bash", tool_input: { command: "npm test" } });
   assert.equal(ok.status, 0);

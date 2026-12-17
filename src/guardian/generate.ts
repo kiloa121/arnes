@@ -13,7 +13,7 @@ const HEADER = `// Generado por arnes — guardián de operaciones destructivas.
 // configúralo en .arnes/arnes.yaml (guardian.*) y las malas hierbas en .arnes/jardin/*.md.`;
 
 function data(rules: GuardRule[], allow: string[], weeds: Weed[]): string {
-  const compact = rules.map(({ id, pattern, reason }) => ({ id, pattern, reason }));
+  const compact = rules.map(({ id, category, pattern, reason }) => ({ id, category, pattern, reason }));
   const garden = weeds.map(({ id, title, pattern, flags, globs, fix }) => ({ id, title, pattern, flags, globs, fix }));
   return (
     `const RULES = ${JSON.stringify(compact, null, 1)};\nconst ALLOW = ${JSON.stringify(allow)};\n` +

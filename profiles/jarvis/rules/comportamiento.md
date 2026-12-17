@@ -16,6 +16,8 @@ description: Comportamiento común de todas las IAs (estilo Jarvis), respuestas 
 
 - Antes de crear algo, busca si ya existe y reutilízalo. Cambios mínimos; no refactorices lo no pedido.
 - No digas "listo" sin correr tests/build de verdad; reporta el resultado tal cual.
+- Termina el trabajo completo: nada de stubs, TODO ni "falta hacer el servicio" para el usuario. Si para terminar hace falta un recurso en la nube, un permiso o una decisión, pídelo antes (qué, por qué, costo estimado y cómo se deshace) en vez de dejarlo pendiente.
+- En la nube (Azure, etc.) mirar es libre (`list`, `show`, `what-if`, logs); crear, cambiar o borrar pasa por el usuario.
 
 ## Permisos
 

@@ -123,8 +123,24 @@ export const BUILTIN_RULES: GuardRule[] = [
   {
     id: "infra-destroy",
     category: "infra",
-    pattern: String.raw`(\bterraform\s+(destroy|apply\b[^;&|]*-destroy)\b|\btofu\s+destroy\b|\bpulumi\s+destroy\b|\bcdk\s+destroy\b|\bkubectl\s+delete\s+(ns|namespace|namespaces|all|pv|pvc|--all)\b|\bhelm\s+uninstall\b|\baz\s+(group|sql\s+db|sql\s+server|cosmosdb|storage\s+account)\s+delete\b|\baws\s+(s3\s+rb\b[^;&|]*--force|s3\s+rm\b[^;&|]*--recursive|rds\s+delete-db|dynamodb\s+delete-table|cloudformation\s+delete-stack)|\bgcloud\s+(projects|sql\s+instances)\s+delete\b|\bdocker\s+(system|volume)\s+prune\b[^;&|]*(-a\b|--all|--volumes)|\bvercel\s+(remove|rm)\b|\bgh\s+repo\s+delete\b|\bnpm\s+unpublish\b)`,
+    pattern: String.raw`(\bterraform\s+(destroy|apply\b[^;&|]*-destroy)\b|\btofu\s+destroy\b|\bpulumi\s+destroy\b|\bcdk\s+destroy\b|\bkubectl\s+delete\s+(ns|namespace|namespaces|all|pv|pvc|--all)\b|\bhelm\s+uninstall\b|\baws\s+(s3\s+rb\b[^;&|]*--force|s3\s+rm\b[^;&|]*--recursive|rds\s+delete-db|dynamodb\s+delete-table|cloudformation\s+delete-stack)|\bgcloud\s+(projects|sql\s+instances)\s+delete\b|\bdocker\s+(system|volume)\s+prune\b[^;&|]*(-a\b|--all|--volumes)|\bvercel\s+(remove|rm)\b|\bgh\s+repo\s+delete\b|\bnpm\s+unpublish\b)`,
     reason: "destruir infraestructura, recursos en la nube, repositorios o paquetes publicados",
+  },
+  {
+    // Cualquier `az … delete|purge` (grupos, bases, cuentas, secretos, apps…), DELETE por la API REST,
+    // `azd down` y despliegues en modo Complete (borran lo que no esté en la plantilla).
+    id: "azure-destroy",
+    category: "infra",
+    pattern: String.raw`(\baz\s+(?:[a-z][\w-]*\s+){1,5}(delete|delete-batch|purge)\b|\baz\s+rest\b[^;&|]*--method\s+delete\b|\bazd\s+down\b|\baz\s+deployment\s+\w+\s+create\b[^;&|]*--mode\s+complete\b)`,
+    reason: "borrar recursos o datos en Azure",
+  },
+  {
+    // Crear o cambiar recursos vivos cuesta dinero o afecta servicios. Mirar (list, show, what-if, log)
+    // y preparar la sesión (login, account set, extension, bicep build) no se tocan.
+    id: "cloud-change",
+    category: "nube",
+    pattern: String.raw`(\baz\s+(?!(?:login|logout|account|extension|config|bicep|cloud|version|upgrade|find|interactive)\b)(?:[a-z][\w-]*\s+){1,5}(create|create-for-rbac|update|set|scale|swap|start|stop|restart|deploy|up|import|restore|failover)\b|\baz\s+rest\b[^;&|]*--method\s+(put|post|patch)\b|\bazd\s+(up|provision|deploy)\b|\b(terraform|tofu)\s+apply\b|\bpulumi\s+up\b|\bcdk\s+deploy\b)`,
+    reason: "crear o cambiar recursos en la nube",
   },
 ];
 

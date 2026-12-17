@@ -14,6 +14,8 @@
 
 - Antes de crear algo, busca si ya existe y reutilízalo. Cambios mínimos; no refactorices lo no pedido.
 - No digas "listo" sin correr tests/build de verdad; reporta el resultado tal cual.
+- Termina el trabajo completo: nada de stubs, TODO ni "falta hacer el servicio" para el usuario. Si para terminar hace falta un recurso en la nube, un permiso o una decisión, pídelo antes (qué, por qué, costo estimado y cómo se deshace) en vez de dejarlo pendiente.
+- En la nube (Azure, etc.) mirar es libre (`list`, `show`, `what-if`, logs); crear, cambiar o borrar pasa por el usuario.
 
 ## Permisos
 
@@ -54,6 +56,8 @@ Codex, OpenCode, Cursor, Antigravity y Copilot. TypeScript sobre Node 24 (sin bu
 
 No escribas nada de esto: el guardián bloquea la escritura. Si lo ves en código existente, no lo copies; corrígelo o avísalo.
 
+- **Nada de funciones que lanzan "not implemented"** (**/*.ts, **/*.tsx, **/*.js, **/*.mjs): Implementa la función completa. Si falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco.
+- **Nada de métodos sin implementar (NotImplementedException)** (**/*.cs): Implementa el método completo. Si de verdad falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco.
 - **Nada de confirm/alert/prompt del navegador en la interfaz** (src/ui/**): Usa ask({ title, body, ok, danger }) para confirmar y flash(texto) para avisar.
 
 ## Cerebro del proyecto
@@ -83,6 +87,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### Decisiones vigentes
 
 - 2026-12-17 La granja trabaja con una sola IA por defecto; QA y revisión son opcionales → `.arnes/brain/decisiones/2026-12-17-granja-una-ia.md`
+- 2026-12-17 En la nube, mirar es libre; crear o cambiar recursos se pausa y borrar se bloquea → `.arnes/brain/decisiones/2026-12-17-nube-pide-permiso.md`
 - 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`
 - 2026-12-15 La granja de software es un binario Rust aparte que orquesta los CLI de las IAs; arnes sigue en TypeScript → `.arnes/brain/decisiones/2026-12-15-granja-rust.md`
 - 2026-12-15 El guardián es un script autónomo y deterministico, no una regla de prompt → `.arnes/brain/decisiones/2026-12-15-guardian-hooks-y-plugin.md`

@@ -4,97 +4,148 @@
 const RULES = [
  {
   "id": "git-force-push",
+  "category": "git",
   "pattern": "\\bgit\\b[^;&|]*\\bpush\\b[^;&|]*(\\s--force(?!-with-lease|-if-includes)\\b|\\s-[a-zA-Z]*f[a-zA-Z]*\\b|\\s\\+[\\w./-]+)",
   "reason": "push forzado: reescribe la historia remota y puede borrar trabajo de otros (usa --force-with-lease si de verdad hace falta)"
  },
  {
   "id": "git-delete-protected-branch",
+  "category": "git",
   "pattern": "\\bgit\\b[^;&|]*\\b(push\\b[^;&|]*(--delete\\s+|\\s:)|branch\\s+[^;&|]*-D\\s+)(main|master|develop|production|prod|release)\\b",
   "reason": "borrar una rama protegida (main/master/develop/producción)"
  },
  {
   "id": "git-reset-hard",
+  "category": "git",
   "pattern": "\\bgit\\s+reset\\b[^;&|]*--hard\\b",
   "reason": "git reset --hard descarta cambios locales sin posibilidad de recuperarlos"
  },
  {
   "id": "git-clean-force",
+  "category": "git",
   "pattern": "\\bgit\\s+clean\\b[^;&|]*\\s-[a-zA-Z]*f",
   "reason": "git clean -f borra archivos no versionados de forma permanente"
  },
  {
   "id": "git-discard-all",
+  "category": "git",
   "pattern": "\\bgit\\s+(checkout\\s+(--\\s+)?|restore\\s+)\\.(?=\\s|$|;|&|\\|)",
   "reason": "descarta todos los cambios locales sin confirmar"
  },
  {
   "id": "git-rewrite-history",
+  "category": "git",
   "pattern": "\\bgit\\s+(filter-branch|filter-repo)\\b",
   "reason": "reescritura masiva de la historia del repositorio"
  },
  {
   "id": "rm-rf-root",
+  "category": "archivos",
   "pattern": "\\brm\\s+(-[a-zA-Z]+\\s+|--[a-z-]+\\s+)*(-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*|--recursive\\s+--force|--force\\s+--recursive|-r\\s+-f|-f\\s+-r)\\s+(--\\s+)?[\"']?(\\/\\*?|~\\/?|\\$HOME\\/?|\\.\\/?|\\.\\.\\/?|\\*|[A-Za-z]:\\\\?\\*?|\\\\)[\"']?(?=\\s|$|;|&|\\|)",
   "reason": "rm -rf sobre la raíz, el home, el directorio actual o un comodín"
  },
  {
   "id": "rm-no-preserve-root",
+  "category": "archivos",
   "pattern": "--no-preserve-root",
   "reason": "borrado recursivo de la raíz del sistema"
  },
  {
   "id": "powershell-remove-root",
+  "category": "archivos",
   "pattern": "\\b(Remove-Item|ri)\\b(?=[^;&|]*-Recurse)[^;&|]*\\s[\"']?(\\/\\*?|~\\/?|\\$HOME\\/?|\\.\\/?|\\.\\.\\/?|\\*|[A-Za-z]:\\\\?\\*?|\\\\)[\"']?(?=\\s|$|;|&|\\|)",
   "reason": "Remove-Item -Recurse sobre la raíz, el home, el directorio actual o un comodín"
  },
  {
   "id": "cmd-rd-root",
+  "category": "archivos",
   "pattern": "\\b(rd|rmdir|del|erase)\\s+(\\/[sqf]\\s+)+[\"']?([A-Za-z]:\\\\?|\\\\|\\*|\\.)[\"']?(?=\\s|$|;|&|\\|)",
   "reason": "borrado recursivo de una unidad o del directorio actual (cmd)"
  },
  {
   "id": "format-disk",
+  "category": "archivos",
   "pattern": "(\\bformat\\s+[A-Za-z]:|\\bmkfs(\\.\\w+)?\\b|\\bdd\\b[^;&|]*\\bof=\\/dev\\/(sd|hd|nvme|disk|mmcblk)|\\bdiskpart\\b|\\bFormat-Volume\\b|\\bClear-Disk\\b)",
   "reason": "formatear o sobrescribir un disco"
  },
  {
   "id": "chmod-root",
+  "category": "archivos",
   "pattern": "\\bch(mod|own)\\s+-R\\s+\\S+\\s+\\/(?=\\s|$|;|&|\\|)",
   "reason": "cambiar permisos/dueño recursivamente desde la raíz"
  },
  {
   "id": "sql-drop",
+  "category": "db",
   "pattern": "\\bdrop\\s+(database|schema|table|collection|keyspace)\\b",
   "reason": "DROP de una base de datos, esquema o tabla"
  },
  {
   "id": "sql-truncate",
+  "category": "db",
   "pattern": "\\btruncate\\s+(table\\s+)?[\\w.\"\\[\\]\\x60]+",
   "reason": "TRUNCATE borra todos los datos de la tabla"
  },
  {
   "id": "sql-delete-without-where",
+  "category": "db",
   "pattern": "\\bdelete\\s+from\\s+[\\w.\"\\[\\]\\x60]+\\s*(;|\"|'|$|\\)|--)",
   "reason": "DELETE sin WHERE borra todas las filas"
  },
  {
   "id": "sql-update-without-where",
+  "category": "db",
   "pattern": "\\bupdate\\s+[\\w.\"\\[\\]\\x60]+\\s+set\\b(?![^;]*\\bwhere\\b)[^;]*(;|$)",
   "reason": "UPDATE sin WHERE modifica todas las filas"
  },
  {
   "id": "db-tool-drop",
+  "category": "db",
   "pattern": "(\\bdropdb\\b|\\bdotnet\\s+ef\\s+database\\s+drop\\b|\\bdotnet\\s+ef\\s+database\\s+update\\s+0\\b|\\bprisma\\s+migrate\\s+reset\\b|\\bprisma\\s+db\\s+push\\b[^;&|]*(--force-reset|--accept-data-loss)|\\b(rails|rake)\\s+db:(drop|reset|purge|schema:load)\\b|\\bartisan\\s+(migrate:(fresh|reset)|db:wipe)\\b|\\bsequelize\\s+db:drop\\b|\\btypeorm\\s+schema:drop\\b|\\bknex\\s+migrate:rollback\\b[^;&|]*--all|\\bdrizzle-kit\\s+drop\\b|\\bdropDatabase\\s*\\(|\\bdb\\.\\w+\\.drop\\s*\\(|\\bFLUSHALL\\b|\\bFLUSHDB\\b|\\bmongosh?\\b[^;&|]*--eval[^;&|]*drop)",
   "reason": "comando que borra o reinicia una base de datos"
  },
  {
   "id": "infra-destroy",
-  "pattern": "(\\bterraform\\s+(destroy|apply\\b[^;&|]*-destroy)\\b|\\btofu\\s+destroy\\b|\\bpulumi\\s+destroy\\b|\\bcdk\\s+destroy\\b|\\bkubectl\\s+delete\\s+(ns|namespace|namespaces|all|pv|pvc|--all)\\b|\\bhelm\\s+uninstall\\b|\\baz\\s+(group|sql\\s+db|sql\\s+server|cosmosdb|storage\\s+account)\\s+delete\\b|\\baws\\s+(s3\\s+rb\\b[^;&|]*--force|s3\\s+rm\\b[^;&|]*--recursive|rds\\s+delete-db|dynamodb\\s+delete-table|cloudformation\\s+delete-stack)|\\bgcloud\\s+(projects|sql\\s+instances)\\s+delete\\b|\\bdocker\\s+(system|volume)\\s+prune\\b[^;&|]*(-a\\b|--all|--volumes)|\\bvercel\\s+(remove|rm)\\b|\\bgh\\s+repo\\s+delete\\b|\\bnpm\\s+unpublish\\b)",
+  "category": "infra",
+  "pattern": "(\\bterraform\\s+(destroy|apply\\b[^;&|]*-destroy)\\b|\\btofu\\s+destroy\\b|\\bpulumi\\s+destroy\\b|\\bcdk\\s+destroy\\b|\\bkubectl\\s+delete\\s+(ns|namespace|namespaces|all|pv|pvc|--all)\\b|\\bhelm\\s+uninstall\\b|\\baws\\s+(s3\\s+rb\\b[^;&|]*--force|s3\\s+rm\\b[^;&|]*--recursive|rds\\s+delete-db|dynamodb\\s+delete-table|cloudformation\\s+delete-stack)|\\bgcloud\\s+(projects|sql\\s+instances)\\s+delete\\b|\\bdocker\\s+(system|volume)\\s+prune\\b[^;&|]*(-a\\b|--all|--volumes)|\\bvercel\\s+(remove|rm)\\b|\\bgh\\s+repo\\s+delete\\b|\\bnpm\\s+unpublish\\b)",
   "reason": "destruir infraestructura, recursos en la nube, repositorios o paquetes publicados"
+ },
+ {
+  "id": "azure-destroy",
+  "category": "infra",
+  "pattern": "(\\baz\\s+(?:[a-z][\\w-]*\\s+){1,5}(delete|delete-batch|purge)\\b|\\baz\\s+rest\\b[^;&|]*--method\\s+delete\\b|\\bazd\\s+down\\b|\\baz\\s+deployment\\s+\\w+\\s+create\\b[^;&|]*--mode\\s+complete\\b)",
+  "reason": "borrar recursos o datos en Azure"
+ },
+ {
+  "id": "cloud-change",
+  "category": "nube",
+  "pattern": "(\\baz\\s+(?!(?:login|logout|account|extension|config|bicep|cloud|version|upgrade|find|interactive)\\b)(?:[a-z][\\w-]*\\s+){1,5}(create|create-for-rbac|update|set|scale|swap|start|stop|restart|deploy|up|import|restore|failover)\\b|\\baz\\s+rest\\b[^;&|]*--method\\s+(put|post|patch)\\b|\\bazd\\s+(up|provision|deploy)\\b|\\b(terraform|tofu)\\s+apply\\b|\\bpulumi\\s+up\\b|\\bcdk\\s+deploy\\b)",
+  "reason": "crear o cambiar recursos en la nube"
  }
 ];
 const ALLOW = [];
 const WEEDS = [
+ {
+  "id": "sin-implementar-js",
+  "title": "Nada de funciones que lanzan \"not implemented\"",
+  "pattern": "throw\\s+new\\s+Error\\(\\s*['\"`](not implemented|no implementado|todo|pendiente)",
+  "globs": [
+   "**/*.ts",
+   "**/*.tsx",
+   "**/*.js",
+   "**/*.mjs"
+  ],
+  "fix": "Implementa la función completa. Si falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco."
+ },
+ {
+  "id": "sin-implementar",
+  "title": "Nada de métodos sin implementar (NotImplementedException)",
+  "pattern": "throw\\s+new\\s+(System\\.)?NotImplementedException",
+  "globs": [
+   "**/*.cs"
+  ],
+  "fix": "Implementa el método completo. Si de verdad falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco."
+ },
  {
   "id": "dialogos-nativos",
   "title": "Nada de confirm/alert/prompt del navegador en la interfaz",
@@ -197,6 +248,15 @@ function findViolation(texts, rules, allow) {
 
 function blockMessage(hit) {
   const cmd = hit.text.length > 300 ? hit.text.slice(0, 300) + "…" : hit.text;
+  if (hit.rule.category === "nube") {
+    return (
+      `EN PAUSA por el guardián de arnes (${hit.rule.id}): ${hit.rule.reason}.\n` +
+      `Comando: ${cmd}\n` +
+      `Crear o cambiar recursos en la nube cuesta dinero o afecta servicios en uso. No lo rodees: explica al ` +
+      `usuario qué recurso, por qué hace falta, el costo estimado y cómo se deshace. Si lo aprueba, que lo ` +
+      `ejecute él (en Claude Code: "! comando") o lo añada a guardian.allow.`
+    );
+  }
   return (
     `BLOQUEADO por el guardián de arnes (${hit.rule.id}): ${hit.rule.reason}.\n` +
     `Comando: ${cmd}\n` +

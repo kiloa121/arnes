@@ -89,6 +89,15 @@ export function findViolation(texts, rules, allow) {
 
 export function blockMessage(hit) {
   const cmd = hit.text.length > 300 ? hit.text.slice(0, 300) + "…" : hit.text;
+  if (hit.rule.category === "nube") {
+    return (
+      `EN PAUSA por el guardián de arnes (${hit.rule.id}): ${hit.rule.reason}.\n` +
+      `Comando: ${cmd}\n` +
+      `Crear o cambiar recursos en la nube cuesta dinero o afecta servicios en uso. No lo rodees: explica al ` +
+      `usuario qué recurso, por qué hace falta, el costo estimado y cómo se deshace. Si lo aprueba, que lo ` +
+      `ejecute él (en Claude Code: "! comando") o lo añada a guardian.allow.`
+    );
+  }
   return (
     `BLOQUEADO por el guardián de arnes (${hit.rule.id}): ${hit.rule.reason}.\n` +
     `Comando: ${cmd}\n` +
