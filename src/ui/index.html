@@ -7,6 +7,8 @@
 <title>harnes</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%231a1e1b%22%2F%3E%3Cpath%20fill%3D%22%23b5e550%22%20d%3D%22M8.3%206.4h3.9v8.1a6.7%206.7%200%200%201%209.6%206v5.1h-3.9v-5.1a2.9%202.9%200%200%200-5.7%200v5.1H8.3z%22%2F%3E%3Ccircle%20cx%3D%2225.9%22%20cy%3D%2223.7%22%20r%3D%222.1%22%20fill%3D%22%23b5e550%22%2F%3E%3C%2Fsvg%3E">
 <style>
+  /* hidden debe ganar siempre: una clase con display (grid, flex) lo anula y el elemento no se oculta. */
+  [hidden] { display: none !important; }
   :root {
     --bg: #111312; --panel: #181b19; --line: #2a2f2c; --text: #e6e9e4; --muted: #8d958f;
     --lime: #b5e550; --amber: #e8b54a; --red: #ef6b5b; --teal: #5fc9b0;
