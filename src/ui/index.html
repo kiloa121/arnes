@@ -265,14 +265,18 @@
     .pl-floor .flow { animation: dash 1.1s linear infinite; }
     .pl-floor .spin { transform-box: fill-box; transform-origin: center; animation: spin 3.2s linear infinite; }
     .pl-floor .bob { animation: bob 1s ease-in-out infinite; }
-    .pl-floor .scroll { animation: scroll 3s linear infinite; }
     .pl-floor .sweep { transform-box: fill-box; transform-origin: center; animation: spin 2.6s linear infinite; }
-    .pl-floor .station { animation: rise .3s ease-out both; }
+    .pl-floor .station { transition: transform .9s cubic-bezier(.4, 0, .2, 1); }
+    .pl-floor .enter { animation: fadein .45s ease-out both; }
+    .pl-floor .leaving { animation: fadeout .35s ease-in both; }
+    .pl-floor .mono .last { animation: fadein .5s ease-out both; }
+    .pl-floor [data-part="pill"], .pl-floor [data-part="op"] { animation: fadein .35s ease-out both; }
   }
   @keyframes dash { to { stroke-dashoffset: -20; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes bob { 50% { transform: translateY(-3px); } }
-  @keyframes scroll { 0%, 20% { transform: translateY(0); } 100% { transform: translateY(-12px); } }
+  @keyframes fadein { from { opacity: 0; } }
+  @keyframes fadeout { to { opacity: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes enter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
@@ -656,14 +660,14 @@ function station(a, x, y) {
   const monitorColor = paused ? "#e8b54a" : c;
   const pill = paused ? ["#2e2614", "#e8b54a", 112] : quiet ? ["#202422", "#8d958f", 50] : ["#1f2a16", "#b5e550", 56];
   const name = actorName(a);
-  return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" transform="translate(${x} ${y})">
-    <title>${esc(a.task)}</title>
-    <g transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
-    <text class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
-    <g class="pill" transform="translate(${ST_W - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
+  return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" style="transform: translate(${x}px, ${y}px)">
+    <title data-part="title">${esc(a.task)}</title>
+    <g data-part="op" transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
+    <text data-part="nm" class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
+    <g data-part="pill" class="pill" transform="translate(${ST_W - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
     <rect class="desk" x="40" y="18" width="${ST_W - 40}" height="50" rx="7"/>
-    <svg x="48" y="23" width="${ST_W - 56}" height="40"><rect class="scr" width="${ST_W - 56}" height="40" rx="3"/>
-      <g class="${lines.length > 2 && a.state === "trabaja" ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 58 ? l.slice(0, 57) + "…" : l)}</text>`).join("")}</g></svg>
+    <svg data-part="mon" x="48" y="23" width="${ST_W - 56}" height="40"><rect class="scr" width="${ST_W - 56}" height="40" rx="3"/>
+      <g class="mono">${lines.map((l, i) => `<text ${i === lines.length - 1 ? 'class="last" ' : ""}x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 58 ? l.slice(0, 57) + "…" : l)}</text>`).join("")}</g></svg>
   </g>`;
 }
 
@@ -688,14 +692,14 @@ function plantaHtml() {
     const c = KINDS[a.kind].color;
     const mx = (x1 + x2) / 2;
     const d = `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
-    return `<path id="pl-f${i}" class="flow" stroke="${c}" d="${d}"/>
-      <g>${shapeSvg(a.kind, 9)}<animateMotion dur="2.4s" repeatCount="indefinite" path="${d}"/></g>`;
+    return `<g data-flow="${esc(a.id)}|${d}"><path class="flow" stroke="${c}" d="${d}"/>
+      <g>${shapeSvg(a.kind, 9)}<animateMotion dur="2.4s" repeatCount="indefinite" path="${d}"/></g></g>`;
   }).join("");
   // Ticket que entra: de la mesa al que lo empezó (solo al arrancar).
   const entering = actors.filter((a) => !a.parent && (a.step === "preparar" || (!a.lines.length && a.step === "implementa")) && center(a.id)).map((a) => {
     const [x2, y2] = center(a.id);
     const d = `M310 120 C 330 120, 330 ${y2}, ${x2} ${y2}`;
-    return `<path class="flow" stroke="#e6e9e4" d="${d}"/><g>${shapeSvg("dirige", 8)}<animateMotion dur="2.6s" repeatCount="indefinite" path="${d}"/></g>`;
+    return `<g data-flow="in:${esc(a.id)}|${d}"><path class="flow" stroke="#e6e9e4" d="${d}"/><g>${shapeSvg("dirige", 8)}<animateMotion dur="2.6s" repeatCount="indefinite" path="${d}"/></g></g>`;
   }).join("");
 
   const rooms = Object.entries(ROOMS).map(([k, [x, y, w, h]]) => {
@@ -717,14 +721,15 @@ function plantaHtml() {
 
   const svg = `<svg viewBox="0 0 1200 400" role="img" aria-label="Plano de la planta: quién trabaja en qué">
     <defs><radialGradient id="pl-radar"><stop offset="0" stop-color="#5fc9b0" stop-opacity=".55"/><stop offset="1" stop-color="#5fc9b0" stop-opacity="0"/></radialGradient></defs>
-    ${rooms}
+    <g data-layer="static">${rooms}
     <path class="wall" d="M10 10 H1190 V390 H10 Z M330 10 V150 M330 240 V390 M760 10 V130 M760 230 V390 M330 200 H720 M800 200 H1190"/>
     <text class="room-t" x="26" y="32" fill="#8d958f">MESA DE ENTRADA</text>
     ${queue}${p.queue.length > 4 ? `<text class="sub" x="30" y="232">+${p.queue.length - 4} tickets más</text>` : ""}
     ${p.idle.length ? `<text class="room-t" x="26" y="${p.queue.length ? 250 : 98}" fill="#8d958f">DISPONIBLES</text>` : ""}${idle}
     ${!p.queue.length ? `<text class="sub" x="26" y="60">Sin tickets en espera.</text>` : ""}
-    ${nothing}${entering}${flows}
-    ${actors.filter((a) => pos[a.id]).map((a) => station(a, ...pos[a.id])).join("")}
+    ${nothing}</g>
+    <g data-layer="flows">${entering}${flows}</g>
+    <g data-layer="stations">${actors.filter((a) => pos[a.id]).map((a) => station(a, ...pos[a.id])).join("")}</g>
   </svg>`;
 
   const card = (a) => {
@@ -746,15 +751,60 @@ function plantaHtml() {
   const quiet = actors.filter((a) => a.state === "espera").length;
   const others = (p.elsewhere || []).map((e) => `${NAMES[e.agent] || e.agent} en ${baseName(e.cwd)}`);
   return `<div class="pl">
-    <div class="pl-head"><p>${state.demo ? '<span class="pl-tag">DEMO</span> ' : ""}<b>${working}</b> trabajando${waiting ? ` · <b style="color:var(--amber)">${waiting}</b> parado por el guardián` : ""}${quiet ? ` · <b>${quiet}</b> esperando` : ""} · <b>${p.queue.length}</b> tickets${others.length ? ` · <span title="${esc(others.join(", "))}">también ${others.length} en otros proyectos</span>` : ""}</p>
+    <div class="pl-head" data-layer="head"><p>${state.demo ? '<span class="pl-tag">DEMO</span> ' : ""}<b>${working}</b> trabajando${waiting ? ` · <b style="color:var(--amber)">${waiting}</b> parado por el guardián` : ""}${quiet ? ` · <b>${quiet}</b> esperando` : ""} · <b>${p.queue.length}</b> tickets${others.length ? ` · <span title="${esc(others.join(", "))}">también ${others.length} en otros proyectos</span>` : ""}</p>
       <div class="right"><div class="pl-roles">${Object.entries(KINDS).map(([k, v]) => `<span>${iconSvg(k, 12)}${v.label}</span>`).join("")}</div>
       <button class="pl-demo" data-demo aria-pressed="${!!state.demo}">${state.demo ? "■ Detener demo" : "▶ Ver demo"}</button></div></div>
     <div class="pl-body"><div class="pl-floor">${svg}</div>
-    <div class="pl-crew">${actors.map(card).join("")}${p.idle.map(idleCard).join("")}</div></div>
+    <div class="pl-crew" data-layer="crew">${actors.map(card).join("")}${p.idle.map(idleCard).join("")}</div></div>
   </div>`;
 }
 
 VIEWS.planta = () => `<div id="planta-root">${plantaHtml()}</div>`;
+
+/**
+ * Actualiza la planta tocando solo lo que cambió. Redibujarla entera reiniciaba todas las
+ * animaciones cada pocos segundos (se veía a saltos); así los anillos siguen girando, los
+ * paquetes siguen su viaje y un operario que cambia de sala se desliza hasta ella.
+ */
+function patchPlanta() {
+  const root = $("planta-root");
+  if (!root) return;
+  const oldStations = root.querySelector('[data-layer="stations"]');
+  if (!oldStations || !state.planta || state.planta.error) { root.innerHTML = plantaHtml(); return; }
+  const next = document.createElement("div");
+  next.innerHTML = plantaHtml();
+  for (const layer of ["head", "static", "crew"]) {
+    const o = root.querySelector(`[data-layer="${layer}"]`), n = next.querySelector(`[data-layer="${layer}"]`);
+    if (o && n && o.innerHTML !== n.innerHTML) o.replaceWith(n);
+  }
+  keyed(root.querySelector('[data-layer="flows"]'), next.querySelector('[data-layer="flows"]'), "flow", (o, n) => { if (o.outerHTML !== n.outerHTML) o.replaceWith(n); });
+  keyed(oldStations, next.querySelector('[data-layer="stations"]'), "actor", (o, n) => {
+    o.style.transform = n.style.transform;
+    o.setAttribute("aria-label", n.getAttribute("aria-label"));
+    for (const part of n.querySelectorAll("[data-part]")) {
+      const op = o.querySelector(`[data-part="${part.dataset.part}"]`);
+      if (!op) o.append(part.cloneNode(true));
+      else if (op.outerHTML !== part.outerHTML) op.replaceWith(part.cloneNode(true));
+    }
+  });
+}
+
+/** Sincroniza los hijos de `o` con los de `n` por `data-<key>`: quita, añade o actualiza. */
+function keyed(o, n, key, update) {
+  if (!o || !n) return;
+  const attr = `data-${key}`;
+  const want = new Map([...n.children].map((c) => [c.getAttribute(attr), c]));
+  for (const c of [...o.children]) {
+    if (want.has(c.getAttribute(attr)) || c.classList.contains("leaving")) continue;
+    c.classList.add("leaving");
+    setTimeout(() => c.remove(), 350);
+  }
+  for (const [k, c] of want) {
+    const old = [...o.children].find((x) => x.getAttribute(attr) === k && !x.classList.contains("leaving"));
+    if (old) update(old, c);
+    else { c.classList.add("enter"); o.append(c); }
+  }
+}
 
 // ---------- Demo: una tarea de punta a punta con datos simulados ----------
 const DEMO_T = "Alertas por correo cuando vence una inspección";
@@ -866,7 +916,7 @@ function showPlanta(p, demo) {
       if (prev) flash(`El guardián paró a ${NAMES[a.agent] || a.agent}: ${pz.command.slice(0, 60)}`, "err");
     }
   }
-  if (state.tab === "planta" && $("planta-root")) $("planta-root").innerHTML = plantaHtml();
+  if (state.tab === "planta" && $("planta-root")) patchPlanta();
   if (demo) return;
   // Si cambió quién trabaja, el tablero también se pone al día.
   if (prev && JSON.stringify(prev.actors?.map((a) => a.card + a.step)) !== JSON.stringify(p.actors?.map((a) => a.card + a.step))) refreshBoard();
