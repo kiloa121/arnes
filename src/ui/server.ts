@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
+import { planta } from "./planta.ts";
 import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "./tablero.ts";
 import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
@@ -125,6 +126,35 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: st
     } catch (e) {
       return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
     }
+  }
+  // Planta: quién trabaja en qué. `/stream` empuja cada cambio al momento (un evento por cambio,
+  // revisando cada segundo en el servidor) para que la página no tenga que preguntar.
+  if (url.pathname === "/api/planta" || url.pathname === "/api/planta/stream") {
+    if (!opts.repo) return send(res, 400, { error: "elija primero un proyecto" });
+    const repo = opts.repo;
+    const read = () => {
+      try {
+        return JSON.stringify(planta(repo));
+      } catch (e) {
+        return JSON.stringify({ error: e instanceof Error ? e.message : String(e) });
+      }
+    };
+    if (url.pathname === "/api/planta") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return void res.end(read());
+    }
+    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
+    let last = "";
+    const tick = () => {
+      const now = read();
+      if (now !== last) res.write(`data: ${now}\n\n`);
+      else res.write(": ping\n\n");
+      last = now;
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    req.on("close", () => clearInterval(timer));
+    return;
   }
   // Tablero: tickets y estado de cada tarea de la granja.
   if (url.pathname.startsWith("/api/tablero")) {

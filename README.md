@@ -92,6 +92,12 @@ desde una carpeta cualquiera, con los 18 eventos de hooks de Orca intactos.
 (por defecto Claude y Copilot) y la tarjeta avanza sola por *Por hacer → En marcha → En QA → Para revisar*; desde ahí la unes
 a tu código o la descartas. Las tarjetas se arrastran entre columnas como en DevOps, cada movimiento con su efecto real.
 
+La **planta** muestra en vivo quién trabaja en qué, como un plano: cada tipo de trabajo tiene su sala, forma y color
+(Dirige ◆, Programa ■, Investiga ●, Prueba ▲), los sub-agentes aparecen al delegarles y el monitor de cada puesto dice
+qué hace exactamente (archivo, comando, web). Si el guardián para una acción (p. ej. crear un recurso en Azure), el puesto
+se pone en ámbar y avisa. Los datos llegan al momento por un canal en vivo; Claude se lee de su salida `stream-json`,
+Copilot y Cursor por sus últimas líneas.
+
 `arnes ui` sirve la misma interfaz en el navegador. Además del tablero:
 - qué falta sincronizar, el cambio exacto de cada archivo y botones para aplicarlo; lo editado a mano solo se
   reemplaza si lo confirmas, y con copia previa;

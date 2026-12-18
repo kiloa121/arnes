@@ -159,6 +159,9 @@ export interface LoteTask {
   runId?: string;
   /** Paso en curso mientras corre: preparar | implementa | verifica | QA | revisa. */
   step?: string;
+  /** Quién hace el paso (agente o comando) y su log en vivo. */
+  who?: string;
+  log?: string;
 }
 
 /** Tareas de `granja paralelo`: las que aún no dejaron resultado siguen en curso. */
@@ -171,8 +174,9 @@ export function granjaLotes(repo: string): LoteTask[] {
     for (const f of readdirSync(join(lotes, lote)).filter((f) => /^tarea-\d+\.txt$/.test(f))) {
       const base = join(lotes, lote, f.replace("tarea-", "resultado-").replace(".txt", ""));
       const r = existsSync(base + ".json") ? JSON.parse(readFileSync(base + ".json", "utf8")) : undefined;
-      const step = existsSync(base + ".estado") ? readFileSync(base + ".estado", "utf8").trim() : undefined;
-      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, step });
+      // .estado: paso, quién y log, una línea cada uno (versiones viejas: solo el paso).
+      const [step, who, log] = existsSync(base + ".estado") ? readFileSync(base + ".estado", "utf8").split(/\r?\n/).map((x) => x.trim() || undefined) : [];
+      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, step, who, log });
     }
   }
   return out;

@@ -50,6 +50,9 @@ export interface Card {
   roles?: CardRoles;
   /** Tarjeta sin ticket propio (vino de la CLI o del jardín). */
   external?: boolean;
+  /** Mientras corre: quién hace el paso y su log en vivo (lo lee la planta). */
+  who?: string;
+  log?: string;
 }
 
 function storeFile(repo: string): string {
@@ -104,7 +107,7 @@ export function board(repo: string): Card[] {
     }
     const t = c.lote ? lotes.find((t) => t.lote === c.lote && t.task === c.task) : undefined;
     const column: Column = c.state === "hecha" ? "hecha" : !c.started ? "porHacer" : columnOf(t);
-    cards.push(withRun({ id: c.id, task: c.task, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles }, t?.runId ? runs.get(t.runId) : undefined));
+    cards.push(withRun({ id: c.id, task: c.task, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
   }
   if (dirty) save(repo, store);
 
@@ -114,7 +117,7 @@ export function board(repo: string): Card[] {
     if (claimed.has(key(t)) || (t.runId && (shown.has(t.runId) || store.runs[t.runId]))) continue;
     if (t.runId) shown.add(t.runId);
     const id = t.runId ? `run:${t.runId}` : `lote:${t.lote}:${cards.length}`;
-    cards.push(withRun({ id, task: t.task, column: columnOf(t), step: t.step, reason: t.reason, runId: t.runId, external: true }, t.runId ? runs.get(t.runId) : undefined));
+    cards.push(withRun({ id, task: t.task, column: columnOf(t), step: t.step, reason: t.reason, runId: t.runId, external: true, who: t.who, log: t.log }, t.runId ? runs.get(t.runId) : undefined));
   }
   for (const r of runs.values()) {
     if (shown.has(r.id) || store.runs[r.id] === "descartada") continue;

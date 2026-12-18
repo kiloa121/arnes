@@ -284,7 +284,8 @@ fn run(repo: &Path, cfg: &Config, opts: RunOptions, estado: Option<PathBuf>) -> 
         let tag = if s.attempt == 0 { "   ".to_string() } else { format!("[{}]", s.attempt) };
         if !done {
             if let Some(f) = &estado {
-                let _ = std::fs::write(f, s.kind.label());
+                // Paso, quién lo hace y su log (la interfaz lo sigue en vivo).
+                let _ = std::fs::write(f, format!("{}\n{}\n{}", s.kind.label(), s.who, s.log));
             }
             println!("{D}{tag} → {} · {}…{X}", s.kind.label(), s.who);
             return;

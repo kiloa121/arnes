@@ -235,6 +235,57 @@
     dialog[open] { animation: rise .2s ease-out; }
     dialog.drawer[open] { animation: enter .22s ease-out; }
   }
+  /* ---------- Planta: quién trabaja en qué ---------- */
+  .pl { --dirige: #e6e9e4; --programa: #b5e550; --investiga: #5fc9b0; --prueba: #8fb3ff; display: grid; gap: var(--s3); }
+  .pl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+  .pl-head p { margin: 0; color: var(--muted); font-size: 13px; }
+  .pl-head p b { color: var(--text); font-weight: 600; }
+  .pl-roles { display: flex; gap: var(--s3); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .pl-roles span { display: inline-flex; align-items: center; gap: 6px; }
+  .pl-floor { border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    background: linear-gradient(#1b1f1c 1px, transparent 1px) 0 0/28px 28px, linear-gradient(90deg, #1b1f1c 1px, transparent 1px) 0 0/28px 28px, #111312; }
+  .pl-floor svg { display: block; width: 100%; height: auto; }
+  .pl-floor .wall { fill: none; stroke: #3a413c; stroke-width: 3; }
+  .pl-floor .room-t { font: 600 10px var(--display); letter-spacing: .18em; }
+  .pl-floor .desk { fill: #1a1e1b; stroke: #323834; stroke-width: 1.2; }
+  .pl-floor .scr { fill: #0b0d0c; stroke: #2c322e; }
+  .pl-floor .mono { font: 9px var(--mono); }
+  .pl-floor .nm { font: 600 11.5px var(--display); }
+  .pl-floor .sub { font: 9.5px var(--mono); fill: var(--muted); }
+  .pl-floor .pill text { font: 700 9px var(--display); letter-spacing: .06em; }
+  .pl-floor .flow { fill: none; stroke-width: 1.6; stroke-dasharray: 4 6; opacity: .6; }
+  .pl-floor .hit { cursor: pointer; }
+  .pl-floor .hit:hover .desk { stroke: #4a524c; }
+  .pl-floor .hit:focus-visible { outline: none; }
+  .pl-floor .hit:focus-visible .desk { stroke: var(--lime); stroke-width: 2; }
+  .pl-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s3); }
+  .pl-c { text-align: left; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--rc); border-radius: 10px; padding: var(--s3); display: grid; gap: 7px; color: var(--text); font: inherit; }
+  .pl-c:hover { border-color: #3a413c; border-top-color: var(--rc); }
+  .pl-c header { display: flex; align-items: center; gap: var(--s2); }
+  .pl-c header b { font-family: var(--display); font-weight: 600; font-size: 13px; color: var(--rc); }
+  .pl-c header em { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+  .pl-c .doing { font-size: 12.5px; line-height: 1.35; }
+  .pl-c .task { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-c.wait { border-color: #5a4a26; border-top-color: var(--rc); }
+  .pl-st { display: inline-flex; align-items: center; font: 700 10px var(--display); letter-spacing: .06em; padding: 3px 8px; border-radius: 20px; width: max-content; }
+  .pl-st.trabaja { background: #1f2a16; color: var(--lime); }
+  .pl-st.pausa { background: #2e2614; color: var(--amber); }
+  .pl-st.libre { background: #202422; color: var(--muted); }
+  .pl-pause { font-size: 11.5px; color: var(--amber); background: #221d12; border: 1px solid #4a3d20; border-radius: 8px; padding: 6px 8px; }
+  .pl-pause code { color: var(--text); }
+  .pl-c .act { font-size: 11.5px; color: var(--rc); }
+  @media (prefers-reduced-motion: no-preference) {
+    .pl-floor .flow { animation: dash 1.1s linear infinite; }
+    .pl-floor .spin { transform-box: fill-box; transform-origin: center; animation: spin 3.2s linear infinite; }
+    .pl-floor .bob { animation: bob 1s ease-in-out infinite; }
+    .pl-floor .scroll { animation: scroll 3s linear infinite; }
+    .pl-floor .sweep { transform-box: fill-box; transform-origin: center; animation: spin 2.6s linear infinite; }
+    .pl-floor .station { animation: rise .3s ease-out both; }
+  }
+  @keyframes dash { to { stroke-dashoffset: -20; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  @keyframes scroll { 0%, 20% { transform: translateY(0); } 100% { transform: translateY(-12px); } }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes enter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
@@ -311,6 +362,8 @@ function ask({ title, body = "", ok = "Aceptar", danger = false }) {
 }
 
 async function load() {
+  state.planta = null;
+  startLive();
   if (!state.repo) { state.data = null; return render(); }
   $("view").innerHTML = '<p class="empty">Cargando…</p>';
   try {
@@ -322,8 +375,8 @@ async function load() {
   }
 }
 
-const ICONS = {"tablero":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.5\"/><rect x=\"10\" y=\"4\" width=\"5\" height=\"11\" rx=\"1.5\"/><rect x=\"17\" y=\"4\" width=\"4\" height=\"7\" rx=\"1.5\"/></svg>","jardin":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21v-9\"/><path d=\"M12 12c0-4 3-7 8-7 0 5-3 8-8 7z\"/><path d=\"M12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6 7 5.5z\"/></svg>","cerebro":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z\"/><path d=\"M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z\"/></svg>","ajustes":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>"};
-const TABS = [["tablero", "Tablero"], ["jardin", "Jardín"], ["cerebro", "Memoria"], ["ajustes", "Configuración"]];
+const ICONS = {"planta":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M12 3v7M12 14v7M3 12h6M15 12h6\"/></svg>","tablero":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.5\"/><rect x=\"10\" y=\"4\" width=\"5\" height=\"11\" rx=\"1.5\"/><rect x=\"17\" y=\"4\" width=\"4\" height=\"7\" rx=\"1.5\"/></svg>","jardin":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21v-9\"/><path d=\"M12 12c0-4 3-7 8-7 0 5-3 8-8 7z\"/><path d=\"M12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6 7 5.5z\"/></svg>","cerebro":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z\"/><path d=\"M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z\"/></svg>","ajustes":"<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>"};
+const TABS = [["tablero", "Tablero"], ["planta", "Planta"], ["jardin", "Jardín"], ["cerebro", "Memoria"], ["ajustes", "Configuración"]];
 const SUBS = [["resumen", "Resumen"], ["pendiente", "Cambios pendientes"], ["contenido", "Qué saben sus IAs"], ["fidelidad", "Compatibilidad"]];
 const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
 const COLORS = { claude: "#e8b54a", copilot: "#5fc9b0", cursor: "#c9cfc9", codex: "#9ab0ff", opencode: "#b5e550" };
@@ -340,13 +393,13 @@ function render() {
     $("view").innerHTML = welcome();
     return;
   }
-  const badge = { tablero: running().length, ajustes: d.pending.length };
+  const badge = { tablero: running().length, planta: state.planta?.actors?.filter((a) => a.state === "pausa").length || 0, ajustes: d.pending.length };
   $("tabs").innerHTML = TABS.map(([id, label]) =>
     `<button role="tab" aria-selected="${id === state.tab}" data-tab="${id}"><span class="ico" aria-hidden="true">${ICONS[id]}</span>${label}${badge[id] ? `<span class="count">${badge[id]}</span>` : ""}</button>`).join("");
   $("sidefacts").innerHTML = sidebarFacts(d);
   const label = TABS.find(([id]) => id === state.tab)?.[1] || "";
   $("crumb").innerHTML = `${esc(baseName(state.repo))} › <b>${label}</b>`;
-  $("newtask").hidden = state.tab !== "tablero" || !d.ias.length;
+  $("newtask").hidden = (state.tab !== "tablero" && state.tab !== "planta") || !d.ias.length;
   // Solo se avisa cuando hay algo que aplicar; si todo está al día no hace falta ningún botón.
   $("pending").innerHTML = d.pending.length && !(state.tab === "ajustes" && state.sub === "pendiente")
     ? `<div class="banner"><span>Hay ${d.pending.length} cambio(s) de configuración sin aplicar a sus IAs.</span><button data-go="pendiente">Ver</button><button class="primary" id="sync">Aplicar</button></div>` : "";
@@ -581,6 +634,203 @@ async function saveTask(start) {
 }
 
 /** Detalle de una tarjeta: ticket completo, informe y acciones según su columna. */
+// ---------- Planta: quién trabaja en qué, en vivo ----------
+// Forma y color = tipo de trabajo; etiqueta = qué le pasa; monitor = qué hace exactamente.
+const KINDS = {
+  dirige: { label: "Dirige", room: "DIRECCIÓN", color: "#e6e9e4" },
+  programa: { label: "Programa", room: "TALLER", color: "#b5e550" },
+  investiga: { label: "Investiga", room: "INVESTIGACIÓN", color: "#5fc9b0" },
+  prueba: { label: "Prueba", room: "PRUEBAS", color: "#8fb3ff" },
+};
+const ROOMS = { dirige: [300, 10, 300, 190], programa: [600, 10, 290, 190], investiga: [300, 200, 300, 190], prueba: [600, 200, 290, 190] };
+const ST_LABEL = { trabaja: "TRABAJA", pausa: "EL GUARDIÁN LO PARÓ", libre: "LIBRE" };
+
+/** Silueta de cada tipo: rombo, cuadrado, círculo, triángulo. */
+function shapeSvg(kind, r, { ring = false, spin = false, color = KINDS[kind].color, dim = false } = {}) {
+  const op = dim ? ' opacity=".45"' : "";
+  const s = r * 0.5;
+  const core = {
+    dirige: `<rect x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" transform="rotate(45)" fill="${color}"/>`,
+    programa: `<rect x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="${s / 3}" fill="${color}"/>`,
+    investiga: `<circle r="${s}" fill="${color}"/>`,
+    prueba: `<path d="M0 ${-s * 1.2} L${s * 1.1} ${s * 0.8} H${-s * 1.1} Z" fill="${color}"/>`,
+  }[kind];
+  if (!ring) return `<g${op}>${core}</g>`;
+  const R = r;
+  const cls = spin ? ' class="spin"' : "";
+  const dash = spin ? ' stroke-dasharray="6 4"' : "";
+  const outline = {
+    dirige: `<rect${cls} x="${-R * 0.72}" y="${-R * 0.72}" width="${R * 1.44}" height="${R * 1.44}" transform="rotate(45)" fill="none" stroke="${color}" stroke-width="1.5"${dash}/>`,
+    programa: `<rect${cls} x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" rx="6" fill="none" stroke="${color}" stroke-width="1.5"${dash}/>`,
+    investiga: `<circle${cls} r="${R}" fill="none" stroke="${color}" stroke-width="1.5"${dash}/>`,
+    prueba: `<path${cls} d="M0 ${-R * 1.1} L${R} ${R * 0.75} H${-R} Z" fill="none" stroke="${color}" stroke-width="1.5"${dash}/>`,
+  }[kind];
+  return `<g${op}>${outline}${core}</g>`;
+}
+const iconSvg = (kind, size = 16) => `<svg width="${size}" height="${size}" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" aria-hidden="true">${shapeSvg(kind, size)}</svg>`;
+
+/** Puesto de trabajo: operario + escritorio con monitor (lo que hace de verdad) + estado. */
+function station(a, x, y) {
+  const c = KINDS[a.kind].color;
+  const paused = a.state === "pausa";
+  const lines = (a.lines.length ? a.lines : [a.doing]).slice(-3);
+  const radar = a.kind === "investiga" && !paused ? `<circle r="20" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
+  const bubble = paused ? `<g class="bob" transform="translate(8 -30)"><rect width="18" height="17" rx="5" fill="#e8b54a"/><text x="9" y="12.5" text-anchor="middle" font-weight="700" font-size="11" fill="#111312">!</text></g>` : "";
+  const monitorColor = paused ? "#e8b54a" : c;
+  const pill = paused ? ["#2e2614", "#e8b54a", 112] : ["#1f2a16", "#b5e550", 56];
+  const name = a.parent ? `sub-agente · ${a.name}` : NAMES[a.agent] || a.agent;
+  return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" transform="translate(${x} ${y})">
+    <title>${esc(a.task)}</title>
+    <g transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: !paused, color: paused ? "#e8b54a" : c })}${bubble}</g>
+    <text class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
+    <g class="pill" transform="translate(${250 - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : "TRABAJA"}</text></g>
+    <rect class="desk" x="40" y="18" width="210" height="50" rx="7"/>
+    <svg x="48" y="23" width="194" height="40"><rect class="scr" width="194" height="40" rx="3"/>
+      <g class="${lines.length > 2 && !paused ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 38 ? l.slice(0, 37) + "…" : l)}</text>`).join("")}</g></svg>
+  </g>`;
+}
+
+function plantaHtml() {
+  const p = state.planta;
+  if (!p) return '<p class="empty">Cargando la planta…</p>';
+  if (p.error) return `<p class="empty">${esc(p.error)}</p>`;
+  const actors = p.actors;
+  // Cada sala tiene dos puestos; si hay más, se indica cuántos quedan fuera de vista.
+  const pos = {};
+  const extra = {};
+  const bykind = {};
+  for (const a of actors) (bykind[a.kind] ||= []).push(a);
+  for (const [k, list] of Object.entries(bykind)) {
+    const [rx, ry] = ROOMS[k];
+    list.slice(0, 2).forEach((a, i) => (pos[a.id] = [rx + 22, ry + 34 + i * 76]));
+    if (list.length > 2) extra[k] = list.length - 2;
+  }
+  const center = (id) => pos[id] && [pos[id][0] + 18, pos[id][1] + 34];
+  const flows = actors.filter((a) => a.parent && center(a.id) && center(a.parent)).map((a, i) => {
+    const [x1, y1] = center(a.parent), [x2, y2] = center(a.id);
+    const c = KINDS[a.kind].color;
+    const mx = (x1 + x2) / 2;
+    const d = `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+    return `<path id="pl-f${i}" class="flow" stroke="${c}" d="${d}"/>
+      <g>${shapeSvg(a.kind, 9)}<animateMotion dur="2.4s" repeatCount="indefinite" path="${d}"/></g>`;
+  }).join("");
+  // Ticket que entra: de la mesa al que lo empezó (solo al arrancar).
+  const entering = actors.filter((a) => !a.parent && (a.step === "preparar" || (!a.lines.length && a.step === "implementa")) && center(a.id)).map((a) => {
+    const [x2, y2] = center(a.id);
+    const d = `M200 120 C 250 120, 270 ${y2}, ${x2} ${y2}`;
+    return `<path class="flow" stroke="#e6e9e4" d="${d}"/><g>${shapeSvg("dirige", 8)}<animateMotion dur="2.6s" repeatCount="indefinite" path="${d}"/></g>`;
+  }).join("");
+
+  const rooms = Object.entries(ROOMS).map(([k, [x, y, w, h]]) => {
+    const c = KINDS[k].color;
+    const label = (k === "dirige" || k === "programa") ? `<text class="room-t" x="${x + 16}" y="${y + 22}" fill="${c}">${KINDS[k].room}</text>` : `<text class="room-t" x="${x + 16}" y="${y + h - 10}" fill="${c}">${KINDS[k].room}</text>`;
+    const more = extra[k] ? `<text class="sub" x="${x + w - 16}" y="${k === "dirige" || k === "programa" ? y + 22 : y + h - 10}" text-anchor="end">+${extra[k]} más</text>` : "";
+    const busy = bykind[k]?.length;
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity="${busy ? 0.06 : 0.025}"/>${label}${more}`;
+  }).join("");
+
+  const queue = p.queue.slice(0, 4).map((q, i) => `<g class="hit" tabindex="0" role="button" data-card-svg="${esc(q.id)}" transform="translate(36 ${56 + i * 42})">
+      <title>${esc(q.task)}</title><rect class="desk" width="160" height="34" rx="6"/>
+      <text x="12" y="21" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, 26))}${q.task.length > 26 ? "…" : ""}</text></g>`).join("");
+  const idle = p.idle.slice(0, 4).map((n, i) => `<g class="hit" tabindex="0" role="button" data-idle="${esc(n)}" transform="translate(${44 + (i % 2) * 120} ${(p.queue.length ? 272 : 120) + Math.floor(i / 2) * 44})">
+      <title>Darle una tarea a ${esc(NAMES[n] || n)}</title>
+      <circle r="13" fill="none" stroke="#3d443f" stroke-width="1.5"/><circle r="5" fill="#59615b"/>
+      <text class="nm" x="20" y="4" fill="#c9cfc8">${esc(NAMES[n] || n)}</text><text class="sub" x="20" y="16">libre</text></g>`).join("");
+  const nothing = !actors.length ? `<text class="sub" x="450" y="104" text-anchor="middle">Nada en marcha.</text><text class="sub" x="450" y="120" text-anchor="middle">Cree una tarea y aquí verá quién la hace.</text>` : "";
+
+  const svg = `<svg viewBox="0 0 900 400" role="img" aria-label="Plano de la planta: quién trabaja en qué">
+    <defs><radialGradient id="pl-radar"><stop offset="0" stop-color="#5fc9b0" stop-opacity=".55"/><stop offset="1" stop-color="#5fc9b0" stop-opacity="0"/></radialGradient></defs>
+    ${rooms}
+    <path class="wall" d="M10 10 H890 V390 H10 Z M300 10 V150 M300 240 V390 M600 10 V130 M600 230 V390 M300 200 H560 M640 200 H890"/>
+    <text class="room-t" x="26" y="32" fill="#8d958f">MESA DE ENTRADA</text>
+    ${queue}${p.queue.length > 4 ? `<text class="sub" x="36" y="232">+${p.queue.length - 4} tickets más</text>` : ""}
+    ${p.idle.length ? `<text class="room-t" x="26" y="${p.queue.length ? 250 : 98}" fill="#8d958f">DISPONIBLES</text>` : ""}${idle}
+    ${!p.queue.length ? `<text class="sub" x="26" y="60">Sin tickets en espera.</text>` : ""}
+    ${nothing}${entering}${flows}
+    ${actors.filter((a) => pos[a.id]).map((a) => station(a, ...pos[a.id])).join("")}
+  </svg>`;
+
+  const card = (a) => {
+    const k = KINDS[a.kind];
+    const name = a.parent ? `Sub-agente · ${a.name}` : NAMES[a.agent] || a.agent;
+    const pauses = a.pauses.length ? `<div class="pl-pause">El guardián lo paró${a.pauses.length > 1 ? ` (${a.pauses.length} veces)` : ""}: <code>${esc(a.pauses.at(-1).command.slice(0, 70))}</code></div>` : "";
+    return `<button class="pl-c ${a.state === "pausa" ? "wait" : ""}" data-actor="${esc(a.id)}" style="--rc:${k.color}">
+      <header>${iconSvg(a.kind)}<div><b>${esc(name)}</b><em>${k.label} · ${esc(a.step || "")}</em></div></header>
+      <span class="pl-st ${a.state}">${ST_LABEL[a.state]}</span>
+      <div class="doing">${esc(a.doing)}</div>${pauses}
+      <div class="task">${esc(a.task.split("\n")[0])}</div></button>`;
+  };
+  const idleCard = (n) => `<button class="pl-c" data-idle="${esc(n)}" style="--rc:#59615b">
+      <header><svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true"><circle r="6" fill="none" stroke="#59615b" stroke-width="1.5"/></svg><div><b style="color:var(--muted)">${esc(NAMES[n] || n)}</b><em>disponible</em></div></header>
+      <span class="pl-st libre">LIBRE</span><div class="act" style="color:var(--lime)">+ Darle una tarea</div></button>`;
+
+  const working = actors.filter((a) => a.state === "trabaja").length;
+  const waiting = actors.filter((a) => a.state === "pausa").length;
+  return `<div class="pl">
+    <div class="pl-head"><p><b>${working}</b> trabajando${waiting ? ` · <b style="color:var(--amber)">${waiting}</b> parado por el guardián` : ""} · <b>${p.queue.length}</b> en espera</p>
+      <div class="pl-roles">${Object.entries(KINDS).map(([k, v]) => `<span>${iconSvg(k, 12)}${v.label}</span>`).join("")}</div></div>
+    <div class="pl-floor">${svg}</div>
+    <div class="pl-crew">${actors.map(card).join("")}${p.idle.map(idleCard).join("")}</div>
+  </div>`;
+}
+
+VIEWS.planta = () => `<div id="planta-root">${plantaHtml()}</div>`;
+
+/** Abre lo que hace un operario: si el guardián lo paró, primero el porqué. */
+async function openActor(id) {
+  const a = state.planta?.actors.find((x) => x.id === id);
+  if (!a) return;
+  const pause = a.pauses.at(-1);
+  if (pause && !(await ask({ title: `El guardián paró a ${a.parent ? "un sub-agente" : NAMES[a.agent] || a.agent}`, body: pause.text, ok: "Ver la tarea" }))) return;
+  openCard(a.card);
+}
+
+// Canal en vivo con el servidor: cada cambio llega al momento (sin preguntar cada pocos segundos).
+const seenPauses = new Set();
+let liveAbort = null;
+async function startLive() {
+  liveAbort?.abort();
+  if (!state.repo) return;
+  const ctrl = (liveAbort = new AbortController());
+  try {
+    const res = await fetch("/api/planta/stream", { headers: { "x-arnes-token": TOKEN }, signal: ctrl.signal });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        if (chunk.startsWith("data: ")) onPlanta(JSON.parse(chunk.slice(6)));
+      }
+    }
+  } catch (e) {
+    if (ctrl.signal.aborted) return;
+  }
+  // Se cortó (el servidor se reinició, cambió de proyecto…): se reintenta en un momento.
+  if (liveAbort === ctrl) setTimeout(startLive, 3000);
+}
+
+function onPlanta(p) {
+  const prev = state.planta;
+  state.planta = p;
+  for (const a of p.actors || []) {
+    for (const pz of a.pauses) {
+      const key = `${a.id}|${pz.rule}|${pz.command}`;
+      if (seenPauses.has(key)) continue;
+      seenPauses.add(key);
+      if (prev) flash(`El guardián paró a ${NAMES[a.agent] || a.agent}: ${pz.command.slice(0, 60)}`, "err");
+    }
+  }
+  if (state.tab === "planta" && $("planta-root")) $("planta-root").innerHTML = plantaHtml();
+  // Si cambió quién trabaja, el tablero también se pone al día.
+  if (prev && JSON.stringify(prev.actors?.map((a) => a.card + a.step)) !== JSON.stringify(p.actors?.map((a) => a.card + a.step))) refreshBoard();
+}
+
 async function openCard(id) {
   const c = state.board.find((x) => x.id === id);
   if (!c) return;
@@ -658,6 +908,11 @@ document.addEventListener("click", async (e) => {
     t.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === t)));
   } else if (t.dataset.save) {
     saveTask(t.dataset.save === "now");
+  } else if (t.dataset.actor) {
+    openActor(t.dataset.actor);
+  } else if (t.dataset.idle) {
+    state.form.implementa = t.dataset.idle;
+    openNewTask();
   } else if (t.dataset.card) {
     openCard(t.dataset.card);
   } else if (t.dataset.act) {
@@ -777,6 +1032,21 @@ document.addEventListener("drop", async (e) => {
     flash({ lanzar: "En marcha.", reintentar: "Reintentando.", devolver: "Devuelta a Por hacer.", unir: `Unida: ${r.merged || ""} ya está en su código.`, cerrar: "Cerrada." }[r.action] || "Movida.");
   } catch (err) { flash(err.message, "err"); }
   refreshBoard();
+});
+
+// Puestos del plano (son <g> de SVG, no botones): clic y teclado.
+function plantaTarget(e) {
+  return e.target.closest?.("g[data-actor], g[data-idle], g[data-card-svg]");
+}
+function plantaGo(g) {
+  if (g.dataset.actor) openActor(g.dataset.actor);
+  else if (g.dataset.idle) { state.form.implementa = g.dataset.idle; openNewTask(); }
+  else openCard(g.dataset.cardSvg);
+}
+document.addEventListener("click", (e) => { const g = plantaTarget(e); if (g) plantaGo(g); });
+document.addEventListener("keydown", (e) => {
+  const g = plantaTarget(e);
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); plantaGo(g); }
 });
 
 // Mientras algo trabaja, el tablero se actualiza solo cada 4 s (y al volver a la ventana).

@@ -254,7 +254,7 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
     // Preparación (dependencias) una sola vez.
     for (i, cmd) in cfg.setup.iter().enumerate() {
         let log = dir.join(format!("0-setup-{i}.log"));
-        progress(&placeholder(0, Kind::Setup, cmd), false);
+        progress(&placeholder(0, Kind::Setup, cmd, &log), false);
         let o = process::run(process::shell(cmd), &worktree, None, &log, timeout)?;
         let step = Step {
             attempt: 0,
@@ -403,7 +403,8 @@ fn over_budget(cfg: &Config, out: &Outcome) -> bool {
     cfg.max_cost_usd.is_some_and(|max| out.cost() >= max)
 }
 
-fn placeholder(attempt: u32, kind: Kind, who: &str) -> Step {
+/// Paso que empieza: lleva ya su log para que la interfaz pueda seguirlo en vivo.
+fn placeholder(attempt: u32, kind: Kind, who: &str, log: &Path) -> Step {
     Step {
         attempt,
         kind,
@@ -414,7 +415,7 @@ fn placeholder(attempt: u32, kind: Kind, who: &str) -> Step {
         tokens: 0,
         estimated: false,
         cost_usd: None,
-        log: String::new(),
+        log: log.display().to_string(),
     }
 }
 
@@ -436,8 +437,8 @@ fn agent_step(
     progress: Progress,
 ) -> Result<Step> {
     let name = format!("{attempt}-{}", kind.label());
-    progress(&placeholder(attempt, kind, &role.label()), false);
     let log = dir.join(format!("{name}.log"));
+    progress(&placeholder(attempt, kind, &role.label(), &log), false);
     let run: AgentRun = agent::run(cfg.agent(&role.agent)?, role, prompt, wt, &name, &log, timeout)?;
     std::fs::write(dir.join(format!("{name}.txt")), &run.text)?;
     let detail = if run.timed_out {
@@ -481,7 +482,7 @@ fn run_checks(
 ) -> Result<Option<String>> {
     for (i, cmd) in cfg.checks.iter().enumerate() {
         let log = dir.join(format!("{attempt}-checks{phase}-{i}.log"));
-        progress(&placeholder(attempt, Kind::Checks, cmd), false);
+        progress(&placeholder(attempt, Kind::Checks, cmd, &log), false);
         let o = process::run(process::shell(cmd), wt, None, &log, timeout)?;
         let tail = process::tail(&o.text, cfg.max_feedback_chars);
         let step = Step {

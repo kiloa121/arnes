@@ -25,7 +25,8 @@ pub enum PromptMode {
 #[serde(rename_all = "kebab-case")]
 pub enum OutputFormat {
     Text,
-    /// `claude -p --output-format json`: trae el texto, el costo y los tokens reales.
+    /// `claude -p --output-format stream-json --verbose`: un evento JSON por línea mientras trabaja
+    /// (la interfaz lo sigue en vivo); el último (`type: result`) trae el texto, el costo y los tokens.
     ClaudeJson,
 }
 
@@ -145,7 +146,7 @@ pub fn builtin_agents() -> BTreeMap<String, AgentSpec> {
         "claude".into(),
         spec(
             "claude",
-            &["-p", "--output-format", "json", "--permission-mode", "bypassPermissions"],
+            &["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions"],
             Stdin,
             &["--model", "{model}"],
             ClaudeJson,

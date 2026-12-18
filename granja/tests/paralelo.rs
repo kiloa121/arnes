@@ -91,5 +91,9 @@ fn paralelo_lanza_cada_tarea_en_su_rama_y_resume() {
     let lotes = repo.join(".git/granja/lotes");
     let lote = std::fs::read_dir(&lotes).unwrap().next().unwrap().unwrap().path();
     let estado = std::fs::read_to_string(lote.join("resultado-1.estado")).unwrap();
-    assert!(["implementa", "verifica", "QA", "revisa"].contains(&estado.as_str()), "{estado}");
+    // Formato: paso, quién y log del paso (la interfaz lo sigue en vivo).
+    let mut lines = estado.lines();
+    assert!(["implementa", "verifica", "QA", "revisa"].contains(&lines.next().unwrap()), "{estado}");
+    assert!(lines.next().is_some(), "{estado}");
+    assert!(lines.next().is_some_and(|l| l.ends_with(".log")), "{estado}");
 }

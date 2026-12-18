@@ -51,6 +51,7 @@ Base: el `engine` ya es una API sin dependencias de terminal.
 - [ ] Editor de skills/reglas con contador de tokens
 - [x] Panel de la granja: lanzar tareas en paralelo y verlas en curso
 - [x] Tablero kanban con el paso en curso de cada tarea, arrastrar entre columnas, unir o descartar
+- [x] Planta: plano en vivo de quién trabaja en qué, sub-agentes y pausas del guardián (canal en vivo, sin sondeo)
 - [x] App de escritorio en Rust (tao + wry) con icono propio
 
 ## Ideas en evaluación

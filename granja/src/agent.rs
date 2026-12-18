@@ -69,10 +69,14 @@ pub fn run(
 /// Saca texto, costo y tokens de la salida JSON de `claude -p`.
 pub fn parse_claude_json(raw: &str) -> (String, Option<f64>, Option<u64>) {
     // Puede haber avisos antes del JSON: se toma desde la primera llave de la última línea que parsea.
-    let parsed = raw
+    // Con stream-json hay un evento por línea: se busca el `result`, no el último evento cualquiera.
+    let events: Vec<serde_json::Value> = raw
         .lines()
         .rev()
-        .find_map(|l| l.find('{').and_then(|i| serde_json::from_str::<serde_json::Value>(&l[i..]).ok()));
+        .filter_map(|l| l.find('{').and_then(|i| serde_json::from_str::<serde_json::Value>(&l[i..]).ok()))
+        .collect();
+    let parsed =
+        events.iter().find(|v| v.get("type").and_then(|t| t.as_str()) == Some("result")).or(events.first()).cloned();
     let Some(v) = parsed else {
         return (raw.trim().to_string(), None, None);
     };
@@ -112,5 +116,12 @@ mod tests {
         assert_eq!(c, Some(0.012));
         assert_eq!(k, Some(1150));
         assert_eq!(parse_claude_json("texto plano").0, "texto plano");
+
+        // stream-json: eventos por línea; manda el último (`result`).
+        let stream = "{\"type\":\"system\",\"subtype\":\"init\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Edit\",\"input\":{\"file_path\":\"a.ts\"}}]}}\n{\"type\":\"result\",\"result\":\"hecho\",\"total_cost_usd\":0.5,\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}\n";
+        let (t, c, k) = parse_claude_json(stream);
+        assert_eq!(t, "hecho");
+        assert_eq!(c, Some(0.5));
+        assert_eq!(k, Some(15));
     }
 }
