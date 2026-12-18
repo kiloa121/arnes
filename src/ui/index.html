@@ -216,6 +216,15 @@
     dialog[open] { animation: rise .2s ease-out; }
     dialog.drawer[open] { animation: enter .22s ease-out; }
   }
+  /* ---------- Cerebro: grafo vivo ---------- */
+  .brain { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: var(--s4);
+    background: radial-gradient(ellipse at 50% 45%, #18211a 0, #111312 65%); }
+  .brain canvas { display: block; width: 100%; height: 460px; touch-action: none; }
+  .brain-tip { position: absolute; max-width: 270px; display: grid; gap: 4px; padding: 8px 10px; background: rgba(24, 27, 25, .96); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; pointer-events: none; }
+  .brain-tip span { color: var(--muted); line-height: 1.35; }
+  .brain-legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); pointer-events: none; }
+  .brain-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 6px currentColor; }
+
   /* ---------- Planta: quién trabaja en qué ---------- */
   .pl { --dirige: #e6e9e4; --programa: #b5e550; --investiga: #5fc9b0; --prueba: #8fb3ff; display: grid; gap: var(--s3); }
   .pl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
@@ -228,6 +237,8 @@
   .pl-floor svg { display: block; width: 100%; height: auto; }
   .pl-floor .wall { fill: none; stroke: #3a413c; stroke-width: 3; }
   .pl-floor .room-t { font: 600 10px var(--display); letter-spacing: .18em; }
+  .pl-floor .room-n { font: 700 9.5px var(--display); }
+  .pl-floor .arrow { fill: none; stroke: #5a625c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pl-floor .desk { fill: #1a1e1b; stroke: #323834; stroke-width: 1.2; }
   .pl-floor .scr { fill: #0b0d0c; stroke: #2c322e; }
   .pl-floor .mono { font: 9.5px var(--mono); }
@@ -393,6 +404,7 @@ function render() {
   $("pending").innerHTML = d.pending.length && !(state.tab === "ajustes" && state.sub === "pendiente")
     ? `<div class="banner"><span>Hay ${d.pending.length} cambio(s) de configuración sin aplicar a sus IAs.</span><button data-go="pendiente">Ver</button><button class="primary" id="sync">Aplicar</button></div>` : "";
   $("view").innerHTML = state.tab === "ajustes" ? ajustes(d) : VIEWS[state.tab](d);
+  if (state.tab === "cerebro") brainGraph(d);
   const f = $("filter");
   if (f) { f.value = state.filter; f.oninput = () => { state.filter = f.value; $("rows").innerHTML = contentRows(state.data); }; }
 }
@@ -495,7 +507,10 @@ const VIEWS = {
     const b = d.brain;
     const rules = d.items.filter((i) => i.kind === "rule"), skills = d.items.filter((i) => i.kind === "skill");
     const kn = (items) => items.length ? `<table>${items.map((i) => `<tr><td class="mono">${esc(i.id)}</td><td class="muted">${esc(i.description)}</td><td class="mono muted">${i.tokens}</td></tr>`).join("")}</table>` : '<p class="muted">Ninguna.</p>';
-    const head = `<div class="grid">
+    const head = `<section class="brain"><canvas id="brain-c" aria-label="Mapa del cerebro del proyecto: lo que sus IAs saben y cómo se conecta"></canvas>
+        <div class="brain-tip" id="brain-tip" hidden></div>
+        <div class="brain-legend" id="brain-legend"></div></section>
+      <div class="grid">
         <div class="card"><b>${rules.length}</b><small>reglas que siguen</small></div>
         <div class="card"><b>${skills.length}</b><small>skills que saben usar</small></div>
         <div class="card"><b>${b?.present ? b.notes.length : 0}</b><small>decisiones y lecciones</small></div>
@@ -612,15 +627,18 @@ async function saveTask(start) {
 /** Detalle de una tarjeta: ticket completo, informe y acciones según su columna. */
 // ---------- Planta: quién trabaja en qué, en vivo ----------
 // Forma y color = tipo de trabajo; etiqueta = qué le pasa; monitor = qué hace exactamente.
+// El flujo se lee de izquierda a derecha: ENTRADA → 1 PLANIFICA → 2 INVESTIGA / 3 PROGRAMA → 4 PRUEBA → LISTO.
+// El orden de KINDS es el del flujo (también la leyenda).
 const KINDS = {
-  dirige: { label: "Dirige", room: "DIRECCIÓN", color: "#e6e9e4" },
-  programa: { label: "Programa", room: "TALLER", color: "#b5e550" },
-  investiga: { label: "Investiga", room: "INVESTIGACIÓN", color: "#5fc9b0" },
-  prueba: { label: "Prueba", room: "PRUEBAS", color: "#8fb3ff" },
+  dirige: { label: "Planifica", room: "PLANIFICA", n: 1, color: "#e6e9e4" },
+  investiga: { label: "Investiga", room: "INVESTIGA", n: 2, color: "#5fc9b0" },
+  programa: { label: "Programa", room: "PROGRAMA", n: 3, color: "#b5e550" },
+  prueba: { label: "Prueba", room: "PRUEBA", n: 4, color: "#8fb3ff" },
 };
-// Plano apaisado (1200×400): a todo el ancho queda bajo y legible.
-const ROOMS = { dirige: [330, 10, 430, 190], programa: [760, 10, 430, 190], investiga: [330, 200, 430, 190], prueba: [760, 200, 430, 190] };
-const ST_W = 400; // ancho de un puesto
+// [x, y, ancho, alto] en un plano de 1200×400.
+const ROOMS = { dirige: [190, 10, 270, 340], investiga: [480, 10, 340, 165], programa: [480, 185, 340, 165], prueba: [840, 10, 230, 340] };
+const ENTRADA = [10, 10, 160, 340], SALIDA = [1090, 10, 100, 340];
+const ST_H = 66; // alto de un puesto
 const ST_LABEL = { trabaja: "TRABAJA", pausa: "EL GUARDIÁN LO PARÓ", espera: "ESPERA", libre: "LIBRE" };
 /** Nombre visible: la IA, y si es una sesión abierta por usted, se dice. */
 const actorName = (a) => a.parent ? `sub-agente · ${a.name}` : `${NAMES[a.agent] || a.agent}${a.origin === "sesion" ? " · sesión" : ""}`;
@@ -650,24 +668,25 @@ function shapeSvg(kind, r, { ring = false, spin = false, color = KINDS[kind].col
 const iconSvg = (kind, size = 16) => `<svg width="${size}" height="${size}" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" aria-hidden="true">${shapeSvg(kind, size)}</svg>`;
 
 /** Puesto de trabajo: operario + escritorio con monitor (lo que hace de verdad) + estado. */
-function station(a, x, y) {
+function station(a, x, y, w) {
   const c = KINDS[a.kind].color;
   const paused = a.state === "pausa";
   const quiet = a.state === "espera";
   const lines = (a.lines.length ? a.lines : [a.doing]).slice(-3);
-  const radar = a.kind === "investiga" && a.state === "trabaja" ? `<circle r="20" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
-  const bubble = paused ? `<g class="bob" transform="translate(8 -30)"><rect width="18" height="17" rx="5" fill="#e8b54a"/><text x="9" y="12.5" text-anchor="middle" font-weight="700" font-size="11" fill="#111312">!</text></g>` : "";
+  const radar = a.kind === "investiga" && a.state === "trabaja" ? `<circle r="18" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
+  const bubble = paused ? `<g class="bob" transform="translate(6 -26)"><rect width="16" height="15" rx="5" fill="#e8b54a"/><text x="8" y="11.5" text-anchor="middle" font-weight="700" font-size="10" fill="#111312">!</text></g>` : "";
   const monitorColor = paused ? "#e8b54a" : c;
-  const pill = paused ? ["#2e2614", "#e8b54a", 112] : quiet ? ["#202422", "#8d958f", 50] : ["#1f2a16", "#b5e550", 56];
+  const pill = paused ? ["#2e2614", "#e8b54a", 64, "PARADO"] : quiet ? ["#202422", "#8d958f", 50, "ESPERA"] : ["#1f2a16", "#b5e550", 56, "TRABAJA"];
   const name = actorName(a);
+  const chars = Math.floor((w - 48) / 5.9);
+  const nameMax = Math.floor((w - 40 - pill[2]) / 6.6);
   return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" style="transform: translate(${x}px, ${y}px)">
     <title data-part="title">${esc(a.task)}</title>
-    <g data-part="op" transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
-    <text data-part="nm" class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
-    <g data-part="pill" class="pill" transform="translate(${ST_W - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
-    <rect class="desk" x="40" y="18" width="${ST_W - 40}" height="50" rx="7"/>
-    <svg data-part="mon" x="48" y="23" width="${ST_W - 56}" height="40"><rect class="scr" width="${ST_W - 56}" height="40" rx="3"/>
-      <g class="mono">${lines.map((l, i) => `<text ${i === lines.length - 1 ? 'class="last" ' : ""}x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 58 ? l.slice(0, 57) + "…" : l)}</text>`).join("")}</g></svg>
+    <g data-part="op" transform="translate(14 36)">${radar}${shapeSvg(a.kind, 11, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
+    <text data-part="nm" class="nm" x="34" y="10" fill="${c}">${esc(name.length > nameMax ? name.slice(0, nameMax - 1) + "…" : name)}</text>
+    <g data-part="pill" class="pill" transform="translate(${w - pill[2]} 0)"><rect width="${pill[2]}" height="14" rx="7" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.2" text-anchor="middle" fill="${pill[1]}">${pill[3]}</text></g>
+    <svg data-part="mon" x="34" y="18" width="${w - 34}" height="44"><rect class="scr" width="${w - 34}" height="44" rx="4"/>
+      <g class="mono">${lines.map((l, i) => `<text ${i === lines.length - 1 ? 'class="last" ' : ""}x="7" y="${14 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > chars ? l.slice(0, chars - 1) + "…" : l)}</text>`).join("")}</g></svg>
   </g>`;
 }
 
@@ -676,57 +695,64 @@ function plantaHtml() {
   if (!p) return '<p class="empty">Cargando la planta…</p>';
   if (p.error) return `<p class="empty">${esc(p.error)}</p>`;
   const actors = p.actors;
-  // Cada sala tiene dos puestos; si hay más, se indica cuántos quedan fuera de vista.
+  // Puestos por sala, apilados; si no caben, se indica cuántos quedan fuera.
   const pos = {};
   const extra = {};
   const bykind = {};
   for (const a of actors) (bykind[a.kind] ||= []).push(a);
   for (const [k, list] of Object.entries(bykind)) {
-    const [rx, ry] = ROOMS[k];
-    list.slice(0, 2).forEach((a, i) => (pos[a.id] = [rx + 22, ry + 34 + i * 76]));
-    if (list.length > 2) extra[k] = list.length - 2;
+    const [rx, ry, rw, rh] = ROOMS[k];
+    const fit = Math.max(1, Math.floor((rh - 30) / (ST_H + 8)));
+    list.slice(0, fit).forEach((a, i) => (pos[a.id] = [rx + 12, ry + 30 + i * (ST_H + 8), rw - 24]));
+    if (list.length > fit) extra[k] = list.length - fit;
   }
-  const center = (id) => pos[id] && [pos[id][0] + 18, pos[id][1] + 34];
-  const flows = actors.filter((a) => a.parent && center(a.id) && center(a.parent)).map((a, i) => {
-    const [x1, y1] = center(a.parent), [x2, y2] = center(a.id);
-    const c = KINDS[a.kind].color;
-    const mx = (x1 + x2) / 2;
-    const d = `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
-    return `<g data-flow="${esc(a.id)}|${d}"><path class="flow" stroke="${c}" d="${d}"/>
+  const center = (id) => pos[id] && [pos[id][0] + 14, pos[id][1] + 36];
+  const curve = (x1, y1, x2, y2) => { const mx = (x1 + x2) / 2; return `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`; };
+  const flows = actors.filter((a) => a.parent && center(a.id) && center(a.parent)).map((a) => {
+    const d = curve(...center(a.parent), ...center(a.id));
+    return `<g data-flow="${esc(a.id)}|${d}"><path class="flow" stroke="${KINDS[a.kind].color}" d="${d}"/>
       <g>${shapeSvg(a.kind, 9)}<animateMotion dur="2.4s" repeatCount="indefinite" path="${d}"/></g></g>`;
   }).join("");
-  // Ticket que entra: de la mesa al que lo empezó (solo al arrancar).
+  // Ticket que entra: de la entrada al que lo empezó (solo al arrancar).
   const entering = actors.filter((a) => !a.parent && (a.step === "preparar" || (!a.lines.length && a.step === "implementa")) && center(a.id)).map((a) => {
-    const [x2, y2] = center(a.id);
-    const d = `M310 120 C 330 120, 330 ${y2}, ${x2} ${y2}`;
+    const d = curve(170, 60, ...center(a.id));
     return `<g data-flow="in:${esc(a.id)}|${d}"><path class="flow" stroke="#e6e9e4" d="${d}"/><g>${shapeSvg("dirige", 8)}<animateMotion dur="2.6s" repeatCount="indefinite" path="${d}"/></g></g>`;
   }).join("");
 
-  const rooms = Object.entries(ROOMS).map(([k, [x, y, w, h]]) => {
+  const box = ([x, y, w, h], color, busy) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${color}" fill-opacity="${busy ? 0.07 : 0.025}" stroke="${busy ? color : "#343a36"}" stroke-opacity="${busy ? 0.55 : 1}" stroke-width="1.5"/>`;
+  const title = (x, y, n, text, color) => `${n ? `<circle cx="${x + 8}" cy="${y - 4}" r="8" fill="none" stroke="${color}" stroke-width="1.2"/><text class="room-n" x="${x + 8}" y="${y - 0.5}" text-anchor="middle" fill="${color}">${n}</text>` : ""}<text class="room-t" x="${x + (n ? 22 : 0)}" y="${y}" fill="${color}">${text}</text>`;
+  const rooms = Object.entries(ROOMS).map(([k, r]) => {
+    const [x, y, w] = r;
     const c = KINDS[k].color;
-    const label = (k === "dirige" || k === "programa") ? `<text class="room-t" x="${x + 16}" y="${y + 22}" fill="${c}">${KINDS[k].room}</text>` : `<text class="room-t" x="${x + 16}" y="${y + h - 10}" fill="${c}">${KINDS[k].room}</text>`;
-    const more = extra[k] ? `<text class="sub" x="${x + w - 16}" y="${k === "dirige" || k === "programa" ? y + 22 : y + h - 10}" text-anchor="end">+${extra[k]} más</text>` : "";
-    const busy = bykind[k]?.length;
-    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity="${busy ? 0.06 : 0.025}"/>${label}${more}`;
+    const more = extra[k] ? `<text class="sub" x="${x + w - 12}" y="${y + 20}" text-anchor="end">+${extra[k]} más</text>` : "";
+    return `${box(r, c, bykind[k]?.length)}${title(x + 12, y + 20, KINDS[k].n, KINDS[k].room, c)}${more}`;
   }).join("");
+  // Flechas del recorrido entre salas (las de investiga y programa salen de planifica en paralelo).
+  const arrow = (x, y) => `<path class="arrow" d="M${x - 5} ${y - 6} L${x + 3} ${y} L${x - 5} ${y + 6}"/>`;
+  const arrows = arrow(180, 180) + arrow(470, 92) + arrow(470, 268) + arrow(830, 92) + arrow(830, 268) + arrow(1080, 180);
 
-  const queue = p.queue.slice(0, 4).map((q, i) => `<g class="hit" tabindex="0" role="button" data-card-svg="${esc(q.id)}" transform="translate(30 ${56 + i * 42})">
-      <title>${esc(q.task)}</title><rect class="desk" width="280" height="34" rx="6"/>
-      <text x="12" y="21" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, 44))}${q.task.length > 44 ? "…" : ""}</text></g>`).join("");
-  const idle = p.idle.slice(0, 4).map((n, i) => `<g class="hit" tabindex="0" role="button" data-idle="${esc(n)}" transform="translate(${44 + (i % 2) * 150} ${(p.queue.length ? 272 : 120) + Math.floor(i / 2) * 44})">
+  const ticket = (q, i, y0, attr, color) => `<g class="hit" tabindex="0" role="button" ${attr}="${esc(q.id)}" transform="translate(${y0[0]} ${y0[1] + i * 40})">
+      <title>${esc(q.task)}</title><rect class="desk" width="${y0[2]}" height="32" rx="6" ${color ? `stroke="${color}" stroke-opacity=".5"` : ""}/>
+      <text x="10" y="20" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, y0[3]))}${q.task.length > y0[3] ? "…" : ""}</text></g>`;
+  const queue = p.queue.slice(0, 7).map((q, i) => ticket(q, i, [20, 40, 140, 22], "data-card-svg")).join("");
+  const done = (p.done || []).slice(0, 7).map((q, i) => ticket(q, i, [1098, 54, 84, 12], "data-card-svg", "#b5e550")).join("");
+  // Franja de abajo: quién está libre para la próxima tarea.
+  const idle = p.idle.map((n, i) => `<g class="hit" tabindex="0" role="button" data-idle="${esc(n)}" transform="translate(${130 + i * 120} 375)">
       <title>Darle una tarea a ${esc(NAMES[n] || n)}</title>
-      <circle r="13" fill="none" stroke="#3d443f" stroke-width="1.5"/><circle r="5" fill="#59615b"/>
-      <text class="nm" x="20" y="4" fill="#c9cfc8">${esc(NAMES[n] || n)}</text><text class="sub" x="20" y="16">libre</text></g>`).join("");
-  const nothing = !actors.length ? `<text class="sub" x="545" y="104" text-anchor="middle">Nada en marcha.</text><text class="sub" x="545" y="120" text-anchor="middle">Cree una tarea y aquí verá quién la hace.</text>` : "";
+      <circle r="8" fill="none" stroke="#4a524c" stroke-width="1.5"/><circle r="3" fill="#6a736c"/>
+      <text class="nm" x="14" y="4" fill="#c9cfc8">${esc(NAMES[n] || n)}</text></g>`).join("");
+  const nothing = !actors.length ? `<text class="sub" x="655" y="176" text-anchor="middle">Nada en marcha. Cree una tarea y aquí verá quién la hace.</text>` : "";
 
-  const svg = `<svg viewBox="0 0 1200 400" role="img" aria-label="Plano de la planta: quién trabaja en qué">
+  const svg = `<svg viewBox="0 0 1200 400" role="img" aria-label="Plano de la planta: de la entrada a listo para revisar">
     <defs><radialGradient id="pl-radar"><stop offset="0" stop-color="#5fc9b0" stop-opacity=".55"/><stop offset="1" stop-color="#5fc9b0" stop-opacity="0"/></radialGradient></defs>
-    <g data-layer="static">${rooms}
-    <path class="wall" d="M10 10 H1190 V390 H10 Z M330 10 V150 M330 240 V390 M760 10 V130 M760 230 V390 M330 200 H720 M800 200 H1190"/>
-    <text class="room-t" x="26" y="32" fill="#8d958f">MESA DE ENTRADA</text>
-    ${queue}${p.queue.length > 4 ? `<text class="sub" x="30" y="232">+${p.queue.length - 4} tickets más</text>` : ""}
-    ${p.idle.length ? `<text class="room-t" x="26" y="${p.queue.length ? 250 : 98}" fill="#8d958f">DISPONIBLES</text>` : ""}${idle}
-    ${!p.queue.length ? `<text class="sub" x="26" y="60">Sin tickets en espera.</text>` : ""}
+    <g data-layer="static">
+    ${box(ENTRADA, "#8d958f", p.queue.length)}${title(22, 30, 0, "ENTRADA", "#8d958f")}
+    ${queue}${p.queue.length > 7 ? `<text class="sub" x="22" y="330">+${p.queue.length - 7} más</text>` : ""}${!p.queue.length ? `<text class="sub" x="22" y="56">Sin tickets.</text>` : ""}
+    ${rooms}
+    ${box(SALIDA, "#b5e550", p.done?.length)}${title(1100, 30, 0, "LISTO", "#b5e550")}<text class="sub" x="1100" y="44" font-size="8">para revisar</text>
+    ${done}
+    ${arrows}
+    <text class="room-t" x="22" y="379" fill="#8d958f">DISPONIBLES</text>${idle}${!p.idle.length ? `<text class="sub" x="130" y="379">todas ocupadas</text>` : ""}
     ${nothing}</g>
     <g data-layer="flows">${entering}${flows}</g>
     <g data-layer="stations">${actors.filter((a) => pos[a.id]).map((a) => station(a, ...pos[a.id])).join("")}</g>
@@ -806,6 +832,177 @@ function keyed(o, n, key, update) {
   }
 }
 
+// ---------- Cerebro: grafo vivo de lo que sus IAs saben ----------
+// Proyecto en el centro; alrededor, reglas, skills, decisiones, lecciones, áreas del mapa y tareas.
+// Las lecciones se unen al área del código a la que aplican (por sus globs). Canvas: fluido con cientos de nodos.
+const BRAIN_HUBS = {
+  mapa: { label: "Mapa del código", color: "#b5e550" },
+  reglas: { label: "Reglas", color: "#e6e9e4" },
+  skills: { label: "Skills", color: "#8fb3ff" },
+  decisiones: { label: "Decisiones", color: "#e8b54a" },
+  lecciones: { label: "Lecciones", color: "#5fc9b0" },
+  tareas: { label: "Tareas", color: "#9aa39c" },
+  jardin: { label: "Malas prácticas", color: "#ef6b5b" },
+};
+
+function brainData(d) {
+  const nodes = [], links = [];
+  const add = (n) => (nodes.push(n), n);
+  const root = add({ id: "root", label: baseName(state.repo), kind: "root", color: "#e6e9e4", r: 13 });
+  const hub = (k, count) => {
+    if (!count) return null;
+    const h = add({ id: "hub:" + k, label: `${BRAIN_HUBS[k].label} · ${count}`, kind: "hub", hub: k, color: BRAIN_HUBS[k].color, r: 8 });
+    links.push([root, h]);
+    return h;
+  };
+  const leaf = (h, k, id, label, detail) => { const n = add({ id, label, detail, kind: "leaf", hub: k, color: BRAIN_HUBS[k].color, r: 3.6 }); links.push([h, n]); return n; };
+  const b = d.brain?.present ? d.brain : null;
+  // Áreas del mapa: líneas "- `ruta` — qué hay".
+  const areas = (b?.map || "").split("\n").map((l) => /^\s*-\s*`([^`]+)`\s*[—-]\s*(.*)$/.exec(l)).filter(Boolean);
+  const hm = hub("mapa", areas.length);
+  const areaNodes = areas.map(([, path, desc]) => ({ path: path.replace(/\/$/, ""), node: leaf(hm, "mapa", "area:" + path, path, desc) }));
+  const rules = d.items.filter((i) => i.kind === "rule"), skills = d.items.filter((i) => i.kind === "skill");
+  const hr = hub("reglas", rules.length); rules.forEach((i) => leaf(hr, "reglas", "r:" + i.id, i.id, i.description));
+  const hs = hub("skills", skills.length); skills.forEach((i) => leaf(hs, "skills", "s:" + i.id, i.id, i.description));
+  const notes = (k) => (b?.notes || []).filter((n) => n.kind === k);
+  const hd = hub("decisiones", notes("decision").length); notes("decision").forEach((n) => leaf(hd, "decisiones", "d:" + n.id, n.title, n.summary));
+  const hl = hub("lecciones", notes("leccion").length);
+  notes("leccion").forEach((n) => {
+    const node = leaf(hl, "lecciones", "l:" + n.id, n.title, n.summary);
+    // Cruce: la lección toca las áreas cuyo camino coincide con sus globs.
+    for (const g of n.globs || []) {
+      const base = g.split("*")[0].replace(/\/$/, "");
+      for (const a of areaNodes) if (base && (a.path.startsWith(base) || base.startsWith(a.path))) links.push([node, a.node, true]);
+    }
+  });
+  const open = (b?.tasks || []).filter((t) => t.status !== "done");
+  const ht = hub("tareas", open.length); open.forEach((t) => leaf(ht, "tareas", "t:" + t.title, t.title, t.status));
+  hub("jardin", d.weeds);
+  return { nodes, links };
+}
+
+let brainRun = 0;
+function brainGraph(d) {
+  const canvas = $("brain-c");
+  if (!canvas) return;
+  const run = ++brainRun;
+  const { nodes, links } = brainData(d);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0;
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1;
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+  // Todo nace en el centro y se expande (entrada tipo "explosión").
+  nodes.forEach((n, i) => { const a = i * 2.4; n.x = W / 2 + Math.cos(a) * 4; n.y = H / 2 + Math.sin(a) * 4; n.vx = 0; n.vy = 0; n.phase = Math.random() * 6.28; });
+  const nb = new Map(nodes.map((n) => [n, new Set()]));
+  for (const [a, b] of links) { nb.get(a).add(b); nb.get(b).add(a); }
+  $("brain-legend").innerHTML = Object.entries(BRAIN_HUBS).filter(([k]) => nodes.some((n) => n.hub === k)).map(([, h]) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join("");
+
+  let hover = null, drag = null, t0 = performance.now();
+  const pulses = [];
+  const tip = $("brain-tip");
+  const pick = (x, y) => nodes.find((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (n.r + 6) ** 2);
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  canvas.onpointermove = (e) => {
+    const [x, y] = at(e);
+    if (drag) { drag.x = x; drag.y = y; drag.vx = drag.vy = 0; return; }
+    hover = pick(x, y) || null;
+    canvas.style.cursor = hover ? "pointer" : "default";
+    if (hover && hover.kind !== "root") {
+      tip.hidden = false;
+      tip.innerHTML = `<b style="color:${hover.color}">${esc(hover.label)}</b>${hover.detail ? `<span>${esc(hover.detail)}</span>` : ""}`;
+      tip.style.left = Math.min(x + 14, W - 280) + "px"; tip.style.top = (y + 14) + "px";
+    } else tip.hidden = true;
+  };
+  canvas.onpointerleave = () => { hover = null; tip.hidden = true; };
+  canvas.onpointerdown = (e) => { const [x, y] = at(e); drag = pick(x, y) || null; if (drag) canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointerup = () => { drag = null; };
+  window.addEventListener("resize", resize);
+
+  const ideal = (a, b) => (a.kind === "root" || b.kind === "root" ? Math.min(W, H) * 0.26 : 34 + Math.random() * 0);
+  function tick(now) {
+    if (run !== brainRun || !canvas.isConnected) { window.removeEventListener("resize", resize); return; }
+    const t = (now - t0) / 1000;
+    // Fuerzas: repulsión entre todos, resortes en los enlaces, atracción suave al centro.
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+        if (d2 > 40000) continue;
+        const f = (a.kind === "leaf" && b.kind === "leaf" ? 160 : 900) / d2;
+        dx *= f; dy *= f;
+        a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
+      }
+    }
+    for (const [a, b, cross] of links) {
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const k = (dist - (cross ? 120 : ideal(a, b))) * (cross ? 0.0015 : 0.02) / dist;
+      a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
+    }
+    for (const n of nodes) {
+      if (n === drag) continue;
+      n.vx += (W / 2 - n.x) * (n.kind === "root" ? 0.02 : 0.0012);
+      n.vy += (H / 2 - n.y) * (n.kind === "root" ? 0.02 : 0.0016);
+      if (!still) { n.vx += Math.cos(t * 0.7 + n.phase) * 0.03; n.vy += Math.sin(t * 0.9 + n.phase) * 0.03; } // respira
+      n.vx *= 0.86; n.vy *= 0.86;
+      n.x = Math.max(12, Math.min(W - 12, n.x + n.vx));
+      n.y = Math.max(12, Math.min(H - 12, n.y + n.vy));
+    }
+    // Pulsos de luz que recorren las conexiones (del centro hacia fuera).
+    if (!still && Math.random() < 0.18 && links.length) { const l = links[(Math.random() * links.length) | 0]; pulses.push({ a: l[0], b: l[1], p: 0, c: l[1].color }); }
+
+    ctx.clearRect(0, 0, W, H);
+    const focus = hover ? nb.get(hover) : null;
+    const lit = (n) => !hover || n === hover || focus.has(n);
+    for (const [a, b, cross] of links) {
+      const on = hover && (a === hover || b === hover);
+      ctx.strokeStyle = on ? b.color : cross ? "rgba(95,201,176,.18)" : "rgba(141,149,143,.16)";
+      ctx.globalAlpha = hover && !on ? 0.25 : 1;
+      ctx.lineWidth = on ? 1.6 : 1;
+      ctx.setLineDash(cross ? [3, 4] : []);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const q = pulses[i];
+      q.p += 0.022;
+      if (q.p >= 1) { pulses.splice(i, 1); continue; }
+      const x = q.a.x + (q.b.x - q.a.x) * q.p, y = q.a.y + (q.b.y - q.a.y) * q.p;
+      ctx.globalAlpha = Math.sin(q.p * Math.PI);
+      ctx.shadowColor = q.c; ctx.shadowBlur = 10; ctx.fillStyle = q.c;
+      ctx.beginPath(); ctx.arc(x, y, 2, 0, 6.29); ctx.fill();
+    }
+    for (const n of nodes) {
+      ctx.globalAlpha = lit(n) ? 1 : 0.2;
+      const pulse = n.kind === "leaf" ? 0 : Math.sin(t * 2 + n.phase) * 1.2;
+      ctx.shadowColor = n.color; ctx.shadowBlur = n.kind === "leaf" ? 6 : 18;
+      ctx.fillStyle = n.color;
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + (n === hover ? 2 : 0) + pulse * (still ? 0 : 1), 0, 6.29); ctx.fill();
+      if (n.kind === "root") { ctx.shadowBlur = 0; ctx.strokeStyle = n.color; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 8 + (still ? 0 : Math.sin(t * 1.5) * 3), 0, 6.29); ctx.stroke(); }
+    }
+    ctx.shadowBlur = 0;
+    // Nombres: centro y grupos siempre; hojas solo al pasar por encima (o sus vecinas).
+    ctx.textAlign = "center";
+    for (const n of nodes) {
+      if (n.kind === "leaf" && !(hover && (n === hover || focus.has(n)))) continue;
+      ctx.globalAlpha = lit(n) ? 1 : 0.25;
+      ctx.font = n.kind === "root" ? "600 13px Bahnschrift, sans-serif" : n.kind === "hub" ? "600 11px Bahnschrift, sans-serif" : "10px 'Cascadia Code', monospace";
+      ctx.fillStyle = n.kind === "leaf" ? "#c9cfc8" : n.color;
+      const label = n.label.length > 34 ? n.label.slice(0, 33) + "…" : n.label;
+      ctx.fillText(label, n.x, n.y - n.r - 7);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
 // ---------- Demo: una tarea de punta a punta con datos simulados ----------
 const DEMO_T = "Alertas por correo cuando vence una inspección";
 const DEMO_T2 = "Exportar el reporte de incidentes a PDF";
@@ -815,7 +1012,7 @@ function demoFrames() {
   const claude = (o) => A({ id: "d:claude", agent: "claude", name: "claude", ...o });
   const sub = (o) => A({ id: "d:claude:s1", agent: "claude · Explore", name: "buscar envío de correo en Azure", parent: "d:claude", kind: "investiga", ...o });
   const all = ["claude", "cursor", "copilot"];
-  const f = (queue, actors) => ({ queue: queue.map((t, i) => ({ id: "d:q" + i, task: t })), actors, idle: all.filter((n) => !actors.some((a) => a.agent === n && !a.parent)), elsewhere: [] });
+  const f = (queue, actors, done = []) => ({ queue: queue.map((t, i) => ({ id: "d:q" + i, task: t })), done: done.map((t, i) => ({ id: "d:d" + i, task: t })), actors, idle: all.filter((n) => !actors.some((a) => a.agent === n && !a.parent)), elsewhere: [] });
   return [
     f([DEMO_T, DEMO_T2], []),
     f([DEMO_T2], [claude({ kind: "dirige", step: "preparar", doing: "lee el ticket y prepara la rama", lines: ["$ git worktree add", "$ dotnet restore"] })]),
@@ -833,7 +1030,9 @@ function demoFrames() {
     f([], [A({ id: "d:copilot", agent: "copilot", name: "copilot", step: "QA", kind: "prueba", doing: "abre /inspecciones y crea una que vence mañana", lines: ["navega /inspecciones", "crea inspección (vence mañana)", "espera el correo…"] }),
       A({ id: "d:cursor", agent: "cursor", name: "cursor", task: DEMO_T2, kind: "prueba", doing: "prueba: ng test", lines: ["✎ export-pdf.service.ts", "✎ export-pdf.service.spec.ts", "▶ ng test"] }),
       A({ id: "d:ses", agent: "claude", name: "claude", origin: "sesion", task: "sesión abierta en Orquestador", kind: "investiga", doing: "lee README.md", lines: ["◎ README.md"] })]),
-    f([], [A({ id: "d:ses", agent: "claude", name: "claude", origin: "sesion", task: "sesión abierta en Orquestador", kind: "investiga", state: "espera", doing: "lee README.md · luego quieta", lines: ["◎ README.md"] })]),
+    f([], [A({ id: "d:cursor", agent: "cursor", name: "cursor", task: DEMO_T2, kind: "prueba", doing: "prueba: ng test · 18/18 ✓", lines: ["✎ export-pdf.service.spec.ts", "▶ ng test", "18/18 ✓"] }),
+      A({ id: "d:ses", agent: "claude", name: "claude", origin: "sesion", task: "sesión abierta en Orquestador", kind: "investiga", doing: "lee README.md", lines: ["◎ README.md"] })], [DEMO_T]),
+    f([], [A({ id: "d:ses", agent: "claude", name: "claude", origin: "sesion", task: "sesión abierta en Orquestador", kind: "investiga", state: "espera", doing: "lee README.md · luego quieta", lines: ["◎ README.md"] })], [DEMO_T, DEMO_T2]),
   ];
 }
 

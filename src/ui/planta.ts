@@ -62,6 +62,8 @@ export interface Actor extends Worker {
 
 export interface Planta {
   queue: { id: string; task: string }[];
+  /** Lo que salió de la planta y espera que usted lo revise y lo una. */
+  done: { id: string; task: string }[];
   actors: Actor[];
   /** IAs instaladas que no están trabajando. */
   idle: string[];
@@ -258,6 +260,7 @@ export function planta(repo: string): Planta {
   const busy = new Set(actors.map((a) => a.agent));
   return {
     queue: cards.filter((c) => c.column === "porHacer").map((c) => ({ id: c.id, task: c.task })),
+    done: cards.filter((c) => c.column === "revisar").map((c) => ({ id: c.id, task: c.task })),
     actors,
     idle: installedAgents().filter((n) => !busy.has(n)),
     elsewhere,
