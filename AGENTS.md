@@ -86,6 +86,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 ### Decisiones vigentes
 
+- 2026-12-18 La planta muestra cualquier IA del proyecto: el hook del guardián anota la actividad → `.arnes/brain/decisiones/2026-12-18-planta-todas-las-ias.md`
 - 2026-12-17 La granja trabaja con una sola IA por defecto; QA y revisión son opcionales → `.arnes/brain/decisiones/2026-12-17-granja-una-ia.md`
 - 2026-12-17 En la nube, mirar es libre; crear o cambiar recursos se pausa y borrar se bloquea → `.arnes/brain/decisiones/2026-12-17-nube-pide-permiso.md`
 - 2026-12-15 El modo global reutiliza los adaptadores y fusiona los archivos del usuario en vez de pisarlos → `.arnes/brain/decisiones/2026-12-15-global-fusion.md`

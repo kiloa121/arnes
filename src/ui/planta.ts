@@ -4,14 +4,16 @@
 // `parent_tool_use_id`) y las pausas del guardián (tool_result con su mensaje). Copilot y Cursor
 // escriben texto: se muestran sus últimas líneas.
 
-import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
-import { basename } from "node:path";
+import { closeSync, existsSync, openSync, readdirSync, readSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import { installedAgents } from "./api.ts";
 import { board } from "./tablero.ts";
 
 /** Tipo de trabajo: decide sala, forma y color en la interfaz. */
 export type Kind = "dirige" | "programa" | "investiga" | "prueba";
-export type State = "trabaja" | "pausa";
+/** "espera": sesión abierta sin actividad reciente (suele estar esperando al usuario). */
+export type State = "trabaja" | "pausa" | "espera";
 
 export interface Pause {
   rule: string;
@@ -48,7 +50,10 @@ export interface Actor extends Worker {
   /** Agente (claude, copilot…) o "checks"/"preparar" si no es una IA. */
   agent: string;
   task: string;
-  card: string;
+  /** Tarjeta del tablero (solo lo que lanzó la granja). */
+  card?: string;
+  /** granja = tarea del tablero; sesion = una IA abierta por el usuario (terminal, editor). */
+  origin: "granja" | "sesion";
   step?: string;
   /** Quién lo delegó (id de otro actor). */
   parent?: string;
@@ -60,6 +65,8 @@ export interface Planta {
   actors: Actor[];
   /** IAs instaladas que no están trabajando. */
   idle: string[];
+  /** Sesiones activas en otros proyectos, por carpeta. */
+  elsewhere: { cwd: string; agent: string }[];
 }
 
 const TEST_RE = /\b(test|tests|check|lint|vitest|jest|pytest|playwright|cypress|tsc|clippy)\b|\b(dotnet|cargo|go|mvn|gradle)\s+(test|build)\b|\bnpm\s+run\s+(test|check|build|lint)\b|\bng\s+(test|build)\b/i;
@@ -76,7 +83,8 @@ export function describeTool(name: string, input: Record<string, unknown> = {}):
       return { kind: "programa", line: `✎ ${file(input.file_path ?? input.notebook_path)}`, doing: `escribe ${file(input.file_path ?? input.notebook_path)}` };
     case "Bash":
     case "PowerShell": {
-      const cmd = short((String(input.command ?? "").split("\n")[0] ?? "").trim());
+      // El "cd <carpeta> &&" del principio no dice nada de lo que hace.
+      const cmd = short((String(input.command ?? "").split("\n")[0] ?? "").trim().replace(/^(cd\s+("[^"]*"|\S+)\s*(&&|;)\s*)+/, ""));
       return TEST_RE.test(cmd)
         ? { kind: "prueba", line: `▶ ${cmd}`, doing: `prueba: ${cmd}` }
         : { kind: "programa", line: `$ ${cmd}`, doing: `ejecuta: ${cmd}` };
@@ -209,10 +217,10 @@ export function activity(log: string): Activity {
 const MAX_LOG = 2 * 1024 * 1024;
 
 /** Lee el log (solo el final si es muy grande). */
-function readLog(path: string): string {
+function readLog(path: string, max = MAX_LOG): string {
   if (!existsSync(path)) return "";
   const size = statSync(path).size;
-  const len = Math.min(size, MAX_LOG);
+  const len = Math.min(size, max);
   const buf = Buffer.alloc(len);
   const fd = openSync(path, "r");
   try {
@@ -240,15 +248,104 @@ export function planta(repo: string): Planta {
     const a = activity(c.log ? readLog(c.log) : "");
     const id = `a:${c.id}`;
     const main = ai ? a.main : { ...a.main, doing: `${c.step === "verifica" ? "verifica" : "prepara"}: ${short(c.who ?? "", 50)}` };
-    actors.push({ ...main, kind: kindOfStep(c.step, a.main.kind), id, agent, name: agent, task: c.task, card: c.id, step: c.step, pauses: a.pauses });
+    actors.push({ ...main, kind: kindOfStep(c.step, a.main.kind), id, agent, name: agent, task: c.task, card: c.id, origin: "granja", step: c.step, pauses: a.pauses });
     for (const s of ai ? a.subagents : []) {
-      actors.push({ ...s, id: `${id}:${s.id}`, agent: `${agent} · ${s.type}`, task: c.task, card: c.id, step: c.step, parent: id, pauses: s.pause ? [s.pause] : [] });
+      actors.push({ ...s, id: `${id}:${s.id}`, agent: `${agent} · ${s.type}`, task: c.task, card: c.id, origin: "granja", step: c.step, parent: id, pauses: s.pause ? [s.pause] : [] });
     }
   }
+  const { here, elsewhere } = sessions(repo);
+  actors.push(...here);
   const busy = new Set(actors.map((a) => a.agent));
   return {
     queue: cards.filter((c) => c.column === "porHacer").map((c) => ({ id: c.id, task: c.task })),
     actors,
     idle: installedAgents().filter((n) => !busy.has(n)),
+    elsewhere,
   };
+}
+
+// ---------- Sesiones de cualquier IA (las anota el hook del guardián) ----------
+
+export interface SessionEvent {
+  t: number;
+  agent: string;
+  session: string;
+  cwd: string;
+  tool: string;
+  input: Record<string, string | undefined>;
+  transcript?: string;
+  pause?: Pause;
+}
+
+export function activityDir(): string {
+  return process.env.ARNES_ACTIVIDAD || join(homedir(), ".arnes", ".state", "actividad");
+}
+
+/** Activa si hizo algo hace menos de esto; después, "espera"; pasado SESSION_GONE, desaparece. */
+const ACTIVE_MS = 45_000;
+const SESSION_GONE = 20 * 60_000;
+
+const norm = (p: string) => resolve(p).replace(/\\/g, "/").toLowerCase();
+const inside = (dir: string, root: string) => {
+  const d = norm(dir), r = norm(root);
+  return d === r || d.startsWith(r.endsWith("/") ? r : r + "/");
+};
+
+/** Las sesiones de IA abiertas: las de este repo como actores; el resto, solo contadas. */
+export function sessions(repo: string, now = Date.now()): { here: Actor[]; elsewhere: { cwd: string; agent: string }[] } {
+  const dir = activityDir();
+  const here: Actor[] = [];
+  const elsewhere: { cwd: string; agent: string }[] = [];
+  if (!existsSync(dir)) return { here, elsewhere };
+  // Lo que corre la granja ya sale como su tarea: no se duplica.
+  const worktrees = norm(process.env.GRANJA_HOME ? join(process.env.GRANJA_HOME, "worktrees") : join(homedir(), ".granja", "worktrees"));
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
+    const file = join(dir, f);
+    const mtime = statSync(file).mtimeMs;
+    if (now - mtime > 24 * 3600_000) {
+      rmSync(file, { force: true }); // limpieza: sesiones de ayer
+      continue;
+    }
+    const events = readLog(file, 64 * 1024).split(/\r?\n/).flatMap((l) => {
+      try {
+        return l.startsWith("{") ? [JSON.parse(l) as SessionEvent] : [];
+      } catch {
+        return [];
+      }
+    });
+    const last = events.at(-1);
+    if (!last) continue;
+    // En Claude el transcript dice más (y se actualiza aunque no use herramientas).
+    const transcriptAt = last.transcript && existsSync(last.transcript) ? statSync(last.transcript).mtimeMs : 0;
+    const at = Math.max(last.t, transcriptAt);
+    if (now - at > SESSION_GONE) continue;
+    if (!last.cwd || norm(last.cwd).startsWith(worktrees)) continue;
+    if (!inside(last.cwd, repo)) {
+      elsewhere.push({ cwd: last.cwd, agent: last.agent });
+      continue;
+    }
+    here.push(...sessionActors(events, last, at, now));
+  }
+  return { here, elsewhere };
+}
+
+function sessionActors(events: SessionEvent[], last: SessionEvent, at: number, now: number): Actor[] {
+  const id = `s:${last.agent}:${last.session}`;
+  const base = { agent: last.agent, name: last.agent, task: "sesión abierta en " + basename(last.cwd), origin: "sesion" as const };
+  let main: Worker;
+  let subs: Activity["subagents"] = [];
+  if (last.transcript && existsSync(last.transcript)) {
+    // Solo el final: una sesión larga tiene mucho historial.
+    const a = activity(readLog(last.transcript, 256 * 1024).split(/\r?\n/).slice(-300).join("\n"));
+    main = a.main;
+    subs = a.subagents;
+  } else {
+    const d = events.slice(-4).map((e) => describeTool(e.tool, e.input as Record<string, unknown>));
+    const p = last.pause;
+    main = { kind: d.at(-1)?.kind ?? "dirige", state: p ? "pausa" : "trabaja", name: "", doing: p ? `el guardián lo paró: ${short(p.command, 50)}` : (d.at(-1)?.doing ?? "piensa…"), lines: d.map((x) => x.line), pause: p };
+  }
+  if (main.state !== "pausa" && now - at > ACTIVE_MS) main = { ...main, state: "espera", doing: `${main.doing} · luego quieta` };
+  const out: Actor[] = [{ ...main, ...base, id, pauses: main.pause ? [main.pause] : [] }];
+  for (const s of subs) out.push({ ...s, ...base, name: s.name, agent: `${last.agent} · ${s.type}`, id: `${id}:${s.id}`, parent: id, pauses: s.pause ? [s.pause] : [] });
+  return out;
 }

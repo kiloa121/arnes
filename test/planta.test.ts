@@ -14,6 +14,7 @@ test("cada herramienta dice qué tipo de trabajo es", () => {
   assert.equal(describeTool("Bash", { command: "dotnet test" }).kind, "prueba");
   assert.equal(describeTool("Bash", { command: "npm run check" }).kind, "prueba");
   assert.equal(describeTool("Bash", { command: "git status" }).kind, "programa");
+  assert.equal(describeTool("Bash", { command: 'cd "C:/x y" && cd sub; npm test' }).line, "▶ npm test");
   assert.equal(describeTool("Read", { file_path: "docs/x.md" }).kind, "investiga");
   assert.equal(describeTool("WebFetch", { url: "https://learn.microsoft.com/x" }).kind, "investiga");
   assert.equal(describeTool("Agent", { description: "contar archivos" }).kind, "dirige");
@@ -84,4 +85,51 @@ test("planta(repo): una tarea en marcha aparece con su actividad y sus sub-agent
   assert.equal(sub.parent, main.id);
   assert.equal(sub.kind, "investiga");
   assert.ok(!p.idle.includes("claude"), "quien trabaja no sale como libre");
+});
+
+test("sesiones de cualquier IA: las de este repo salen en la planta, el resto solo se cuentan", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { sessions } = await import("../src/ui/planta.ts");
+  const root = mkdtempSync(join(tmpdir(), "arnes-ses-"));
+  const repo = join(root, "proyecto");
+  mkdirSync(join(repo, "src"), { recursive: true });
+  const dir = join(root, "actividad");
+  mkdirSync(dir);
+  const now = Date.now();
+  const line = (o: object) => JSON.stringify(o) + "\n";
+
+  // Cursor en una subcarpeta del repo: el guardián lo paró.
+  writeFileSync(join(dir, "cursor-c1.jsonl"),
+    line({ t: now - 5000, agent: "cursor", session: "c1", cwd: join(repo, "src"), tool: "Read", input: { file_path: "a.ts" } }) +
+    line({ t: now - 1000, agent: "cursor", session: "c1", cwd: join(repo, "src"), tool: "Bash", input: { command: "az sql db delete -n x" }, pause: { rule: "azure-destroy", command: "az sql db delete -n x", text: "BLOQUEADO…" } }));
+  // Claude con transcript: de ahí salen el detalle y los sub-agentes; lleva un rato quieto.
+  const transcript = join(root, "t.jsonl");
+  writeFileSync(transcript, [use("s1", "Agent", { description: "revisar diff", subagent_type: "code-reviewer" }), use("e1", "Edit", { file_path: "b.ts" })].join("\n"));
+  writeFileSync(join(dir, "claude-x.jsonl"), line({ t: now - 60_000, agent: "claude", session: "x", cwd: repo, tool: "Edit", input: {}, transcript }));
+  // Copilot en otro proyecto, y una sesión vieja que ya no cuenta.
+  writeFileSync(join(dir, "copilot-p9.jsonl"), line({ t: now, agent: "copilot", session: "p9", cwd: join(root, "otro"), tool: "Bash", input: { command: "ls" } }));
+  writeFileSync(join(dir, "claude-vieja.jsonl"), line({ t: now - 3600_000, agent: "claude", session: "vieja", cwd: repo, tool: "Read", input: {} }));
+
+  process.env.ARNES_ACTIVIDAD = dir;
+  try {
+    const transcriptAge = now - 60_000;
+    const { utimesSync } = await import("node:fs");
+    utimesSync(transcript, transcriptAge / 1000, transcriptAge / 1000);
+    const { here, elsewhere } = sessions(repo, now);
+    const cursor = here.find((a) => a.agent === "cursor")!;
+    assert.equal(cursor.state, "pausa");
+    assert.equal(cursor.origin, "sesion");
+    assert.equal(cursor.pauses[0]?.rule, "azure-destroy");
+    const claude = here.find((a) => a.agent === "claude")!;
+    assert.equal(claude.state, "espera", "sin actividad hace un minuto: espera");
+    assert.equal(claude.kind, "programa");
+    const sub = here.find((a) => a.parent === claude.id)!;
+    assert.equal(sub.kind, "prueba");
+    assert.ok(!here.some((a) => a.id.includes("vieja")));
+    assert.deepEqual(elsewhere.map((e) => e.agent), ["copilot"]);
+  } finally {
+    delete process.env.ARNES_ACTIVIDAD;
+  }
 });

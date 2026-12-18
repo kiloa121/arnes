@@ -95,8 +95,12 @@ a tu código o la descartas. Las tarjetas se arrastran entre columnas como en De
 La **planta** muestra en vivo quién trabaja en qué, como un plano: cada tipo de trabajo tiene su sala, forma y color
 (Dirige ◆, Programa ■, Investiga ●, Prueba ▲), los sub-agentes aparecen al delegarles y el monitor de cada puesto dice
 qué hace exactamente (archivo, comando, web). Si el guardián para una acción (p. ej. crear un recurso en Azure), el puesto
-se pone en ámbar y avisa. Los datos llegan al momento por un canal en vivo; Claude se lee de su salida `stream-json`,
-Copilot y Cursor por sus últimas líneas.
+se pone en ámbar y avisa. Los datos llegan al momento por un canal en vivo.
+
+Sale **cualquier IA que trabaje en el proyecto**, no solo la granja: su Claude Code en la terminal, Cursor o Copilot.
+El hook del guardián anota cada acción en `~/.arnes/.state/actividad/` (solo local, sin contenido de archivos; se borra a
+las 24 h). De Claude se lee además su transcript, de ahí salen los sub-agentes. Una sesión sin actividad hace 45 s
+aparece como "espera" (suele estar esperándole a usted).
 
 `arnes ui` sirve la misma interfaz en el navegador. Además del tablero:
 - qué falta sincronizar, el cambio exacto de cada archivo y botones para aplicarlo; lo editado a mano solo se

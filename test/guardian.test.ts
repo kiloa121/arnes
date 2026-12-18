@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -170,12 +170,29 @@ test("extrae comandos del JSON de cada agente, no el contenido de archivos", () 
   assert.deepEqual(collectTexts({ tool_name: "Write", tool_input: { content: "DROP TABLE x" } }), []);
 });
 
-function runScript(agent: string, payload: unknown) {
+function runScript(agent: string, payload: unknown, actividad = mkdtempSync(join(tmpdir(), "arnes-act-"))) {
   const dir = mkdtempSync(join(tmpdir(), "arnes-guard-"));
   const file = join(dir, "g.mjs");
   writeFileSync(file, guardianScript(BUILTIN_RULES, []));
-  return spawnSync(process.execPath, [file, agent], { input: JSON.stringify(payload), encoding: "utf8" });
+  const env = { ...process.env, ARNES_ACTIVIDAD: actividad };
+  return spawnSync(process.execPath, [file, agent], { input: JSON.stringify(payload), encoding: "utf8", env });
 }
+
+test("el hook anota cada acción para la planta (también las que para)", () => {
+  const act = mkdtempSync(join(tmpdir(), "arnes-act-"));
+  runScript("claude", { session_id: "abc", cwd: "C:/repo", tool_name: "Read", tool_input: { file_path: "C:/repo/a.ts" }, transcript_path: "C:/t.jsonl" }, act);
+  runScript("claude", { session_id: "abc", cwd: "C:/repo", tool_name: "Bash", tool_input: { command: "az group create -n rg" } }, act);
+  runScript("copilot", { cwd: "C:/repo", toolName: "bash", toolArgs: '{"command":"npm test"}' }, act);
+  const files = readdirSync(act).sort();
+  assert.equal(files.length, 2, files.join());
+  const claude = readFileSync(join(act, "claude-abc.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(claude[0].tool, "Read");
+  assert.equal(claude[0].transcript, "C:/t.jsonl");
+  assert.equal(claude[1].pause.rule, "cloud-change");
+  const copilot = JSON.parse(readFileSync(join(act, files.find((f) => f.startsWith("copilot-"))!), "utf8"));
+  assert.equal(copilot.tool, "Bash");
+  assert.equal(copilot.input.command, "npm test");
+});
 
 test("script generado responde en el formato de cada agente", () => {
   const bad = { tool_name: "Bash", tool_input: { command: "git reset --hard" } };

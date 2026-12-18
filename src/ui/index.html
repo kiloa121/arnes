@@ -643,7 +643,9 @@ const KINDS = {
   prueba: { label: "Prueba", room: "PRUEBAS", color: "#8fb3ff" },
 };
 const ROOMS = { dirige: [300, 10, 300, 190], programa: [600, 10, 290, 190], investiga: [300, 200, 300, 190], prueba: [600, 200, 290, 190] };
-const ST_LABEL = { trabaja: "TRABAJA", pausa: "EL GUARDIÁN LO PARÓ", libre: "LIBRE" };
+const ST_LABEL = { trabaja: "TRABAJA", pausa: "EL GUARDIÁN LO PARÓ", espera: "ESPERA", libre: "LIBRE" };
+/** Nombre visible: la IA, y si es una sesión abierta por usted, se dice. */
+const actorName = (a) => a.parent ? `sub-agente · ${a.name}` : `${NAMES[a.agent] || a.agent}${a.origin === "sesion" ? " · sesión" : ""}`;
 
 /** Silueta de cada tipo: rombo, cuadrado, círculo, triángulo. */
 function shapeSvg(kind, r, { ring = false, spin = false, color = KINDS[kind].color, dim = false } = {}) {
@@ -673,20 +675,21 @@ const iconSvg = (kind, size = 16) => `<svg width="${size}" height="${size}" view
 function station(a, x, y) {
   const c = KINDS[a.kind].color;
   const paused = a.state === "pausa";
+  const quiet = a.state === "espera";
   const lines = (a.lines.length ? a.lines : [a.doing]).slice(-3);
-  const radar = a.kind === "investiga" && !paused ? `<circle r="20" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
+  const radar = a.kind === "investiga" && a.state === "trabaja" ? `<circle r="20" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
   const bubble = paused ? `<g class="bob" transform="translate(8 -30)"><rect width="18" height="17" rx="5" fill="#e8b54a"/><text x="9" y="12.5" text-anchor="middle" font-weight="700" font-size="11" fill="#111312">!</text></g>` : "";
   const monitorColor = paused ? "#e8b54a" : c;
-  const pill = paused ? ["#2e2614", "#e8b54a", 112] : ["#1f2a16", "#b5e550", 56];
-  const name = a.parent ? `sub-agente · ${a.name}` : NAMES[a.agent] || a.agent;
+  const pill = paused ? ["#2e2614", "#e8b54a", 112] : quiet ? ["#202422", "#8d958f", 50] : ["#1f2a16", "#b5e550", 56];
+  const name = actorName(a);
   return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" transform="translate(${x} ${y})">
     <title>${esc(a.task)}</title>
-    <g transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: !paused, color: paused ? "#e8b54a" : c })}${bubble}</g>
+    <g transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
     <text class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
-    <g class="pill" transform="translate(${250 - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : "TRABAJA"}</text></g>
+    <g class="pill" transform="translate(${250 - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
     <rect class="desk" x="40" y="18" width="210" height="50" rx="7"/>
     <svg x="48" y="23" width="194" height="40"><rect class="scr" width="194" height="40" rx="3"/>
-      <g class="${lines.length > 2 && !paused ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 38 ? l.slice(0, 37) + "…" : l)}</text>`).join("")}</g></svg>
+      <g class="${lines.length > 2 && a.state === "trabaja" ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 38 ? l.slice(0, 37) + "…" : l)}</text>`).join("")}</g></svg>
   </g>`;
 }
 
@@ -752,10 +755,10 @@ function plantaHtml() {
 
   const card = (a) => {
     const k = KINDS[a.kind];
-    const name = a.parent ? `Sub-agente · ${a.name}` : NAMES[a.agent] || a.agent;
+    const name = actorName(a);
     const pauses = a.pauses.length ? `<div class="pl-pause">El guardián lo paró${a.pauses.length > 1 ? ` (${a.pauses.length} veces)` : ""}: <code>${esc(a.pauses.at(-1).command.slice(0, 70))}</code></div>` : "";
     return `<button class="pl-c ${a.state === "pausa" ? "wait" : ""}" data-actor="${esc(a.id)}" style="--rc:${k.color}">
-      <header>${iconSvg(a.kind)}<div><b>${esc(name)}</b><em>${k.label} · ${esc(a.step || "")}</em></div></header>
+      <header>${iconSvg(a.kind)}<div><b>${esc(name)}</b><em>${k.label} · ${esc(a.origin === "sesion" ? "abierta por usted" : a.step || "")}</em></div></header>
       <span class="pl-st ${a.state}">${ST_LABEL[a.state]}</span>
       <div class="doing">${esc(a.doing)}</div>${pauses}
       <div class="task">${esc(a.task.split("\n")[0])}</div></button>`;
@@ -766,8 +769,10 @@ function plantaHtml() {
 
   const working = actors.filter((a) => a.state === "trabaja").length;
   const waiting = actors.filter((a) => a.state === "pausa").length;
+  const quiet = actors.filter((a) => a.state === "espera").length;
+  const others = (p.elsewhere || []).map((e) => `${NAMES[e.agent] || e.agent} en ${baseName(e.cwd)}`);
   return `<div class="pl">
-    <div class="pl-head"><p><b>${working}</b> trabajando${waiting ? ` · <b style="color:var(--amber)">${waiting}</b> parado por el guardián` : ""} · <b>${p.queue.length}</b> en espera</p>
+    <div class="pl-head"><p><b>${working}</b> trabajando${waiting ? ` · <b style="color:var(--amber)">${waiting}</b> parado por el guardián` : ""}${quiet ? ` · <b>${quiet}</b> esperando` : ""} · <b>${p.queue.length}</b> tickets${others.length ? ` · <span title="${esc(others.join(", "))}">también ${others.length} en otros proyectos</span>` : ""}</p>
       <div class="pl-roles">${Object.entries(KINDS).map(([k, v]) => `<span>${iconSvg(k, 12)}${v.label}</span>`).join("")}</div></div>
     <div class="pl-floor">${svg}</div>
     <div class="pl-crew">${actors.map(card).join("")}${p.idle.map(idleCard).join("")}</div>
@@ -781,6 +786,12 @@ async function openActor(id) {
   const a = state.planta?.actors.find((x) => x.id === id);
   if (!a) return;
   const pause = a.pauses.at(-1);
+  if (!a.card) {
+    // Sesión abierta por usted (terminal, editor): no hay tarjeta; se explica qué hace.
+    const body = pause ? pause.text : `${a.doing}\n\nÚltimo: ${a.lines.join(" · ") || "—"}`;
+    await ask({ title: `${actorName(a)}: ${pause ? "el guardián la paró" : KINDS[a.kind].label.toLowerCase()}`, body, ok: "Entendido" });
+    return;
+  }
   if (pause && !(await ask({ title: `El guardián paró a ${a.parent ? "un sub-agente" : NAMES[a.agent] || a.agent}`, body: pause.text, ok: "Ver la tarea" }))) return;
   openCard(a.card);
 }
@@ -820,7 +831,7 @@ function onPlanta(p) {
   state.planta = p;
   for (const a of p.actors || []) {
     for (const pz of a.pauses) {
-      const key = `${a.id}|${pz.rule}|${pz.command}`;
+      const key = `${a.id}|${pz.rule}|${pz.command}|${pz.text.length}`;
       if (seenPauses.has(key)) continue;
       seenPauses.add(key);
       if (prev) flash(`El guardián paró a ${NAMES[a.agent] || a.agent}: ${pz.command.slice(0, 60)}`, "err");

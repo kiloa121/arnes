@@ -59,6 +59,7 @@ test("jardín: las IAs lo ven en sus instrucciones y el guardián bloquea escrib
     spawnSync(process.execPath, [join(root, ".agents/hooks/arnes-guardian.mjs"), agent], {
       input: JSON.stringify(payload),
       encoding: "utf8",
+      env: { ...process.env, ARNES_ACTIVIDAD: join(root, ".actividad") }, // no ensuciar la del usuario
     });
 
   // Claude: Write y Edit.

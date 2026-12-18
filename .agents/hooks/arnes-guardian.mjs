@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Generado por arnes — guardián de operaciones destructivas. No editar:
 // configúralo en .arnes/arnes.yaml (guardian.*) y las malas hierbas en .arnes/jardin/*.md.
+import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 const RULES = [
  {
   "id": "git-force-push",
@@ -383,7 +386,70 @@ function blockResponse(agent, hit, message) {
   }
 }
 
+// ---------- Actividad: qué hace cada sesión (lo lee la planta de la interfaz) ----------
+
+const cut = (s, n) => (s == null ? undefined : String(s).slice(0, n));
+
+/**
+ * Resumen de una acción para la planta: quién (agente y sesión), dónde, qué herramienta y, si
+ * el guardián o el jardín la pararon, por qué. Solo datos cortos: nunca el contenido de archivos.
+ */
+function activityEvent(agent, input, hit, weedHit, now) {
+  input = input && typeof input === "object" ? input : {};
+  let args = input.tool_input || input.toolInput || input.arguments || input.args || {};
+  if (typeof input.toolArgs === "string") {
+    try { args = JSON.parse(input.toolArgs); } catch { args = { command: input.toolArgs }; }
+  }
+  if (!args || typeof args !== "object") args = {};
+  const pick = (k) => args[k] ?? input[k];
+  let tool = input.tool_name || input.toolName || input.tool || "";
+  const ev = input.hook_event_name || "";
+  if (!tool) {
+    if (/ReadFile/i.test(ev)) tool = "Read";
+    else if (/FileEdit/i.test(ev)) tool = "Edit";
+    else if (/MCP/i.test(ev)) tool = "mcp";
+    else if (pick("command")) tool = "Bash";
+  }
+  if (/^(bash|shell|run_in_terminal|powershell)$/i.test(tool)) tool = "Bash";
+  if (/^(edit|write|create|str_replace\w*|apply_patch)$/i.test(tool)) tool = "Edit";
+  if (/^(view|read|read_file)$/i.test(tool)) tool = "Read";
+  const out = {
+    t: now,
+    agent,
+    session: String(input.session_id || input.conversation_id || input.sessionId || ""),
+    cwd: input.cwd || (Array.isArray(input.workspace_roots) && input.workspace_roots[0]) || "",
+    tool,
+    input: {
+      file_path: cut(pick("file_path") || pick("filePath") || pick("path") || pick("notebook_path"), 300),
+      command: cut(pick("command"), 300),
+      pattern: cut(pick("pattern"), 120),
+      url: cut(pick("url") || pick("query"), 200),
+      description: cut(pick("description"), 120),
+      subagent_type: cut(pick("subagent_type"), 60),
+    },
+  };
+  if (input.transcript_path) out.transcript = input.transcript_path;
+  if (hit) out.pause = { rule: hit.rule.id, command: cut(hit.text, 300), text: blockMessage(hit) };
+  else if (weedHit) out.pause = { rule: weedHit.weed.id, command: cut(weedHit.path, 300), text: weedMessage(weedHit) };
+  return out;
+}
+
 const agent = process.argv[2] || "claude";
+
+/** Anota la acción para la planta de la interfaz. Nunca frena el trabajo si falla. */
+function record(input, hit, weed) {
+  try {
+    const ev = activityEvent(agent, input, hit, weed, Date.now());
+    if (!ev.session) ev.session = "p" + process.ppid;
+    const dir = process.env.ARNES_ACTIVIDAD || join(homedir(), ".arnes", ".state", "actividad");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, (agent + "-" + ev.session).replace(/[^\w.-]/g, "_") + ".jsonl");
+    const line = JSON.stringify(ev) + "\n";
+    let big = false;
+    try { big = statSync(file).size > 512 * 1024; } catch {}
+    if (big) writeFileSync(file, line); else appendFileSync(file, line);
+  } catch {}
+}
 let raw = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (d) => (raw += d));
@@ -397,6 +463,7 @@ process.stdin.on("end", () => {
   try {
     const hit = findViolation(collectTexts(input), RULES, ALLOW);
     const weed = hit ? null : findWeed(collectWrites(input), WEEDS);
+    record(input, hit, weed);
     if (!hit && !weed) process.exit(0);
     const r = blockResponse(agent, hit, weed && weedMessage(weed));
     if (r.stdout) process.stdout.write(r.stdout);
