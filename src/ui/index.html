@@ -239,10 +239,9 @@
   .pl-floor .hit:hover .desk { stroke: #4a524c; }
   .pl-floor .hit:focus-visible { outline: none; }
   .pl-floor .hit:focus-visible .desk { stroke: var(--lime); stroke-width: 2; }
-  /* Plano a tamaño natural (1 unidad = 1 px) y las tarjetas en una columna a su lado. */
-  .pl-body { display: grid; grid-template-columns: minmax(0, 900px) minmax(240px, 320px); gap: var(--s3); align-items: start; }
-  .pl-crew { display: grid; grid-template-columns: 1fr; gap: var(--s2); align-content: start; }
-  @media (max-width: 1180px) { .pl-body { grid-template-columns: minmax(0, 900px); } .pl-crew { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }
+  /* Plano arriba a todo el ancho; las tarjetas en fila debajo. */
+  .pl-body { display: grid; gap: var(--s3); }
+  .pl-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s3); align-items: start; }
   .pl-head .right { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
   .pl-demo { padding: 5px 12px; border-radius: 8px; font-size: 12.5px; }
   .pl-demo[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
@@ -615,7 +614,9 @@ const KINDS = {
   investiga: { label: "Investiga", room: "INVESTIGACIÓN", color: "#5fc9b0" },
   prueba: { label: "Prueba", room: "PRUEBAS", color: "#8fb3ff" },
 };
-const ROOMS = { dirige: [300, 10, 300, 190], programa: [600, 10, 290, 190], investiga: [300, 200, 300, 190], prueba: [600, 200, 290, 190] };
+// Plano apaisado (1200×400): a todo el ancho queda bajo y legible.
+const ROOMS = { dirige: [330, 10, 430, 190], programa: [760, 10, 430, 190], investiga: [330, 200, 430, 190], prueba: [760, 200, 430, 190] };
+const ST_W = 400; // ancho de un puesto
 const ST_LABEL = { trabaja: "TRABAJA", pausa: "EL GUARDIÁN LO PARÓ", espera: "ESPERA", libre: "LIBRE" };
 /** Nombre visible: la IA, y si es una sesión abierta por usted, se dice. */
 const actorName = (a) => a.parent ? `sub-agente · ${a.name}` : `${NAMES[a.agent] || a.agent}${a.origin === "sesion" ? " · sesión" : ""}`;
@@ -659,10 +660,10 @@ function station(a, x, y) {
     <title>${esc(a.task)}</title>
     <g transform="translate(18 34)">${radar}${shapeSvg(a.kind, 13, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
     <text class="nm" x="44" y="11" fill="${c}">${esc(name.length > 30 ? name.slice(0, 29) + "…" : name)}</text>
-    <g class="pill" transform="translate(${250 - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
-    <rect class="desk" x="40" y="18" width="210" height="50" rx="7"/>
-    <svg x="48" y="23" width="194" height="40"><rect class="scr" width="194" height="40" rx="3"/>
-      <g class="${lines.length > 2 && a.state === "trabaja" ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 38 ? l.slice(0, 37) + "…" : l)}</text>`).join("")}</g></svg>
+    <g class="pill" transform="translate(${ST_W - pill[2]} 0)"><rect width="${pill[2]}" height="15" rx="7.5" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.8" text-anchor="middle" fill="${pill[1]}">${paused ? "LO PARÓ EL GUARDIÁN" : quiet ? "ESPERA" : "TRABAJA"}</text></g>
+    <rect class="desk" x="40" y="18" width="${ST_W - 40}" height="50" rx="7"/>
+    <svg x="48" y="23" width="${ST_W - 56}" height="40"><rect class="scr" width="${ST_W - 56}" height="40" rx="3"/>
+      <g class="${lines.length > 2 && a.state === "trabaja" ? "scroll" : ""} mono">${lines.map((l, i) => `<text x="6" y="${13 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > 58 ? l.slice(0, 57) + "…" : l)}</text>`).join("")}</g></svg>
   </g>`;
 }
 
@@ -693,7 +694,7 @@ function plantaHtml() {
   // Ticket que entra: de la mesa al que lo empezó (solo al arrancar).
   const entering = actors.filter((a) => !a.parent && (a.step === "preparar" || (!a.lines.length && a.step === "implementa")) && center(a.id)).map((a) => {
     const [x2, y2] = center(a.id);
-    const d = `M200 120 C 250 120, 270 ${y2}, ${x2} ${y2}`;
+    const d = `M310 120 C 330 120, 330 ${y2}, ${x2} ${y2}`;
     return `<path class="flow" stroke="#e6e9e4" d="${d}"/><g>${shapeSvg("dirige", 8)}<animateMotion dur="2.6s" repeatCount="indefinite" path="${d}"/></g>`;
   }).join("");
 
@@ -705,21 +706,21 @@ function plantaHtml() {
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity="${busy ? 0.06 : 0.025}"/>${label}${more}`;
   }).join("");
 
-  const queue = p.queue.slice(0, 4).map((q, i) => `<g class="hit" tabindex="0" role="button" data-card-svg="${esc(q.id)}" transform="translate(36 ${56 + i * 42})">
-      <title>${esc(q.task)}</title><rect class="desk" width="160" height="34" rx="6"/>
-      <text x="12" y="21" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, 26))}${q.task.length > 26 ? "…" : ""}</text></g>`).join("");
-  const idle = p.idle.slice(0, 4).map((n, i) => `<g class="hit" tabindex="0" role="button" data-idle="${esc(n)}" transform="translate(${44 + (i % 2) * 120} ${(p.queue.length ? 272 : 120) + Math.floor(i / 2) * 44})">
+  const queue = p.queue.slice(0, 4).map((q, i) => `<g class="hit" tabindex="0" role="button" data-card-svg="${esc(q.id)}" transform="translate(30 ${56 + i * 42})">
+      <title>${esc(q.task)}</title><rect class="desk" width="280" height="34" rx="6"/>
+      <text x="12" y="21" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, 44))}${q.task.length > 44 ? "…" : ""}</text></g>`).join("");
+  const idle = p.idle.slice(0, 4).map((n, i) => `<g class="hit" tabindex="0" role="button" data-idle="${esc(n)}" transform="translate(${44 + (i % 2) * 150} ${(p.queue.length ? 272 : 120) + Math.floor(i / 2) * 44})">
       <title>Darle una tarea a ${esc(NAMES[n] || n)}</title>
       <circle r="13" fill="none" stroke="#3d443f" stroke-width="1.5"/><circle r="5" fill="#59615b"/>
       <text class="nm" x="20" y="4" fill="#c9cfc8">${esc(NAMES[n] || n)}</text><text class="sub" x="20" y="16">libre</text></g>`).join("");
-  const nothing = !actors.length ? `<text class="sub" x="450" y="104" text-anchor="middle">Nada en marcha.</text><text class="sub" x="450" y="120" text-anchor="middle">Cree una tarea y aquí verá quién la hace.</text>` : "";
+  const nothing = !actors.length ? `<text class="sub" x="545" y="104" text-anchor="middle">Nada en marcha.</text><text class="sub" x="545" y="120" text-anchor="middle">Cree una tarea y aquí verá quién la hace.</text>` : "";
 
-  const svg = `<svg viewBox="0 0 900 400" role="img" aria-label="Plano de la planta: quién trabaja en qué">
+  const svg = `<svg viewBox="0 0 1200 400" role="img" aria-label="Plano de la planta: quién trabaja en qué">
     <defs><radialGradient id="pl-radar"><stop offset="0" stop-color="#5fc9b0" stop-opacity=".55"/><stop offset="1" stop-color="#5fc9b0" stop-opacity="0"/></radialGradient></defs>
     ${rooms}
-    <path class="wall" d="M10 10 H890 V390 H10 Z M300 10 V150 M300 240 V390 M600 10 V130 M600 230 V390 M300 200 H560 M640 200 H890"/>
+    <path class="wall" d="M10 10 H1190 V390 H10 Z M330 10 V150 M330 240 V390 M760 10 V130 M760 230 V390 M330 200 H720 M800 200 H1190"/>
     <text class="room-t" x="26" y="32" fill="#8d958f">MESA DE ENTRADA</text>
-    ${queue}${p.queue.length > 4 ? `<text class="sub" x="36" y="232">+${p.queue.length - 4} tickets más</text>` : ""}
+    ${queue}${p.queue.length > 4 ? `<text class="sub" x="30" y="232">+${p.queue.length - 4} tickets más</text>` : ""}
     ${p.idle.length ? `<text class="room-t" x="26" y="${p.queue.length ? 250 : 98}" fill="#8d958f">DISPONIBLES</text>` : ""}${idle}
     ${!p.queue.length ? `<text class="sub" x="26" y="60">Sin tickets en espera.</text>` : ""}
     ${nothing}${entering}${flows}
