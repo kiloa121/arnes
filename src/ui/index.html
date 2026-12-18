@@ -219,10 +219,11 @@
   /* ---------- Cerebro: grafo vivo ---------- */
   .brain { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: var(--s4);
     background: radial-gradient(ellipse at 50% 45%, #18211a 0, #111312 65%); }
-  .brain canvas { display: block; width: 100%; height: 460px; touch-action: none; }
+  .brain canvas { display: block; width: 100%; height: 520px; touch-action: none; cursor: grab; }
+  .brain-legend .hint { margin-left: auto; opacity: .7; }
   .brain-tip { position: absolute; max-width: 270px; display: grid; gap: 4px; padding: 8px 10px; background: rgba(24, 27, 25, .96); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; pointer-events: none; }
   .brain-tip span { color: var(--muted); line-height: 1.35; }
-  .brain-legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); pointer-events: none; }
+  .brain-legend { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); pointer-events: none; }
   .brain-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 6px currentColor; }
 
   /* ---------- Planta: quién trabaja en qué ---------- */
@@ -279,6 +280,12 @@
     .pl-floor .sweep { transform-box: fill-box; transform-origin: center; animation: spin 2.6s linear infinite; }
     .pl-floor .station { transition: transform .9s cubic-bezier(.4, 0, .2, 1), opacity .6s ease; }
     .pl-floor [data-flow] { animation: fadein .5s ease-out both; transition: opacity .4s ease; }
+    .pl-floor .station .body { transform-box: fill-box; transform-origin: 14px 36px; animation: appear .7s cubic-bezier(.34, 1.56, .64, 1) both; }
+    .pl-floor .room.busy { animation: breathe 2.8s ease-in-out infinite; }
+    .pl-floor .arrow { animation: chevron 1.8s ease-in-out infinite; }
+    .pl-floor .shim { animation: shim 1.4s ease-in-out infinite; }
+    .pl-floor .ping { transform-box: fill-box; transform-origin: center; animation: ping 1.4s ease-out infinite; }
+    .pl-floor .pop { transform-box: fill-box; transform-origin: center; animation: pop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
     .pl-floor [data-flow].gone { opacity: 0; }
     .pl-floor .mono .last { animation: fadein .5s ease-out both; }
     .pl-floor [data-part="pill"], .pl-floor [data-part="op"] { animation: fadein .35s ease-out both; }
@@ -287,6 +294,12 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes bob { 50% { transform: translateY(-3px); } }
   @keyframes fadein { from { opacity: 0; } }
+  @keyframes appear { from { transform: scale(.35); opacity: 0; } 60% { opacity: 1; } to { transform: none; } }
+  @keyframes breathe { 0%, 100% { stroke-opacity: .35; fill-opacity: .05; } 50% { stroke-opacity: .9; fill-opacity: .1; } }
+  @keyframes chevron { 0%, 100% { stroke: #4a524c; } 40% { stroke: #b5e550; } }
+  @keyframes shim { from { transform: translateX(-48px); } to { transform: translateX(var(--w)); } }
+  @keyframes ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+  @keyframes pop { from { transform: scale(.6) translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes fadeout { to { opacity: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes enter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -674,6 +687,7 @@ function station(a, x, y, w) {
   const quiet = a.state === "espera";
   const lines = (a.lines.length ? a.lines : [a.doing]).slice(-3);
   const radar = a.kind === "investiga" && a.state === "trabaja" ? `<circle r="18" fill="url(#pl-radar)" class="sweep" opacity=".5"/>` : "";
+  const ping = paused ? `<circle class="ping" r="12" fill="none" stroke="#e8b54a" stroke-width="1.5"/>` : "";
   const bubble = paused ? `<g class="bob" transform="translate(6 -26)"><rect width="16" height="15" rx="5" fill="#e8b54a"/><text x="8" y="11.5" text-anchor="middle" font-weight="700" font-size="10" fill="#111312">!</text></g>` : "";
   const monitorColor = paused ? "#e8b54a" : c;
   const pill = paused ? ["#2e2614", "#e8b54a", 64, "PARADO"] : quiet ? ["#202422", "#8d958f", 50, "ESPERA"] : ["#1f2a16", "#b5e550", 56, "TRABAJA"];
@@ -683,14 +697,16 @@ function station(a, x, y, w) {
   // Entra desde quien lo delegó (o desde la entrada) y sale hacia él (o hacia "listo").
   const from = a.parent ? esc(a.parent) : a.origin === "granja" ? "entrada" : "";
   const to = a.parent ? esc(a.parent) : a.origin === "granja" ? "listo" : "";
-  return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" data-from="${from}" data-to="${to}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" style="transform: translate(${x}px, ${y}px)">
-    <title data-part="title">${esc(a.task)}</title>
-    <g data-part="op" transform="translate(14 36)">${radar}${shapeSvg(a.kind, 11, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
+  return `<g class="station hit" tabindex="0" role="button" data-actor="${esc(a.id)}" data-from="${from}" data-to="${to}" data-color="${c}" aria-label="${esc(`${KINDS[a.kind].label}: ${name}, ${a.doing}`)}" style="transform: translate(${x}px, ${y}px)">
+    <title data-part="title">${esc(a.task)}</title><g class="body">
+    <g data-part="op" transform="translate(14 36)">${ping}${radar}${shapeSvg(a.kind, 11, { ring: true, spin: a.state === "trabaja", color: paused ? "#e8b54a" : c, dim: quiet })}${bubble}</g>
     <text data-part="nm" class="nm" x="34" y="10" fill="${c}">${esc(name.length > nameMax ? name.slice(0, nameMax - 1) + "…" : name)}</text>
     <g data-part="pill" class="pill" transform="translate(${w - pill[2]} 0)"><rect width="${pill[2]}" height="14" rx="7" fill="${pill[0]}"/><text x="${pill[2] / 2}" y="10.2" text-anchor="middle" fill="${pill[1]}">${pill[3]}</text></g>
     <svg data-part="mon" x="34" y="18" width="${w - 34}" height="44"><rect class="scr" width="${w - 34}" height="44" rx="4"/>
-      <g class="mono">${lines.map((l, i) => `<text ${i === lines.length - 1 ? 'class="last" ' : ""}x="7" y="${14 + i * 12}" fill="${i === lines.length - 1 ? monitorColor : "#7d857f"}">${esc(l.length > chars ? l.slice(0, chars - 1) + "…" : l)}</text>`).join("")}</g></svg>
-  </g>`;
+      <g class="mono">${lines.map((l, i) => { const txt = l.length > chars ? l.slice(0, chars - 1) + "…" : l; const last = i === lines.length - 1;
+        return `<text ${last ? `class="last" data-full="${esc(txt)}" ` : ""}x="7" y="${14 + i * 12}" fill="${last ? monitorColor : "#7d857f"}">${esc(txt)}</text>`; }).join("")}</g>
+      ${a.state === "trabaja" ? `<rect class="shim" y="42" width="48" height="2" rx="1" fill="${c}" style="--w:${w - 34}px"/>` : ""}</svg>
+  </g></g>`;
 }
 
 function plantaHtml() {
@@ -717,7 +733,7 @@ function plantaHtml() {
     ...actors.filter((a) => !a.parent && pos[a.id] && (a.step === "preparar" || (!a.lines.length && a.step === "implementa"))).map((a) => ({ key: "in:" + a.id, from: "entrada", to: a.id, kind: "dirige" })),
   ];
 
-  const box = ([x, y, w, h], color, busy) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${color}" fill-opacity="${busy ? 0.07 : 0.025}" stroke="${busy ? color : "#343a36"}" stroke-opacity="${busy ? 0.55 : 1}" stroke-width="1.5"/>`;
+  const box = ([x, y, w, h], color, busy) => `<rect class="${busy ? "room busy" : "room"}" style="color:${color}" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${color}" fill-opacity="${busy ? 0.07 : 0.025}" stroke="${busy ? color : "#343a36"}" stroke-opacity="${busy ? 0.55 : 1}" stroke-width="1.5"/>`;
   const title = (x, y, n, text, color) => `${n ? `<circle cx="${x + 8}" cy="${y - 4}" r="8" fill="none" stroke="${color}" stroke-width="1.2"/><text class="room-n" x="${x + 8}" y="${y - 0.5}" text-anchor="middle" fill="${color}">${n}</text>` : ""}<text class="room-t" x="${x + (n ? 22 : 0)}" y="${y}" fill="${color}">${text}</text>`;
   const rooms = Object.entries(ROOMS).map(([k, r]) => {
     const [x, y, w] = r;
@@ -726,13 +742,15 @@ function plantaHtml() {
     return `${box(r, c, bykind[k]?.length)}${title(x + 12, y + 20, KINDS[k].n, KINDS[k].room, c)}${more}`;
   }).join("");
   // Recorrido en orden: entrada → planifica → investiga ↓ programa → prueba → listo.
-  const arrow = (x, y) => `<path class="arrow" d="M${x - 5} ${y - 6} L${x + 3} ${y} L${x - 5} ${y + 6}"/>`;
-  const down = (x, y) => `<path class="arrow" d="M${x - 6} ${y - 4} L${x} ${y + 3} L${x + 6} ${y - 4}"/>`;
-  const arrows = arrow(180, 180) + arrow(470, 92) + down(650, 180) + arrow(830, 268) + arrow(1080, 180);
+  // Las flechas laten en ola, de izquierda a derecha, para que se lea el sentido del recorrido.
+  const arrow = (x, y, i) => `<path class="arrow" style="animation-delay:${i * 0.22}s" d="M${x - 5} ${y - 6} L${x + 3} ${y} L${x - 5} ${y + 6}"/>`;
+  const down = (x, y, i) => `<path class="arrow" style="animation-delay:${i * 0.22}s" d="M${x - 6} ${y - 4} L${x} ${y + 3} L${x + 6} ${y - 4}"/>`;
+  const arrows = arrow(180, 180, 0) + arrow(470, 92, 1) + down(650, 180, 2) + arrow(830, 268, 3) + arrow(1080, 180, 4);
 
-  const ticket = (q, i, y0, attr, color) => `<g class="hit" tabindex="0" role="button" ${attr}="${esc(q.id)}" transform="translate(${y0[0]} ${y0[1] + i * 40})">
+  const seen = state.plSeen;
+  const ticket = (q, i, y0, attr, color) => `<g class="hit" tabindex="0" role="button" ${attr}="${esc(q.id)}" transform="translate(${y0[0]} ${y0[1] + i * 40})"><g class="${seen && !seen.has((color ? "done:" : "q:") + q.id) ? "pop" : ""}">
       <title>${esc(q.task)}</title><rect class="desk" width="${y0[2]}" height="32" rx="6" ${color ? `stroke="${color}" stroke-opacity=".5"` : ""}/>
-      <text x="10" y="20" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, y0[3]))}${q.task.length > y0[3] ? "…" : ""}</text></g>`;
+      <text x="10" y="20" font-size="10.5" fill="#c9cfc8" font-family="Segoe UI">${esc(q.task.split("\n")[0].slice(0, y0[3]))}${q.task.length > y0[3] ? "…" : ""}</text></g></g>`;
   const queue = p.queue.slice(0, 7).map((q, i) => ticket(q, i, [20, 40, 140, 22], "data-card-svg")).join("");
   const done = (p.done || []).slice(0, 7).map((q, i) => ticket(q, i, [1098, 54, 84, 12], "data-card-svg", "#b5e550")).join("");
   // Franja de abajo: quién está libre para la próxima tarea.
@@ -754,6 +772,7 @@ function plantaHtml() {
     <text class="room-t" x="22" y="379" fill="#8d958f">DISPONIBLES</text>${idle}${!p.idle.length ? `<text class="sub" x="130" y="379">todas ocupadas</text>` : ""}
     ${nothing}</g>
     <g data-layer="flows"></g>
+    <g data-layer="fx"></g>
     <g data-layer="stations">${actors.filter((a) => pos[a.id]).map((a) => station(a, ...pos[a.id])).join("")}</g>
   </svg>`;
 
@@ -784,7 +803,13 @@ function plantaHtml() {
   </div>`;
 }
 
-VIEWS.planta = () => `<div id="planta-root">${plantaHtml()}</div>`;
+VIEWS.planta = () => { const html = plantaHtml(); rememberTickets(); return `<div id="planta-root">${html}</div>`; };
+/** Tickets ya vistos: los nuevos entran con un "pop" (y lo que llega a listo, con estallido). */
+function rememberTickets() {
+  const p = state.planta;
+  if (!p || p.error) return;
+  state.plSeen = new Set([...(p.queue || []).map((q) => "q:" + q.id), ...(p.done || []).map((q) => "done:" + q.id)]);
+}
 
 /**
  * Actualiza la planta tocando solo lo que cambió. Redibujarla entera reiniciaba todas las
@@ -796,8 +821,11 @@ function patchPlanta() {
   if (!root) return;
   const oldStations = root.querySelector('[data-layer="stations"]');
   if (!oldStations || !state.planta || state.planta.error) { root.innerHTML = plantaHtml(); return; }
+  const before = new Set(state.plSeen || []);
   const next = document.createElement("div");
   next.innerHTML = plantaHtml();
+  rememberTickets();
+  if ((state.planta.done || []).some((q) => !before.has("done:" + q.id))) burst(1140, 70, "#b5e550", 14);
   for (const layer of ["head", "static", "crew"]) {
     const o = root.querySelector(`[data-layer="${layer}"]`), n = next.querySelector(`[data-layer="${layer}"]`);
     if (o && n && o.innerHTML !== n.innerHTML) o.replaceWith(n);
@@ -807,7 +835,7 @@ function patchPlanta() {
     o.setAttribute("aria-label", n.getAttribute("aria-label"));
     for (const part of n.querySelectorAll("[data-part]")) {
       const op = o.querySelector(`[data-part="${part.dataset.part}"]`);
-      if (!op) o.append(part.cloneNode(true));
+      if (!op) (o.querySelector(".body") || o).append(part.cloneNode(true));
       else if (op.outerHTML !== part.outerHTML) op.replaceWith(part.cloneNode(true));
     }
   });
@@ -860,11 +888,65 @@ function syncStations(o, n, update) {
  * paquete que viaja del que delega al que recibe. Un solo bucle para toda la app; sin planta, no hace nada.
  */
 const SVG_NS = "http://www.w3.org/2000/svg";
+const fx = []; // partículas vivas: { el, t0, life, update(el, k) }
+function fxLayer() { return document.querySelector('#planta-root [data-layer="fx"]'); }
+function spawn(tag, attrs, life, update) {
+  const layer = fxLayer();
+  if (!layer || STILL) return;
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  layer.append(el);
+  fx.push({ el, t0: performance.now(), life, update });
+}
+/** Onda que se expande (llegada de un puesto). */
+const ring = (x, y, color) => spawn("circle", { cx: x, cy: y, r: 10, fill: "none", stroke: color, "stroke-width": 2 }, 700,
+  (el, k) => { el.setAttribute("r", 10 + k * 26); el.setAttribute("opacity", 1 - k); el.setAttribute("stroke-width", 2 * (1 - k) + 0.3); });
+/** Estallido de chispas (algo llegó a "listo"). */
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, v = 22 + Math.random() * 26;
+    spawn("rect", { width: 4, height: 4, rx: 1, fill: i % 3 ? color : "#e6e9e4" }, 900, (el, k) => {
+      const e = 1 - (1 - k) ** 3;
+      el.setAttribute("transform", `translate(${x + Math.cos(a) * v * e - 2} ${y + Math.sin(a) * v * e + k * k * 18 - 2}) rotate(${k * 260})`);
+      el.setAttribute("opacity", 1 - k);
+    });
+  }
+  ring(x, y, color);
+}
+
 function plantaLoop(now) {
   requestAnimationFrame(plantaLoop);
+  // Partículas: avanzan según su edad y se borran al terminar.
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i], k = (now - f.t0) / f.life;
+    if (k >= 1 || !f.el.isConnected) { f.el.remove(); fx.splice(i, 1); continue; }
+    f.update(f.el, Math.max(0, k));
+  }
   const layer = document.querySelector('#planta-root [data-layer="flows"]');
   const stLayer = document.querySelector('#planta-root [data-layer="stations"]');
   if (!layer || !stLayer) return;
+  // Estela mientras un puesto se desliza y onda al llegar a su sitio.
+  for (const st of stLayer.children) {
+    const [x, y] = currentXY(st), c = st.dataset.color || "#e6e9e4";
+    const prev = st.lastXY;
+    st.lastXY = [x, y];
+    if (!prev) continue;
+    const moved = Math.hypot(x - prev[0], y - prev[1]);
+    if (moved > 0.8) {
+      st.moving = !st.classList.contains("leaving"); // al irse deja estela pero no onda
+      spawn("circle", { cx: x + 14, cy: y + 36, r: 5, fill: c }, 520, (el, k) => { el.setAttribute("r", 5 * (1 - k)); el.setAttribute("opacity", 0.55 * (1 - k)); });
+    } else if (st.moving) {
+      st.moving = false;
+      ring(x + 14, y + 36, c);
+    }
+  }
+  // El monitor escribe la línea nueva letra a letra.
+  for (const tx of stLayer.querySelectorAll("text.last[data-full]")) {
+    tx.t0 ??= now;
+    const full = tx.dataset.full, n = STILL ? full.length : Math.floor((now - tx.t0) / 22);
+    const shown = n >= full.length ? full : full.slice(0, n) + "▍";
+    if (tx.textContent !== shown) tx.textContent = shown;
+  }
   const live = new Map([...stLayer.children].filter((x) => !x.classList.contains("leaving")).map((x) => [x.dataset.actor, x]));
   const specs = (state.plFlows || []).filter((f) => live.has(f.to) && (POINTS[f.from] || live.has(f.from)));
   const want = new Set(specs.map((f) => f.key));
@@ -945,12 +1027,17 @@ function brainData(d) {
 }
 
 let brainRun = 0;
+/**
+ * El cerebro como mapa navegable: rueda = acercar (hacia el cursor), arrastrar el fondo = moverse,
+ * arrastrar un nodo = recolocarlo (un grupo se lleva sus notas), doble clic = encuadrar todo.
+ * El diseño es radial y fijo (grupos en círculo, notas en abanico) con una sola pasada que separa
+ * lo que se pisa: no hay simulación corriendo, así que nada tiembla ni se va a los bordes.
+ */
 function brainGraph(d) {
   const canvas = $("brain-c");
   if (!canvas) return;
   const run = ++brainRun;
   const { nodes, links } = brainData(d);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ctx = canvas.getContext("2d");
   let W = 0, H = 0;
   const resize = () => {
@@ -960,135 +1047,162 @@ function brainGraph(d) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   resize();
-  // Arranca ya ordenado: grupos en círculo alrededor del proyecto y sus notas en abanico detrás.
-  // La simulación solo afina (calor bajo que se enfría) y luego se queda quieta: nada tiembla.
+
+  // --- Diseño en coordenadas de mundo (independiente del tamaño del lienzo) ---
   const hubs = nodes.filter((n) => n.kind === "hub");
-  const R = Math.min(W, H) * 0.27;
-  nodes.forEach((n) => { n.vx = 0; n.vy = 0; n.phase = Math.random() * 6.28; n.born = Math.random() * 0.5; });
-  nodes[0].x = W / 2; nodes[0].y = H / 2;
+  const R = 150 + hubs.length * 14;
+  const root = nodes[0];
+  root.x = 0; root.y = 0;
+  nodes.forEach((n) => { n.phase = Math.random() * 6.28; n.born = n.kind === "root" ? 0 : n.kind === "hub" ? 0.15 : 0.35 + Math.random() * 0.45; });
   hubs.forEach((h, i) => {
     h.angle = (i / hubs.length) * Math.PI * 2 - Math.PI / 2;
-    h.x = W / 2 + Math.cos(h.angle) * R * 1.25; h.y = H / 2 + Math.sin(h.angle) * R * 0.85;
-    const kids = nodes.filter((n) => n.kind === "leaf" && n.hub === h.hub);
-    kids.forEach((k, j) => {
-      const spread = Math.min(1.6, 0.18 * kids.length);
-      const a = h.angle + (kids.length > 1 ? (j / (kids.length - 1) - 0.5) * spread : 0);
-      const r = 46 + (j % 2) * 16;
+    h.x = Math.cos(h.angle) * R * 1.35; h.y = Math.sin(h.angle) * R;
+    h.kids = nodes.filter((n) => n.kind === "leaf" && n.hub === h.hub);
+    const per = 9; // notas por anillo
+    h.kids.forEach((k, j) => {
+      const ring = Math.floor(j / per), inRing = Math.min(per, h.kids.length - ring * per), idx = j % per;
+      const spread = Math.min(Math.PI * 0.9, 0.24 * inRing);
+      const a = h.angle + (inRing > 1 ? (idx / (inRing - 1) - 0.5) * spread : 0);
+      const r = 70 + ring * 34;
       k.x = h.x + Math.cos(a) * r; k.y = h.y + Math.sin(a) * r;
     });
   });
-  let alpha = 0.35;
+  // Una pasada que separa nodos que se pisan (determinista, sin animación).
+  for (let it = 0; it < 80; it++) {
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      const min = a.kind === "leaf" && b.kind === "leaf" ? 20 : 46;
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || 0.1;
+      if (dist >= min) continue;
+      const push = (min - dist) / 2, ux = dx / dist, uy = dy / dist;
+      if (a.kind !== "root") { a.x -= ux * push; a.y -= uy * push; }
+      if (b.kind !== "root") { b.x += ux * push; b.y += uy * push; }
+    }
+  }
+
+  // --- Cámara ---
+  const cam = { x: 0, y: 0, k: 1 };
+  const target = { x: 0, y: 0, k: 1 };
+  const fit = () => {
+    const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    target.k = Math.min(2, Math.min((W - 80) / (x1 - x0 || 1), (H - 80) / (y1 - y0 || 1)));
+    target.x = (x0 + x1) / 2; target.y = (y0 + y1) / 2;
+  };
+  fit();
+  Object.assign(cam, target, { k: target.k * 0.6 }); // entra acercándose
+  const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];
+  const toScreen = (x, y) => [(x - cam.x) * cam.k + W / 2, (y - cam.y) * cam.k + H / 2];
+
   const nb = new Map(nodes.map((n) => [n, new Set()]));
   for (const [a, b] of links) { nb.get(a).add(b); nb.get(b).add(a); }
-  $("brain-legend").innerHTML = Object.entries(BRAIN_HUBS).filter(([k]) => nodes.some((n) => n.hub === k)).map(([, h]) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join("");
+  $("brain-legend").innerHTML = Object.entries(BRAIN_HUBS).filter(([k]) => nodes.some((n) => n.hub === k)).map(([, h]) => `<span><i style="background:${h.color}"></i>${h.label}</span>`).join("") +
+    '<span class="hint">rueda: acercar · arrastrar: mover · doble clic: encuadrar</span>';
 
-  let hover = null, drag = null, t0 = performance.now();
+  let hover = null, drag = null, pan = null, t0 = performance.now();
   const pulses = [];
   const tip = $("brain-tip");
-  const pick = (x, y) => nodes.find((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (n.r + 6) ** 2);
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const pick = (sx, sy) => { const [x, y] = toWorld(sx, sy); return nodes.find((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < ((n.r + 6) / Math.min(1, cam.k)) ** 2); };
+  canvas.onpointerdown = (e) => {
+    const [sx, sy] = at(e);
+    const n = pick(sx, sy);
+    canvas.setPointerCapture(e.pointerId);
+    if (n) drag = { n, last: toWorld(sx, sy) };
+    else pan = { sx, sy, x: target.x, y: target.y };
+    canvas.style.cursor = "grabbing";
+  };
   canvas.onpointermove = (e) => {
-    const [x, y] = at(e);
-    if (drag) { drag.x = x; drag.y = y; drag.vx = drag.vy = 0; return; }
-    hover = pick(x, y) || null;
-    canvas.style.cursor = hover ? "pointer" : "default";
+    const [sx, sy] = at(e);
+    if (drag) {
+      const [x, y] = toWorld(sx, sy), dx = x - drag.last[0], dy = y - drag.last[1];
+      drag.last = [x, y];
+      for (const m of [drag.n, ...(drag.n.kids || [])]) { m.x += dx; m.y += dy; }
+      return;
+    }
+    if (pan) { target.x = pan.x - (sx - pan.sx) / cam.k; target.y = pan.y - (sy - pan.sy) / cam.k; cam.x = target.x; cam.y = target.y; return; }
+    hover = pick(sx, sy) || null;
+    canvas.style.cursor = hover ? "pointer" : "grab";
     if (hover && hover.kind !== "root") {
       tip.hidden = false;
       tip.innerHTML = `<b style="color:${hover.color}">${esc(hover.label)}</b>${hover.detail ? `<span>${esc(hover.detail)}</span>` : ""}`;
-      tip.style.left = Math.min(x + 14, W - 280) + "px"; tip.style.top = (y + 14) + "px";
+      tip.style.left = Math.min(sx + 14, W - 280) + "px"; tip.style.top = Math.min(sy + 14, H - 80) + "px";
     } else tip.hidden = true;
   };
+  canvas.onpointerup = () => { drag = null; pan = null; canvas.style.cursor = hover ? "pointer" : "grab"; };
   canvas.onpointerleave = () => { hover = null; tip.hidden = true; };
-  canvas.onpointerdown = (e) => { const [x, y] = at(e); drag = pick(x, y) || null; if (drag) { canvas.setPointerCapture(e.pointerId); alpha = Math.max(alpha, 0.25); } };
-  canvas.onpointerup = () => { drag = null; };
-  window.addEventListener("resize", resize);
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    const [sx, sy] = at(e);
+    const [wx, wy] = toWorld(sx, sy);
+    const k = Math.max(0.25, Math.min(4, target.k * Math.exp(-e.deltaY * 0.0015)));
+    // Acercar hacia el cursor: el punto bajo el ratón se queda quieto.
+    target.k = k;
+    target.x = wx - (sx - W / 2) / k;
+    target.y = wy - (sy - H / 2) / k;
+  };
+  canvas.ondblclick = () => fit();
+  const onResize = () => { resize(); };
+  window.addEventListener("resize", onResize);
 
-  const ideal = (a, b) => (a.kind === "root" || b.kind === "root" ? R : 52);
-  function physics() {
-    // Repulsión entre todos (sin cortes de distancia: un corte brusco hacía temblar a los nodos en el borde),
-    // resortes en los enlaces y el proyecto anclado al centro. Todo escalado por alpha, que se enfría.
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        let dx = a.x - b.x, dy = a.y - b.y;
-        const d2 = Math.max(dx * dx + dy * dy, 64);
-        const f = ((a.kind === "leaf" && b.kind === "leaf") ? 220 : 1400) * alpha / d2;
-        dx *= f; dy *= f;
-        a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
-      }
-    }
-    for (const [a, b, cross] of links) {
-      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const k = (dist - (cross ? 140 : ideal(a, b))) * (cross ? 0.004 : 0.06) * alpha / dist;
-      a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
-    }
-    for (const n of nodes) {
-      if (n === drag) { n.vx = n.vy = 0; continue; }
-      if (n.kind === "root") { n.x += (W / 2 - n.x) * 0.1; n.y += (H / 2 - n.y) * 0.1; n.vx = n.vy = 0; continue; }
-      n.vy += (H / 2 - n.y) * 0.0008 * alpha; // el lienzo es apaisado: que no se escape por arriba/abajo
-      n.vx *= 0.6; n.vy *= 0.6;
-      n.x = Math.max(16, Math.min(W - 16, n.x + n.vx));
-      n.y = Math.max(16, Math.min(H - 16, n.y + n.vy));
-    }
-    alpha = Math.max(drag ? 0.25 : 0, alpha * 0.985);
-  }
-  // Para dibujar: la posición más un vaivén lento de 1–2 px (no toca la física, así que no se acumula).
-  const sway = (n, t) => STILL || n.kind === "root" ? [n.x, n.y] : [n.x + Math.sin(t * 0.6 + n.phase) * 1.6, n.y + Math.cos(t * 0.5 + n.phase) * 1.6];
   function tick(now) {
-    if (run !== brainRun || !canvas.isConnected) { window.removeEventListener("resize", resize); return; }
+    if (run !== brainRun || !canvas.isConnected) { window.removeEventListener("resize", onResize); return; }
     const t = (now - t0) / 1000;
-    if (alpha > 0.002) physics();
-    const P = new Map(nodes.map((n) => [n, sway(n, t)]));
-    // Entrada: cada nodo aparece creciendo, del centro hacia fuera, en el primer segundo.
-    const grow = (n) => STILL ? 1 : Math.min(1, Math.max(0, (t - n.born * (n.kind === "leaf" ? 1 : 0.4)) / 0.5));
-    // Pulsos de luz que recorren las conexiones (del centro hacia fuera).
-    if (!still && t > 1.2 && Math.random() < 0.12 && links.length) { const l = links[(Math.random() * links.length) | 0]; pulses.push({ a: l[0], b: l[1], p: 0, c: l[1].color }); }
+    // La cámara se acerca a su objetivo con suavidad (zoom y encuadre sin saltos).
+    const ease = STILL ? 1 : 0.14;
+    cam.k += (target.k - cam.k) * ease; cam.x += (target.x - cam.x) * ease; cam.y += (target.y - cam.y) * ease;
+    const grow = (n) => STILL ? 1 : Math.min(1, Math.max(0, (t - n.born) / 0.45));
+    // Posición en pantalla + un vaivén lento de 1–2 px (solo dibujo).
+    const P = new Map(nodes.map((n) => {
+      const [x, y] = toScreen(n.x, n.y);
+      return [n, STILL || n.kind === "root" ? [x, y] : [x + Math.sin(t * 0.6 + n.phase) * 1.4, y + Math.cos(t * 0.5 + n.phase) * 1.4]];
+    }));
+    if (!STILL && t > 1 && Math.random() < 0.12 && links.length) { const l = links[(Math.random() * links.length) | 0]; pulses.push({ a: l[0], b: l[1], p: 0, c: l[1].color }); }
 
     ctx.clearRect(0, 0, W, H);
     const focus = hover ? nb.get(hover) : null;
     const lit = (n) => !hover || n === hover || focus.has(n);
+    const zr = Math.max(0.7, Math.min(1.6, cam.k)); // los nodos crecen algo al acercar, sin exagerar
     for (const [a, b, cross] of links) {
       const on = hover && (a === hover || b === hover);
-      ctx.strokeStyle = on ? b.color : cross ? "rgba(95,201,176,.18)" : "rgba(141,149,143,.16)";
-      ctx.globalAlpha = hover && !on ? 0.25 : 1;
+      ctx.strokeStyle = on ? b.color : cross ? "rgba(95,201,176,.22)" : "rgba(141,149,143,.2)";
+      ctx.globalAlpha = (hover && !on ? 0.25 : 1) * Math.min(grow(a), grow(b));
       ctx.lineWidth = on ? 1.6 : 1;
       ctx.setLineDash(cross ? [3, 4] : []);
       const [ax, ay] = P.get(a), [bx, by] = P.get(b);
-      ctx.globalAlpha *= Math.min(grow(a), grow(b));
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     }
     ctx.setLineDash([]);
     for (let i = pulses.length - 1; i >= 0; i--) {
       const q = pulses[i];
-      q.p += 0.022;
+      q.p += 0.02;
       if (q.p >= 1) { pulses.splice(i, 1); continue; }
       const [ax, ay] = P.get(q.a), [bx, by] = P.get(q.b);
-      const x = ax + (bx - ax) * q.p, y = ay + (by - ay) * q.p;
       ctx.globalAlpha = Math.sin(q.p * Math.PI);
       ctx.shadowColor = q.c; ctx.shadowBlur = 10; ctx.fillStyle = q.c;
-      ctx.beginPath(); ctx.arc(x, y, 2, 0, 6.29); ctx.fill();
+      ctx.beginPath(); ctx.arc(ax + (bx - ax) * q.p, ay + (by - ay) * q.p, 2.2, 0, 6.29); ctx.fill();
     }
     for (const n of nodes) {
       const [x, y] = P.get(n), g = grow(n);
       ctx.globalAlpha = (lit(n) ? 1 : 0.2) * g;
-      const pulse = n.kind === "hub" && !still ? Math.sin(t * 1.6 + n.phase) * 0.8 : 0;
+      const pulse = n.kind === "hub" && !STILL ? Math.sin(t * 1.6 + n.phase) * 0.8 : 0;
       ctx.shadowColor = n.color; ctx.shadowBlur = n.kind === "leaf" ? 6 : 18;
       ctx.fillStyle = n.color;
-      ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, (n.r + (n === hover ? 2 : 0) + pulse) * g), 0, 6.29); ctx.fill();
-      if (n.kind === "root") { ctx.shadowBlur = 0; ctx.strokeStyle = n.color; ctx.globalAlpha = 0.35 * g; ctx.beginPath(); ctx.arc(x, y, n.r + 8 + (still ? 0 : Math.sin(t * 1.2) * 2.5), 0, 6.29); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, (n.r * zr + (n === hover ? 2 : 0) + pulse) * g), 0, 6.29); ctx.fill();
+      if (n.kind === "root") { ctx.shadowBlur = 0; ctx.strokeStyle = n.color; ctx.globalAlpha = 0.35 * g; ctx.beginPath(); ctx.arc(x, y, n.r * zr + 8 + (STILL ? 0 : Math.sin(t * 1.2) * 2.5), 0, 6.29); ctx.stroke(); }
     }
     ctx.shadowBlur = 0;
-    // Nombres: centro y grupos siempre; hojas solo al pasar por encima (o sus vecinas).
+    // Nombres: centro y grupos siempre; notas al acercar (o al pasar por encima).
     ctx.textAlign = "center";
     for (const n of nodes) {
-      if (n.kind === "leaf" && !(hover && (n === hover || focus.has(n)))) continue;
+      const near = hover && (n === hover || focus.has(n));
+      if (n.kind === "leaf" && !near && cam.k < 1.5) continue;
       ctx.globalAlpha = (lit(n) ? 1 : 0.25) * grow(n);
       ctx.font = n.kind === "root" ? "600 13px Bahnschrift, sans-serif" : n.kind === "hub" ? "600 11px Bahnschrift, sans-serif" : "10px 'Cascadia Code', monospace";
       ctx.fillStyle = n.kind === "leaf" ? "#c9cfc8" : n.color;
       const label = n.label.length > 34 ? n.label.slice(0, 33) + "…" : n.label;
       const [x, y] = P.get(n);
-      ctx.fillText(label, x, y - n.r - 7);
+      ctx.fillText(label, x, y - n.r * zr - 7);
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(tick);
