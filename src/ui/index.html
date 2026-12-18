@@ -292,15 +292,19 @@
     .pl-floor .mono .last { animation: fadein .5s ease-out both; }
     .pl-floor [data-part="pill"], .pl-floor [data-part="op"] { animation: fadein .35s ease-out both; }
   
-  /* Jardín: el código como huerto (un bancal por carpeta); las malas hierbas brotan donde aparecen */
-  .bed { cursor: default; outline: none; }
-  .bed.weedy { cursor: pointer; }
-  .bed .soil { fill: #7a4628; transition: fill .2s; }
-  .bed .furrow { fill: #96603a; }
-  .bed:hover .soil, .bed:focus-visible .soil { fill: #85502f; }
-  .bed .sign { transition: transform .2s; }
-  .bed:hover .sign, .bed:focus-visible .sign { transform: translateY(-3px); }
-  .bed .files-t { font: 11px var(--mono); fill: #e9d3ad; opacity: .8; }
+  /* Jardín: el código como un huerto grande; las malas hierbas brotan junto al cartel de su carpeta */
+  .garden .stake .sign { transition: transform .2s; }
+  .garden .stake:hover .sign { transform: translateY(-3px); }
+  .garden .weedc { transition: transform .25s, filter .25s, opacity .4s; transform-box: fill-box; transform-origin: 50% 100%; }
+  .garden.tool-rastrillo svg { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M28 4 L12 20' stroke='%238a5a2c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M4 16 L16 28' stroke='%23d0d6d2' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M6 18 l-3 3 M9 21 l-3 3 M12 24 l-3 3 M15 27 l-3 3' stroke='%23d0d6d2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 4 28, crosshair; }
+  .garden.tool-rastrillo .weedc:hover { transform: scale(1.18); filter: drop-shadow(0 0 6px #ffefa0); }
+  .garden .weedc.cut { transform: scale(.9, .06); opacity: .55; pointer-events: none; }
+  .garden .leaf { animation: leaf .9s ease-out forwards; }
+  @keyframes leaf { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+  .gtools { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; margin-top: var(--s3); }
+  .gtools button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+  .gtools button[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); background: #b5e5501a; }
+  .gtools .hint { margin: 0 0 0 auto; font-size: 12.5px; }
   .wlegend { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
   .wlegend button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 12px var(--mono); }
   .wlegend i { width: 10px; height: 10px; border-radius: 50%; }
@@ -374,7 +378,7 @@ const TOKEN = document.querySelector('meta[name="arnes-token"]').content;
 const TARGET_NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", antigravity: "Antigravity", copilot: "Copilot" };
 const FID = { full: ["✓", "completo"], lossy: ["◐", "con pérdida"], skipped: ["✗", "omitido"] };
 const ACTION = { create: "crear", update: "actualizar", delete: "borrar", conflict: "conflicto", orphan: "huérfano", unmerge: "quitar" };
-const state = { scope: "repo", tab: "tablero", sub: "resumen", data: null, board: [], repo: null, repos: [], filter: "", form: {} };
+const state = { scope: "repo", tab: "tablero", sub: "resumen", data: null, board: [], repo: null, repos: [], filter: "", form: {}, jardinTool: "mirar", jardinCut: new Set() };
 const baseName = (p) => String(p).split(/[\\/]/).filter(Boolean).pop();
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -603,10 +607,15 @@ const VIEWS = {
     if (!v.weeds.length) return '<p class="empty">Sin malas hierbas definidas. Cuando una IA arregle un error causado por una mala práctica, la registrará en <span class="mono">.arnes/jardin/</span> (skill <span class="mono">jardin</span>).</p>';
     const { weeds: j, areas } = state.jardinDemo ? jardinDemo(v) : v;
     const dirty = j.filter((w) => w.count).length;
-    return `<div class="garden-head"><p class="muted grow">Su código es el huerto: un bancal por carpeta. Si una práctica prohibida aparece, su mala hierba brota en el bancal donde está y lo marchita. Toque una para ver dónde.</p>
+    return `<div class="garden-head"><p class="muted grow">Su código es el huerto; cada cartel es una carpeta. Si una práctica prohibida aparece, su mala hierba brota ahí y marchita lo de alrededor. Con el rastrillo la corta: un agente la quita del código.</p>
         <b class="${dirty ? "lossy" : "full"}">${dirty ? `✗ ${dirty} con malas hierbas` : "✓ todo limpio"}</b>
         <button class="pl-demo" data-jdemo aria-pressed="${!!state.jardinDemo}">${state.jardinDemo ? "■ Ver el real" : "▶ Ver con malas hierbas"}</button></div>
       <div class="wlegend">${j.map((w, i) => `<button data-wfocus="${esc(w.id)}" title="${esc(w.title)}"><i style="background:${weedColor(i)}"></i>${esc(w.id)}${w.count ? ` · ${w.count}` : " ✓"}</button>`).join("")}</div>
+      <div class="gtools" role="toolbar" aria-label="Herramientas del huerto">
+        <button data-jtool="mirar" aria-pressed="${state.jardinTool === "mirar"}">${GICONS.mirar} Mirar</button>
+        <button data-jtool="rastrillo" aria-pressed="${state.jardinTool === "rastrillo"}">${GICONS.rastrillo} Rastrillo</button>
+        <button data-jpala ${dirty ? "" : "disabled"}>${GICONS.pala} Limpiar todo con la pala</button>
+        <p class="hint muted" id="gtool-hint">${TOOL_HINT[state.jardinTool]}</p></div>
       ${garden(j, areas)}
       ${j.map((w) => `<section class="card weed" id="weed-${esc(w.id)}">
         <div class="row"><b class="${w.count ? "lossy" : "full"}">${w.count ? "✗ " + w.count + " sitio(s)" : "✓ limpio"}</b>
@@ -693,57 +702,114 @@ const sign = (x, y, w, text, extra = "") => `<g class="sign"><path d="M${x} ${y 
   <rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="3" fill="#e8c48a" stroke="#8a5a2c" stroke-width="2"/>
   <text class="sign-t" x="${x}" y="${y + 4}">${esc(text)}</text>${extra}</g>`;
 
-/** El huerto: un bancal por carpeta del código, con hortalizas; las malas hierbas brotan en el bancal donde aparecen. */
+const GICONS = {
+  mirar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  rastrillo: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 3 9 15"/><path d="M3 12l9 9"/><path d="M4.5 13.5l-2 2M7 16l-2 2M9.5 18.5l-2 2"/></svg>',
+  pala: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4l-8 8"/><path d="M18 2l4 4"/><path d="M12 12l-2-2-6 6a3 3 0 0 0 4 4l6-6z"/></svg>',
+};
+const TOOL_HINT = {
+  mirar: "Toque una mala hierba o un cartel para ver los detalles.",
+  rastrillo: "Toque una mala hierba para cortarla: un agente la quitará del código.",
+};
+
+/** El huerto: un solo campo grande, con un cartel por carpeta y sus plantas detrás; las malas hierbas brotan entre ellas. */
 function garden(j, areas) {
-  const W = 1200, PAD = 28, GAP = 26, n = Math.max(1, areas.length), cols = Math.min(4, Math.max(2, n));
-  const bw = (W - PAD * 2 - GAP * (cols - 1)) / cols, bh = 236, rows = Math.ceil(n / cols), H = PAD + rows * (bh + 54) + 6;
+  const W = 1200, X0 = 22, Y0 = 18, PER = 13, SW = (W - X0 * 2 - 24) / PER, RH = 80;
   const idx = new Map(j.map((w, i) => [w.id, i]));
+  const items = [];
+  areas.forEach((a, ai) => {
+    const r = seeded(a.path), ids = Object.keys(a.weeds).sort((p, q) => a.weeds[q] - a.weeds[p]);
+    const total = ids.reduce((t, id) => t + a.weeds[id], 0);
+    if (items.length % PER === PER - 1) items.push({ type: "gap" }); // el cartel ocupa dos huecos de la misma fila
+    items.push({ type: "sign", a, total }, { type: "gap" });
+    const chunk = [];
+    for (const id of ids) for (let m = 0; m < Math.min(3, a.weeds[id]); m++) chunk.push({ type: "weed", id, count: a.weeds[id], a });
+    const crops = Math.max(3, Math.min(8, Math.round(Math.log2(a.files + 1) * 2)));
+    for (let m = 0; m < crops; m++) chunk.push({ type: "crop", kind: CROP_KINDS[ai % CROP_KINDS.length], wilt: total > 0, ai });
+    for (let k = chunk.length - 1; k > 0; k--) { const m = Math.floor(r() * (k + 1)); [chunk[k], chunk[m]] = [chunk[m], chunk[k]]; }
+    items.push(...chunk);
+  });
+  const rows = Math.max(1, Math.ceil(items.length / PER)), H = Y0 + rows * RH + 34;
   const rnd = seeded(areas.map((a) => a.path).join());
-  const tufts = Array.from({ length: Math.round(W * H / 9000) }, () => {
-    const x = rnd() * W, y = rnd() * H, c = rnd() < 0.5 ? "#4f9534" : "#78bb4c";
+  const pos = (k) => [X0 + 12 + (k % PER + 0.5) * SW, Y0 + 62 + Math.floor(k / PER) * RH];
+  const furrows = Array.from({ length: rows }, (_, row) => `<rect x="${X0 + 10}" y="${Y0 + 30 + row * RH}" width="${W - X0 * 2 - 20}" height="46" rx="14" fill="#93603a"/>`).join("");
+  const clods = Array.from({ length: rows * 26 }, () => `<ellipse cx="${(X0 + 16 + rnd() * (W - X0 * 2 - 32)).toFixed(0)}" cy="${(Y0 + 18 + rnd() * rows * RH).toFixed(0)}" rx="${(2 + rnd() * 3).toFixed(1)}" ry="1.6" fill="#5e3720" opacity=".55"/>`).join("");
+  const border = Array.from({ length: Math.round((W + H) / 18) }, (_, i) => {
+    const t = rnd(), onX = i % 2 === 0, x = onX ? t * W : (rnd() < 0.5 ? 8 : W - 8), y = onX ? (rnd() < 0.5 ? 8 : H - 6) : t * H, c = rnd() < 0.5 ? "#4f9534" : "#78bb4c";
     return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l-3 -8 M${x.toFixed(0)} ${y.toFixed(0)} l0 -10 M${x.toFixed(0)} ${y.toFixed(0)} l3 -8" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`;
   }).join("");
-  const daisies = Array.from({ length: Math.round(W * H / 26000) }, (_, i) => {
-    const x = rnd() * W, y = rnd() * H, c = ["#ffffff", "#f7c9dc", "#ffe27a"][i % 3];
-    return `<g>${[0, 1, 2, 3, 4].map((k) => `<circle cx="${(x + Math.cos(k * 1.257) * 4).toFixed(1)}" cy="${(y + Math.sin(k * 1.257) * 4).toFixed(1)}" r="3" fill="${c}"/>`).join("")}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#e8a23a"/></g>`;
+  const out = items.map((it, k) => {
+    const [x0, y] = pos(k), x = x0 + (it.type === "sign" ? SW / 2 : (rnd() - 0.5) * 14), d = (Math.floor(k / PER) * 0.12 + (k % PER) * 0.03).toFixed(2);
+    if (it.type === "gap") return "";
+    if (it.type === "sign") {
+      const label = it.a.path.length > 22 ? it.a.path.slice(0, 21) + "…" : it.a.path, sw = Math.min(SW * 2 - 12, label.length * 6.8 + 22);
+      const badge = it.total ? `<circle cx="${x + sw / 2 + 2}" cy="${y - 30}" r="10" fill="#ef5b4b" stroke="#fff" stroke-width="1.5"/><text class="sign-n" x="${x + sw / 2 + 2}" y="${y - 26}" fill="#fff">${it.total > 99 ? "99+" : it.total}</text>` : "";
+      const first = Object.keys(it.a.weeds)[0];
+      return `<g class="stake${first ? " plot" : ""}" ${first ? `data-plot="${esc(first)}" tabindex="0" role="button"` : ""}><title>${esc(it.a.path)} · ${it.a.files} archivo(s)${it.total ? ` · ${it.total} mala(s) hierba(s)` : " · limpio"}</title>${sign(x, y - 30, sw, label, badge)}</g>`;
+    }
+    if (it.type === "crop") return `<g transform="translate(${x.toFixed(1)} ${y}) scale(1.12)"><g class="${it.wilt ? "wilt" : ""}"><g class="sprout" style="--d:${d}s"><g class="sway">${CROPS[it.kind]()}</g></g></g></g>`;
+    const wi = idx.get(it.id) ?? 0, w = j[wi], r = seeded(it.id + it.a.path + k);
+    return `<g class="plot weedc${state.jardinCut.has(it.id) ? " cut" : ""}" data-plot="${esc(it.id)}" tabindex="0" role="button" aria-label="${esc(w?.title ?? it.id)}: ${it.count} en ${esc(it.a.path)}" style="--d:${d}s">
+      <title>${esc(w?.title ?? it.id)} · ${it.count} en ${esc(it.a.path)}</title>${weedClump(x, y, it.count, r, weedColor(wi))}</g>`;
   }).join("");
-  const beds = areas.map((a, i) => {
-    const x0 = PAD + (i % cols) * (bw + GAP), y0 = PAD + 22 + Math.floor(i / cols) * (bh + 54), r = seeded(a.path);
-    const per = Math.max(2, Math.floor((bw - 24) / 74)), slots = [];
-    for (let row = 0; row < 3; row++) for (let c = 0; c < per; c++) slots.push([x0 + 12 + (c + 0.5) * ((bw - 24) / per) + (r() - 0.5) * 14, y0 + 72 + row * 62]);
-    for (let k = slots.length - 1; k > 0; k--) { const m = Math.floor(r() * (k + 1)); [slots[k], slots[m]] = [slots[m], slots[k]]; }
-    const ids = Object.keys(a.weeds).sort((p, q) => a.weeds[q] - a.weeds[p]);
-    const total = ids.reduce((t, id) => t + a.weeds[id], 0);
-    let used = 0;
-    const weedSvg = ids.map((id) => {
-      const count = a.weeds[id], k = idx.get(id) ?? 0, w = j[k], many = Math.min(3, count, slots.length - used);
-      let out = "";
-      for (let m = 0; m < many; m++) { const [x, y] = slots[used++]; out += weedClump(x, y, count, r, weedColor(k)); }
-      return `<g class="plot" data-plot="${esc(id)}" tabindex="0" role="button" aria-label="${esc(w?.title ?? id)}: ${count} en ${esc(a.path)}" style="--d:${(0.5 + i * 0.08).toFixed(2)}s"><title>${esc(w?.title ?? id)} · ${count} en ${esc(a.path)}</title>${out}</g>`;
-    }).join("");
-    const kind = CROP_KINDS[i % CROP_KINDS.length];
-    const crops = Math.min(slots.length - used, Math.max(2, Math.round(Math.log2(a.files + 1) * 2)));
-    const cropSvg = slots.slice(used, used + crops).map(([x, y], m) => `<g transform="translate(${x.toFixed(1)} ${y}) scale(1.1)"><g class="sprout" style="--d:${(i * 0.08 + m * 0.05).toFixed(2)}s"><g class="sway">${CROPS[kind]()}</g></g></g>`).join("");
-    const label = a.path.length > 26 ? a.path.slice(0, 25) + "…" : a.path, sw = Math.min(bw - 30, label.length * 6.8 + 22);
-    const badge = total ? `<circle cx="${x0 + 18 + sw + 4}" cy="${y0 - 12}" r="11" fill="#ef5b4b" stroke="#fff" stroke-width="1.5"/><text class="sign-n" x="${x0 + 18 + sw + 4}" y="${y0 - 8}" fill="#fff">${total > 99 ? "99+" : total}</text>` : "";
-    return `<g class="bed${total ? " weedy" : ""}" ${total ? `data-plot="${esc(ids[0])}" tabindex="0" role="button"` : ""} aria-label="${esc(a.path)}: ${a.files} archivos${total ? `, ${total} malas hierbas` : ", limpio"}">
-      <title>${esc(a.path)} · ${a.files} archivo(s)${total ? ` · ${total} mala(s) hierba(s)` : " · limpio"}</title>
-      <rect class="soil" x="${x0}" y="${y0}" width="${bw.toFixed(1)}" height="${bh}" rx="18"/>
-      ${[0, 1, 2].map((row) => `<rect class="furrow" x="${x0 + 10}" y="${y0 + 36 + row * 62}" width="${(bw - 20).toFixed(1)}" height="46" rx="12"/>`).join("")}
-      <text class="files-t" x="${(x0 + bw - 14).toFixed(1)}" y="${y0 + bh - 10}" text-anchor="end">${a.files} arch.</text>
-      <g class="${total ? "wilt" : ""}">${cropSvg}</g>
-      ${weedSvg}
-      ${sign(x0 + 18 + sw / 2, y0 - 12, sw, label, badge)}
-    </g>`;
-  }).join("");
-  const fly = (i, x, y, c, t) => `<g class="fly" style="--t:${t}s;--d:${-i * 3}s"><g transform="translate(${x} ${y})">
+  const fly = (i, x, yy, c, t) => `<g class="fly" style="--t:${t}s;--d:${-i * 3}s"><g transform="translate(${x} ${yy})">
     <ellipse class="wing l" cx="-5" cy="0" rx="6" ry="8" fill="${c}"/><ellipse class="wing r" cx="5" cy="0" rx="6" ry="8" fill="${c}"/><rect x="-1" y="-6" width="2" height="12" rx="1" fill="#3a2412"/></g></g>`;
-  return `<div class="garden"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="El código como huerto">
+  return `<div class="garden tool-${state.jardinTool}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="El código como huerto">
     <defs><linearGradient id="g-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69ad42"/><stop offset="1" stop-color="#4f9435"/></linearGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#g-grass)"/>${tufts}${daisies}
-    ${beds}
-    ${fly(0, 180, 40, "#ffd24a", 14)}${fly(1, 640, PAD + bh + 40, "#f59ac0", 17)}${fly(2, 900, 30, "#9fd3ff", 19)}
+    <rect width="${W}" height="${H}" fill="url(#g-grass)"/>${border}
+    <rect x="${X0}" y="${Y0}" width="${W - X0 * 2}" height="${H - Y0 - 16}" rx="26" fill="#7a4628"/>${furrows}${clods}
+    ${out}
+    ${fly(0, 160, 30, "#ffd24a", 14)}${fly(1, 620, H / 2, "#f59ac0", 17)}${fly(2, 900, 24, "#9fd3ff", 19)}
   </svg></div>`;
+}
+
+/** Corta (visualmente) todas las matas de una mala hierba, con hojas que salen volando. */
+function snip(id) {
+  state.jardinCut.add(id);
+  document.querySelectorAll(`.weedc[data-plot="${CSS.escape(id)}"]`).forEach((g) => {
+    const svg = g.ownerSVGElement, b = g.getBBox();
+    for (let k = 0; k < 9; k++) {
+      const e = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+      e.setAttribute("cx", String(b.x + Math.random() * b.width)); e.setAttribute("cy", String(b.y + b.height * (0.2 + Math.random() * 0.6)));
+      e.setAttribute("rx", "4"); e.setAttribute("ry", "2"); e.setAttribute("fill", ["#6b7d2a", "#7d8a34", "#556b22"][k % 3]);
+      e.setAttribute("class", "leaf");
+      e.style.cssText = `--dx:${(Math.random() - 0.5) * 90}px;--dy:${-20 - Math.random() * 50}px;--r:${(Math.random() - 0.5) * 540}deg;transform-box:fill-box;transform-origin:center`;
+      svg.appendChild(e);
+      setTimeout(() => e.remove(), 1000);
+    }
+    g.classList.add("cut");
+  });
+}
+
+/** Rastrillo: corta una mala hierba y lanza un agente que la quita de todo el código. */
+async function cutWeed(id) {
+  if (state.jardinCut.has(id)) return;
+  if (state.jardinDemo) { snip(id); return flash("Demo: así se corta. En su código, un agente de la granja la quitaría."); }
+  if (!(await ask({ title: "¿Cortar esta mala hierba?", body: `Un agente de la granja quitará "${id}" de todo el código, en una rama aparte, y la verá en el tablero. Gasta tokens.`, ok: "Cortar" }))) return;
+  snip(id);
+  try {
+    await api(`/api/jardin/arrancar?id=${encodeURIComponent(id)}`, { method: "POST" });
+    flash("Un agente la está arrancando: sígalo en el tablero o en la planta.");
+  } catch (err) {
+    state.jardinCut.delete(id);
+    document.querySelectorAll(`.weedc[data-plot="${CSS.escape(id)}"]`).forEach((g) => g.classList.remove("cut"));
+    flash(err.message, "err");
+  }
+}
+
+/** Pala: corta todas las malas hierbas a la vez (un agente por cada una). */
+async function shovel() {
+  const v = state.jardinDemo ? jardinDemo(state.jardin) : state.jardin;
+  const ids = v.weeds.filter((w) => w.count && !state.jardinCut.has(w.id)).map((w) => w.id);
+  if (!ids.length) return flash("No queda nada por cortar.");
+  if (state.jardinDemo) { ids.forEach((id, i) => setTimeout(() => snip(id), i * 250)); return flash("Demo: así se limpia todo. En su código, un agente por cada mala hierba."); }
+  if (!(await ask({ title: "¿Limpiar todo el huerto?", body: `Se lanzará un agente de la granja por cada mala hierba (${ids.length}), cada uno en su rama. Gasta tokens.`, ok: "Limpiar todo", danger: true }))) return;
+  for (const id of ids) {
+    snip(id);
+    try { await api(`/api/jardin/arrancar?id=${encodeURIComponent(id)}`, { method: "POST" }); }
+    catch (err) { flash(`${id}: ${err.message}`, "err"); }
+  }
+  flash(`${ids.length} agente(s) limpiando: sígalos en el tablero.`);
 }
 
 /** Ir a la tarjeta de una parcela y marcarla un momento. */
@@ -1579,8 +1645,8 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button");
   const menu = $("plist");
   if (!t || (t.id !== "project" && !menu.contains(t))) { menu.hidden = true; $("project").setAttribute("aria-expanded", "false"); }
-  const plot = e.target.closest?.(".plot, .bed[data-plot]");
-  if (plot) return focusWeed(plot.dataset.plot);
+  const plot = e.target.closest?.(".plot");
+  if (plot) return state.jardinTool === "rastrillo" && plot.classList.contains("weedc") ? cutWeed(plot.dataset.plot) : focusWeed(plot.dataset.plot);
   if (!t) return;
   if (t.id === "newtask" || t.dataset.new !== undefined) {
     openNewTask();
@@ -1591,10 +1657,21 @@ document.addEventListener("click", async (e) => {
     t.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === t)));
   } else if (t.dataset.save) {
     saveTask(t.dataset.save === "now");
+  } else if (t.dataset.jtool) {
+    state.jardinTool = t.dataset.jtool;
+    document.querySelectorAll("[data-jtool]").forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
+    const g = document.querySelector(".garden"); if (g) g.className = "garden tool-" + state.jardinTool;
+    $("gtool-hint").textContent = TOOL_HINT[state.jardinTool];
+  } else if (t.dataset.jpala !== undefined) {
+    shovel();
   } else if (t.dataset.wfocus) {
     focusWeed(t.dataset.wfocus);
   } else if (t.dataset.jdemo !== undefined) {
-    state.jardinDemo = !state.jardinDemo; render();
+    // Lo cortado en la demo no cuenta; lo cortado de verdad se conserva al volver.
+    if (!state.jardinDemo) state.realCut = state.jardinCut;
+    state.jardinDemo = !state.jardinDemo;
+    state.jardinCut = state.jardinDemo ? new Set() : (state.realCut ?? new Set());
+    render();
   } else if (t.dataset.demo !== undefined) {
     toggleDemo();
   } else if (t.dataset.actor) {
@@ -1737,8 +1814,8 @@ document.addEventListener("click", (e) => { const g = plantaTarget(e); if (g) pl
 document.addEventListener("keydown", (e) => {
   const g = plantaTarget(e);
   if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); plantaGo(g); }
-  const plot = e.target.closest?.(".plot, .bed[data-plot]");
-  if (plot && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusWeed(plot.dataset.plot); }
+  const plot = e.target.closest?.(".plot");
+  if (plot && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); state.jardinTool === "rastrillo" && plot.classList.contains("weedc") ? cutWeed(plot.dataset.plot) : focusWeed(plot.dataset.plot); }
 });
 
 // Mientras algo trabaja, el tablero se actualiza solo cada 4 s (y al volver a la ventana).
