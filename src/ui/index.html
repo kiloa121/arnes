@@ -292,23 +292,26 @@
     .pl-floor .mono .last { animation: fadein .5s ease-out both; }
     .pl-floor [data-part="pill"], .pl-floor [data-part="op"] { animation: fadein .35s ease-out both; }
   
-  /* Jardín: huerto con bancales (prácticas) y un rincón aparte para las malas hierbas */
+  /* Jardín: el código como huerto (un bancal por carpeta); las malas hierbas brotan donde aparecen */
+  .bed { cursor: default; outline: none; }
+  .bed.weedy { cursor: pointer; }
+  .bed .soil { fill: #7a4628; transition: fill .2s; }
+  .bed .furrow { fill: #96603a; }
+  .bed:hover .soil, .bed:focus-visible .soil { fill: #85502f; }
+  .bed .sign { transition: transform .2s; }
+  .bed:hover .sign, .bed:focus-visible .sign { transform: translateY(-3px); }
+  .bed .files-t { font: 11px var(--mono); fill: #e9d3ad; opacity: .8; }
+  .wlegend { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+  .wlegend button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 12px var(--mono); }
+  .wlegend i { width: 10px; height: 10px; border-radius: 50%; }
   .garden { position: relative; margin: var(--s3) 0 var(--s5); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .garden svg { display: block; width: 100%; height: auto; }
   .garden-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
   .garden-head .grow { flex: 1; }
-  .garden .cloud { animation: drift var(--t) linear var(--d) infinite; }
-  .garden .sunglow { transform-box: fill-box; transform-origin: 50% 50%; animation: bloom 5s ease-in-out infinite; }
   .garden .sign-t { font: 600 11px var(--mono); fill: #4a2e14; text-anchor: middle; }
   .garden .sign-n { font: 700 11px var(--display); text-anchor: middle; }
-  .garden .patch-t { font: 700 12px var(--display); fill: #4a2e14; text-anchor: middle; letter-spacing: .06em; }
-  .garden .weed-t { font: 600 10.5px var(--mono); fill: #fff3dc; text-anchor: middle; paint-order: stroke; stroke: #3a2412; stroke-width: 3px; }
-  .garden .empty-t { font: 600 13px var(--display); fill: #f3e3c3; text-anchor: middle; }
+  .garden .weed-t { pointer-events: none;  font: 600 10.5px var(--mono); fill: #fff3dc; text-anchor: middle; paint-order: stroke; stroke: #3a2412; stroke-width: 3px; }
   .plot { cursor: pointer; outline: none; }
-  .plot .strip { fill: #9a5f34; transition: fill .2s; }
-  .plot:hover .strip, .plot:focus-visible .strip { fill: #b0713f; }
-  .plot:hover .sign, .plot:focus-visible .sign { transform: translateY(-3px); }
-  .plot .sign { transition: transform .2s; }
   .plot .wilt { filter: saturate(.3) brightness(.8); }
   .plot .sprout { transform-box: fill-box; transform-origin: 50% 100%; animation: sprout .9s var(--d) both cubic-bezier(.2,.9,.25,1.3); }
   .plot .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 3.4s var(--d) ease-in-out infinite alternate; }
@@ -325,7 +328,6 @@
   @keyframes bristle { from { transform: rotate(-6deg) scaleY(.96); } to { transform: rotate(5deg) scaleY(1.04); } }
   @keyframes bloom { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
   @keyframes spore { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: .9; } to { transform: translate(var(--sx), -40px); opacity: 0; } }
-  @keyframes drift { from { transform: translateX(-280px); } to { transform: translateX(1480px); } }
   @keyframes fly { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(140px, -34px); } 50% { transform: translate(300px, 8px); } 75% { transform: translate(150px, 38px); } }
   @keyframes flap { to { transform: scaleX(.2); } }
   @keyframes weedflash { from { border-color: var(--lime); box-shadow: 0 0 0 4px #b5e55033; } }
@@ -595,16 +597,17 @@ const VIEWS = {
     return `<p class="hint">Arrastre las tarjetas entre columnas: a "En marcha" la lanza, a "Por hacer" la devuelve, de "Para revisar" a "Hecha" la une a su código. Toque una para ver el detalle.</p><div class="board">${cols}</div>`;
   },
   jardin() {
-    let j = state.jardin;
-    if (!j) return '<p class="empty">Buscando malas hierbas en el repo…</p>';
-    if (j.error) return `<p class="empty">${esc(j.error)}</p>`;
-    if (!j.length) return '<p class="empty">Sin malas hierbas definidas. Cuando una IA arregle un error causado por una mala práctica, la registrará en <span class="mono">.arnes/jardin/</span> (skill <span class="mono">jardin</span>).</p>';
-    if (state.jardinDemo) j = jardinDemo(j);
+    const v = state.jardin;
+    if (!v) return '<p class="empty">Buscando malas hierbas en el repo…</p>';
+    if (v.error) return `<p class="empty">${esc(v.error)}</p>`;
+    if (!v.weeds.length) return '<p class="empty">Sin malas hierbas definidas. Cuando una IA arregle un error causado por una mala práctica, la registrará en <span class="mono">.arnes/jardin/</span> (skill <span class="mono">jardin</span>).</p>';
+    const { weeds: j, areas } = state.jardinDemo ? jardinDemo(v) : v;
     const dirty = j.filter((w) => w.count).length;
-    return `<div class="garden-head"><p class="muted grow">Prácticas prohibidas: las IAs las ven en sus instrucciones y el guardián bloquea escribirlas. Cada bancal es una; si aparece en el código, su bancal se marchita y la mala hierba brota en el rincón de la derecha.</p>
+    return `<div class="garden-head"><p class="muted grow">Su código es el huerto: un bancal por carpeta. Si una práctica prohibida aparece, su mala hierba brota en el bancal donde está y lo marchita. Toque una para ver dónde.</p>
         <b class="${dirty ? "lossy" : "full"}">${dirty ? `✗ ${dirty} con malas hierbas` : "✓ todo limpio"}</b>
         <button class="pl-demo" data-jdemo aria-pressed="${!!state.jardinDemo}">${state.jardinDemo ? "■ Ver el real" : "▶ Ver con malas hierbas"}</button></div>
-      ${garden(j)}
+      <div class="wlegend">${j.map((w, i) => `<button data-wfocus="${esc(w.id)}" title="${esc(w.title)}"><i style="background:${weedColor(i)}"></i>${esc(w.id)}${w.count ? ` · ${w.count}` : " ✓"}</button>`).join("")}</div>
+      ${garden(j, areas)}
       ${j.map((w) => `<section class="card weed" id="weed-${esc(w.id)}">
         <div class="row"><b class="${w.count ? "lossy" : "full"}">${w.count ? "✗ " + w.count + " sitio(s)" : "✓ limpio"}</b>
           <span class="grow"><strong>${esc(w.title)}</strong> <span class="tag">${esc(w.id)}</span> <span class="tag">${esc(w.layer)}</span></span>
@@ -615,14 +618,22 @@ const VIEWS = {
   },
 };
 
-/** Demo del jardín: las mismas parcelas, con malas hierbas inventadas para ver cómo se ve. */
-function jardinDemo(j) {
+/** Demo del jardín: las mismas zonas y prácticas, con malas hierbas inventadas para ver cómo se ve. */
+function jardinDemo(v) {
   const counts = [4, 0, 11, 1, 6, 0, 2];
-  return j.map((w, i) => {
+  const areas = v.areas.map((a) => ({ ...a, weeds: {} }));
+  const weeds = v.weeds.map((w, i) => {
     const count = counts[i % counts.length];
-    const hits = Array.from({ length: Math.min(count, 3) }, (_, k) => ({ file: `src/ejemplo/modulo-${k + 1}.ts`, line: 12 + k * 17, text: "(ejemplo de la demo)" }));
+    if (count && areas.length) {
+      const first = areas[(i * 3 + 1) % areas.length], second = areas[(i * 3 + 2) % areas.length];
+      const big = second === first ? count : Math.ceil(count * 0.7);
+      first.weeds[w.id] = big;
+      if (count - big) second.weeds[w.id] = count - big;
+    }
+    const hits = Array.from({ length: Math.min(count, 3) }, (_, k) => ({ file: `${areas[(i * 3 + 1) % Math.max(1, areas.length)]?.path ?? "src"}/ejemplo-${k + 1}.ts`, line: 12 + k * 17, text: "(ejemplo de la demo)" }));
     return { ...w, count, hits };
   });
+  return { weeds, areas };
 }
 
 /** Número pseudoaleatorio estable por texto: las plantas no cambian de forma entre visitas. */
@@ -659,8 +670,12 @@ const CROPS = {
 };
 const CROP_KINDS = Object.keys(CROPS);
 
+/** Color de la flor de cada mala hierba, para distinguirlas en el huerto. */
+const WEED_COLORS = ["#b06ad0", "#f0a53a", "#ef6b9b", "#5fa8e8", "#ef5b4b", "#5fc9b0"];
+const weedColor = (i) => WEED_COLORS[i % WEED_COLORS.length];
+
 /** Mata de mala hierba: hojas en punta, espinas y cabezas de cardo; más sitios, más grande. */
-function weedClump(x, y, count, rnd) {
+function weedClump(x, y, count, rnd, color = "#a05cc0") {
   const h = 26 + Math.min(30, 10 * Math.log2(count + 1));
   const blades = Array.from({ length: 7 }, (_, b) => {
     const sp = (b / 6 - 0.5) * 2, tx = x + sp * (16 + rnd() * 8), ty = y - h * (1 - Math.abs(sp) * 0.35);
@@ -668,7 +683,7 @@ function weedClump(x, y, count, rnd) {
     return `<path d="M${x} ${y} Q${(x + sp * 4).toFixed(1)} ${(y - h * 0.5).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/>
       <path d="M${((x + tx) / 2).toFixed(1)} ${((y + ty) / 2).toFixed(1)} l${sp >= 0 ? 6 : -6} -3" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/>`;
   }).join("");
-  const heads = [-1, 1].map((sd) => { const hx = x + sd * 7, hy = y - h - 2; return `<path d="M${hx} ${hy + 6} l0 -4" stroke="#556b22" stroke-width="2"/><circle cx="${hx}" cy="${hy}" r="4.5" fill="#a05cc0"/><path d="M${hx - 4} ${hy - 3} l-3 -3 M${hx} ${hy - 4.5} l0 -4 M${hx + 4} ${hy - 3} l3 -3" stroke="#c487dd" stroke-width="1.5" stroke-linecap="round"/>`; }).join("");
+  const heads = [-1, 1].map((sd) => { const hx = x + sd * 7, hy = y - h - 2; return `<path d="M${hx} ${hy + 6} l0 -4" stroke="#556b22" stroke-width="2"/><circle cx="${hx}" cy="${hy}" r="5" fill="${color}"/><path d="M${hx - 4} ${hy - 3} l-3 -3 M${hx} ${hy - 4.5} l0 -4 M${hx + 4} ${hy - 3} l3 -3" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/>`; }).join("");
   return `<g class="sprout"><g class="bristle" style="--t:${(1.1 + rnd() * 0.8).toFixed(2)}s">${blades}${heads}</g></g>
     <circle class="spore" cx="${x}" cy="${(y - h).toFixed(1)}" r="2" fill="#e9dcf0" style="--sx:${((rnd() - 0.5) * 34).toFixed(0)}px;--d:${(rnd() * 2.4).toFixed(2)}s"/>`;
 }
@@ -678,54 +693,56 @@ const sign = (x, y, w, text, extra = "") => `<g class="sign"><path d="M${x} ${y 
   <rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="3" fill="#e8c48a" stroke="#8a5a2c" stroke-width="2"/>
   <text class="sign-t" x="${x}" y="${y + 4}">${esc(text)}</text>${extra}</g>`;
 
-/** El huerto: cielo, valla, un bancal por práctica (sana = hortaliza; con apariciones = mustia) y el rincón de las malas hierbas. */
-function garden(j) {
-  const W = 1200, H = 440, BED = [30, 236, 790, 190], PATCH = [860, 236, 310, 190];
-  const rnd = seeded(j.map((w) => w.id).join());
-  const clouds = [[0, 40, 1, 70], [1, 70, 0.8, 90], [2, 30, 1.2, 110]].map(([i, y, k, t]) => `<g class="cloud" style="--t:${t}s;--d:${-i * t / 3}s" opacity=".85">
-    <ellipse cx="0" cy="${y}" rx="${46 * k}" ry="${16 * k}" fill="#f4f8f3"/><ellipse cx="${-26 * k}" cy="${y + 4}" rx="${26 * k}" ry="${12 * k}" fill="#f4f8f3"/><ellipse cx="${24 * k}" cy="${y - 8 * k}" rx="${26 * k}" ry="${16 * k}" fill="#ffffff"/></g>`).join("");
-  const trees = Array.from({ length: 16 }, (_, i) => { const x = i * 80 + rnd() * 30, r = 34 + rnd() * 22; return `<circle cx="${x.toFixed(0)}" cy="${(128 - r * 0.4).toFixed(0)}" r="${r.toFixed(0)}" fill="${i % 2 ? "#3f7a3a" : "#4a8a42"}"/>`; }).join("");
-  const planks = Array.from({ length: Math.ceil(W / 44) }, (_, i) => { const x = i * 44 + 4; return `<path d="M${x} 112 L${x + 18} 96 L${x + 36} 112 L${x + 36} 206 L${x} 206z" fill="${i % 2 ? "#c98b4e" : "#d29455"}" stroke="#8a5a2c" stroke-width="2"/><circle cx="${x + 18}" cy="114" r="2" fill="#8a5a2c"/>`; }).join("");
-  const daisies = Array.from({ length: 22 }, (_, i) => { const x = 20 + i * 54 + rnd() * 20, y = 206 + rnd() * 10, c = ["#ffffff", "#f7c9dc", "#ffe27a"][i % 3]; return `<g>${[0, 1, 2, 3, 4].map((k) => `<circle cx="${(x + Math.cos(k * 1.257) * 4).toFixed(1)}" cy="${(y + Math.sin(k * 1.257) * 4).toFixed(1)}" r="3" fill="${c}"/>`).join("")}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#e8a23a"/></g>`; }).join("");
-  // Bancales: una columna por práctica, tres plantas por columna.
-  const n = j.length, colW = BED[2] / n, s = Math.max(0.6, Math.min(1.35, colW / 150)), maxCh = Math.floor((colW - 18) / 6.8);
-  const cols = j.map((w, i) => {
-    const x0 = BED[0] + i * colW, cx = x0 + colW / 2, kind = CROP_KINDS[i % CROP_KINDS.length], r = seeded(w.id);
-    const plants = [0, 1, 2].map((k) => { const y = BED[1] + 62 + k * 58, x = cx + (r() - 0.5) * colW * 0.18; return `<g transform="translate(${x.toFixed(1)} ${y}) scale(${s.toFixed(2)})"><g class="sprout" style="--d:${(i * 0.15 + k * 0.1).toFixed(2)}s"><g class="sway">${CROPS[kind]()}</g></g></g>`; }).join("");
-    const label = w.id.length > maxCh ? w.id.slice(0, Math.max(3, maxCh - 1)) + "…" : w.id;
-    const badge = w.count ? `<circle cx="${cx + Math.min(colW - 24, label.length * 6.8 + 18) / 2 + 2}" cy="${BED[1] - 32}" r="10" fill="#ef6b5b" stroke="#fff" stroke-width="1.5"/><text class="sign-n" x="${cx + Math.min(colW - 24, label.length * 6.8 + 18) / 2 + 2}" y="${BED[1] - 28}" fill="#fff">${w.count > 99 ? "99+" : w.count}</text>` : "";
-    return `<g class="plot" data-plot="${esc(w.id)}" tabindex="0" role="button" aria-label="${esc(w.title)}: ${w.count ? w.count + " sitios" : "limpio"}">
-      <title>${esc(w.title)}${w.count ? ` · ${w.count} sitio(s) con la mala hierba` : " · limpio"}</title>
-      <rect class="strip" x="${(x0 + 8).toFixed(1)}" y="${BED[1] + 10}" width="${(colW - 16).toFixed(1)}" height="${BED[3] - 20}" rx="14"/>
-      <g class="${w.count ? "wilt" : ""}">${plants}</g>
-      ${sign(cx, BED[1] - 22, Math.min(colW - 24, label.length * 6.8 + 18), label, badge)}
+/** El huerto: un bancal por carpeta del código, con hortalizas; las malas hierbas brotan en el bancal donde aparecen. */
+function garden(j, areas) {
+  const W = 1200, PAD = 28, GAP = 26, n = Math.max(1, areas.length), cols = Math.min(4, Math.max(2, n));
+  const bw = (W - PAD * 2 - GAP * (cols - 1)) / cols, bh = 236, rows = Math.ceil(n / cols), H = PAD + rows * (bh + 54) + 6;
+  const idx = new Map(j.map((w, i) => [w.id, i]));
+  const rnd = seeded(areas.map((a) => a.path).join());
+  const tufts = Array.from({ length: Math.round(W * H / 9000) }, () => {
+    const x = rnd() * W, y = rnd() * H, c = rnd() < 0.5 ? "#4f9534" : "#78bb4c";
+    return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l-3 -8 M${x.toFixed(0)} ${y.toFixed(0)} l0 -10 M${x.toFixed(0)} ${y.toFixed(0)} l3 -8" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`;
+  }).join("");
+  const daisies = Array.from({ length: Math.round(W * H / 26000) }, (_, i) => {
+    const x = rnd() * W, y = rnd() * H, c = ["#ffffff", "#f7c9dc", "#ffe27a"][i % 3];
+    return `<g>${[0, 1, 2, 3, 4].map((k) => `<circle cx="${(x + Math.cos(k * 1.257) * 4).toFixed(1)}" cy="${(y + Math.sin(k * 1.257) * 4).toFixed(1)}" r="3" fill="${c}"/>`).join("")}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#e8a23a"/></g>`;
+  }).join("");
+  const beds = areas.map((a, i) => {
+    const x0 = PAD + (i % cols) * (bw + GAP), y0 = PAD + 22 + Math.floor(i / cols) * (bh + 54), r = seeded(a.path);
+    const per = Math.max(2, Math.floor((bw - 24) / 74)), slots = [];
+    for (let row = 0; row < 3; row++) for (let c = 0; c < per; c++) slots.push([x0 + 12 + (c + 0.5) * ((bw - 24) / per) + (r() - 0.5) * 14, y0 + 72 + row * 62]);
+    for (let k = slots.length - 1; k > 0; k--) { const m = Math.floor(r() * (k + 1)); [slots[k], slots[m]] = [slots[m], slots[k]]; }
+    const ids = Object.keys(a.weeds).sort((p, q) => a.weeds[q] - a.weeds[p]);
+    const total = ids.reduce((t, id) => t + a.weeds[id], 0);
+    let used = 0;
+    const weedSvg = ids.map((id) => {
+      const count = a.weeds[id], k = idx.get(id) ?? 0, w = j[k], many = Math.min(3, count, slots.length - used);
+      let out = "";
+      for (let m = 0; m < many; m++) { const [x, y] = slots[used++]; out += weedClump(x, y, count, r, weedColor(k)); }
+      return `<g class="plot" data-plot="${esc(id)}" tabindex="0" role="button" aria-label="${esc(w?.title ?? id)}: ${count} en ${esc(a.path)}" style="--d:${(0.5 + i * 0.08).toFixed(2)}s"><title>${esc(w?.title ?? id)} · ${count} en ${esc(a.path)}</title>${out}</g>`;
+    }).join("");
+    const kind = CROP_KINDS[i % CROP_KINDS.length];
+    const crops = Math.min(slots.length - used, Math.max(2, Math.round(Math.log2(a.files + 1) * 2)));
+    const cropSvg = slots.slice(used, used + crops).map(([x, y], m) => `<g transform="translate(${x.toFixed(1)} ${y}) scale(1.1)"><g class="sprout" style="--d:${(i * 0.08 + m * 0.05).toFixed(2)}s"><g class="sway">${CROPS[kind]()}</g></g></g>`).join("");
+    const label = a.path.length > 26 ? a.path.slice(0, 25) + "…" : a.path, sw = Math.min(bw - 30, label.length * 6.8 + 22);
+    const badge = total ? `<circle cx="${x0 + 18 + sw + 4}" cy="${y0 - 12}" r="11" fill="#ef5b4b" stroke="#fff" stroke-width="1.5"/><text class="sign-n" x="${x0 + 18 + sw + 4}" y="${y0 - 8}" fill="#fff">${total > 99 ? "99+" : total}</text>` : "";
+    return `<g class="bed${total ? " weedy" : ""}" ${total ? `data-plot="${esc(ids[0])}" tabindex="0" role="button"` : ""} aria-label="${esc(a.path)}: ${a.files} archivos${total ? `, ${total} malas hierbas` : ", limpio"}">
+      <title>${esc(a.path)} · ${a.files} archivo(s)${total ? ` · ${total} mala(s) hierba(s)` : " · limpio"}</title>
+      <rect class="soil" x="${x0}" y="${y0}" width="${bw.toFixed(1)}" height="${bh}" rx="18"/>
+      ${[0, 1, 2].map((row) => `<rect class="furrow" x="${x0 + 10}" y="${y0 + 36 + row * 62}" width="${(bw - 20).toFixed(1)}" height="46" rx="12"/>`).join("")}
+      <text class="files-t" x="${(x0 + bw - 14).toFixed(1)}" y="${y0 + bh - 10}" text-anchor="end">${a.files} arch.</text>
+      <g class="${total ? "wilt" : ""}">${cropSvg}</g>
+      ${weedSvg}
+      ${sign(x0 + 18 + sw / 2, y0 - 12, sw, label, badge)}
     </g>`;
   }).join("");
-  // Rincón de las malas hierbas: solo las prácticas que aparecen en el código.
-  const dirty = j.filter((w) => w.count).slice(0, 6);
-  const weeds = dirty.length ? dirty.map((w, i) => {
-    const x = PATCH[0] + 78 + (i % 2) * 154, y = PATCH[1] + 70 + Math.floor(i / 2) * 58, r = seeded(w.id + "w");
-    return `<g class="plot" data-plot="${esc(w.id)}" tabindex="0" role="button" aria-label="Mala hierba ${esc(w.title)}: ${w.count} sitios" style="--d:${(0.4 + i * 0.15).toFixed(2)}s">
-      <title>${esc(w.title)} · ${w.count} sitio(s)</title>${weedClump(x, y, w.count, r)}
-      <text class="weed-t" x="${x}" y="${y + 14}">${esc(w.id.length > 20 ? w.id.slice(0, 19) + "…" : w.id)} · ${w.count}</text></g>`;
-  }).join("") : `<ellipse cx="${PATCH[0] + 90}" cy="${PATCH[1] + 120}" rx="12" ry="7" fill="#9a958c"/><ellipse cx="${PATCH[0] + 112}" cy="${PATCH[1] + 128}" rx="8" ry="5" fill="#b3ada2"/><ellipse cx="${PATCH[0] + 220}" cy="${PATCH[1] + 140}" rx="10" ry="6" fill="#9a958c"/>
-    <text class="empty-t" x="${PATCH[0] + PATCH[2] / 2}" y="${PATCH[1] + 90}">Nada creciendo aquí ✓</text>`;
   const fly = (i, x, y, c, t) => `<g class="fly" style="--t:${t}s;--d:${-i * 3}s"><g transform="translate(${x} ${y})">
     <ellipse class="wing l" cx="-5" cy="0" rx="6" ry="8" fill="${c}"/><ellipse class="wing r" cx="5" cy="0" rx="6" ry="8" fill="${c}"/><rect x="-1" y="-6" width="2" height="12" rx="1" fill="#3a2412"/></g></g>`;
-  return `<div class="garden"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Huerto de malas prácticas">
-    <defs><linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d9fd0"/><stop offset="1" stop-color="#cfe9e4"/></linearGradient>
-      <linearGradient id="g-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cb043"/><stop offset="1" stop-color="#4e9234"/></linearGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#g-sky)"/>
-    <circle class="sunglow" cx="1090" cy="46" r="62" fill="#fff4b8" opacity=".35"/><circle cx="1090" cy="46" r="32" fill="#ffe27a"/>
-    ${clouds}${trees}
-    <rect x="0" y="132" width="${W}" height="10" fill="#a8703d"/><rect x="0" y="178" width="${W}" height="10" fill="#a8703d"/>${planks}
-    <rect x="0" y="200" width="${W}" height="${H - 200}" fill="url(#g-grass)"/>${daisies}
-    <rect x="${BED[0]}" y="${BED[1]}" width="${BED[2]}" height="${BED[3]}" rx="18" fill="#7a4628"/>
-    ${cols}
-    <path d="M${PATCH[0] + 10} ${PATCH[1] + 20} Q${PATCH[0] + 40} ${PATCH[1] - 4} ${PATCH[0] + 160} ${PATCH[1] + 6} T${PATCH[0] + PATCH[2] - 6} ${PATCH[1] + 30} Q${PATCH[0] + PATCH[2] + 6} ${PATCH[1] + 120} ${PATCH[0] + PATCH[2] - 20} ${PATCH[1] + PATCH[3] - 6} Q${PATCH[0] + 150} ${PATCH[1] + PATCH[3] + 8} ${PATCH[0] + 14} ${PATCH[1] + PATCH[3] - 10} Q${PATCH[0] - 8} ${PATCH[1] + 100} ${PATCH[0] + 10} ${PATCH[1] + 20}z" fill="#5e3d22" stroke="#4a2e18" stroke-width="2"/>
-    ${sign(PATCH[0] + PATCH[2] / 2, PATCH[1] - 22, 140, "MALAS HIERBAS")}
-    ${weeds}
-    ${fly(0, 200, 250, "#ffd24a", 14)}${fly(1, 470, 230, "#f59ac0", 17)}
+  return `<div class="garden"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="El código como huerto">
+    <defs><linearGradient id="g-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69ad42"/><stop offset="1" stop-color="#4f9435"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#g-grass)"/>${tufts}${daisies}
+    ${beds}
+    ${fly(0, 180, 40, "#ffd24a", 14)}${fly(1, 640, PAD + bh + 40, "#f59ac0", 17)}${fly(2, 900, 30, "#9fd3ff", 19)}
   </svg></div>`;
 }
 
@@ -1562,7 +1579,7 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button");
   const menu = $("plist");
   if (!t || (t.id !== "project" && !menu.contains(t))) { menu.hidden = true; $("project").setAttribute("aria-expanded", "false"); }
-  const plot = e.target.closest?.(".plot");
+  const plot = e.target.closest?.(".plot, .bed[data-plot]");
   if (plot) return focusWeed(plot.dataset.plot);
   if (!t) return;
   if (t.id === "newtask" || t.dataset.new !== undefined) {
@@ -1574,6 +1591,8 @@ document.addEventListener("click", async (e) => {
     t.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", String(b === t)));
   } else if (t.dataset.save) {
     saveTask(t.dataset.save === "now");
+  } else if (t.dataset.wfocus) {
+    focusWeed(t.dataset.wfocus);
   } else if (t.dataset.jdemo !== undefined) {
     state.jardinDemo = !state.jardinDemo; render();
   } else if (t.dataset.demo !== undefined) {
@@ -1718,7 +1737,7 @@ document.addEventListener("click", (e) => { const g = plantaTarget(e); if (g) pl
 document.addEventListener("keydown", (e) => {
   const g = plantaTarget(e);
   if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); plantaGo(g); }
-  const plot = e.target.closest?.(".plot");
+  const plot = e.target.closest?.(".plot, .bed[data-plot]");
   if (plot && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusWeed(plot.dataset.plot); }
 });
 

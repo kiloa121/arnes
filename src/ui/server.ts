@@ -11,7 +11,7 @@ import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
 import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "./tablero.ts";
-import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardin, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
+import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardinView, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 
@@ -117,7 +117,7 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: st
   }
   if (url.pathname === "/api/jardin" && req.method === "GET") {
     if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });
-    return send(res, 200, jardin(opts.repo));
+    return send(res, 200, jardinView(opts.repo));
   }
   if (url.pathname === "/api/jardin/arrancar" && req.method === "POST") {
     if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });

@@ -58,6 +58,46 @@ export function scanWeeds(root: string, weeds: Weed[]): WeedHit[] {
   return hits;
 }
 
+export interface GardenArea {
+  path: string;
+  files: number;
+  /** Apariciones por mala hierba (id → número). */
+  weeds: Record<string, number>;
+}
+
+const SPLIT_DIRS = new Set(["src", "lib", "app", "apps", "packages", "crates"]);
+
+/** Zona del código de un archivo: src/<x>, otra carpeta de primer nivel o la raíz. */
+export function codeArea(file: string): string {
+  const parts = file.split("/");
+  if (parts.length === 1) return "(raíz)";
+  if (SPLIT_DIRS.has(parts[0]!) && parts.length > 2) return `${parts[0]}/${parts[1]}`;
+  return parts[0]!;
+}
+
+/** El código como jardín: zonas con cuántos archivos tienen y qué malas hierbas crecen en cada una. */
+export function gardenAreas(root: string, hits: WeedHit[], max = 12): GardenArea[] {
+  const generated = new Set(Object.keys(readManifest(root).files));
+  const areas = new Map<string, GardenArea>();
+  const area = (path: string) => {
+    let a = areas.get(path);
+    if (!a) areas.set(path, (a = { path, files: 0, weeds: {} }));
+    return a;
+  };
+  for (const file of repoFiles(root)) {
+    if (file.startsWith(".") || file.includes("/.") || generated.has(file)) continue;
+    area(codeArea(file)).files++;
+  }
+  for (const h of hits) {
+    const w = area(codeArea(h.file)).weeds;
+    w[h.weed] = (w[h.weed] ?? 0) + 1;
+  }
+  const all = [...areas.values()].sort((a, b) => b.files - a.files || a.path.localeCompare(b.path));
+  const weedy = all.filter((a) => Object.keys(a.weeds).length);
+  const rest = all.filter((a) => !Object.keys(a.weeds).length).slice(0, Math.max(0, max - weedy.length));
+  return [...weedy, ...rest].sort((a, b) => b.files - a.files || a.path.localeCompare(b.path));
+}
+
 /** Texto de la tarea para que la granja arranque una mala hierba de todo el repo. */
 export function weedTask(w: Weed, hits: WeedHit[]): string {
   const where = hits.slice(0, 60).map((h) => `- ${h.file}:${h.line}  ${h.text}`);

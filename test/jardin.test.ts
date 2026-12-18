@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sync } from "../src/core/engine.ts";
-import { scanWeeds, weedTask } from "../src/core/jardin.ts";
+import { codeArea, scanWeeds, weedTask } from "../src/core/jardin.ts";
 import { HarnessError, loadHarness } from "../src/core/loader.ts";
-import { arrancar, jardin } from "../src/ui/api.ts";
+import { arrancar, jardin, jardinView } from "../src/ui/api.ts";
 import { fixture } from "./helpers.ts";
 
 const WEED = [
@@ -90,6 +90,19 @@ test("jardín en la interfaz: cuenta por hierba y no lanza nada si está limpio"
   const clean = repo({ "src/api/users.ts": "this.logger.info(1);\n" });
   assert.throws(() => arrancar(clean, "console-log"), /nada que arrancar/);
   assert.throws(() => arrancar(clean, "no-existe"), /no existe/);
+});
+
+test("jardín como huerto: el código por zonas y en cuál crece cada mala hierba", () => {
+  assert.equal(codeArea("src/ui/index.html"), "src/ui");
+  assert.equal(codeArea("docs/x.md"), "docs");
+  assert.equal(codeArea("README.md"), "(raíz)");
+  const root = repo();
+  sync(root);
+  const v = jardinView(root);
+  assert.equal(v.weeds[0]?.count, 1);
+  const api = v.areas.find((a) => a.path === "src/api");
+  assert.deepEqual(api?.weeds, { "console-log": 1 });
+  assert.ok(v.areas.every((a) => !a.path.startsWith(".")), "sin carpetas ocultas");
 });
 
 test("jardín: un YAML mal escrito da un error legible con el archivo", () => {

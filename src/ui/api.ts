@@ -13,7 +13,7 @@ import type { ResolvedHarness } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
 import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
 import { arnesHome, findRepoRoot, loadHarness } from "../core/loader.ts";
-import { scanWeeds, weedTask } from "../core/jardin.ts";
+import { gardenAreas, scanWeeds, weedTask, type WeedHit } from "../core/jardin.ts";
 
 export type Scope = "repo" | "global";
 
@@ -317,13 +317,18 @@ export function launchGranja(repo: string, l: GranjaLaunch): { tareas: number; l
 }
 
 /** Malas hierbas del repo con dónde aparecen (búsqueda sin IA). */
-export function jardin(repo: string) {
-  const h = loadHarness(repo);
-  const hits = scanWeeds(repo, h.weeds);
+export function jardin(repo: string, h = loadHarness(repo), hits: WeedHit[] = scanWeeds(repo, h.weeds)) {
   return h.weeds.map((w) => {
     const mine = hits.filter((x) => x.weed === w.id);
     return { id: w.id, title: w.title, fix: w.fix, globs: w.globs ?? [], layer: w.from.layer, count: mine.length, hits: mine.slice(0, 30) };
   });
+}
+
+/** Lo que pinta la vista Jardín: las malas hierbas y el código por zonas, con una sola búsqueda. */
+export function jardinView(repo: string) {
+  const h = loadHarness(repo);
+  const hits = scanWeeds(repo, h.weeds);
+  return { weeds: jardin(repo, h, hits), areas: gardenAreas(repo, hits) };
 }
 
 /** Lanza la granja para arrancar una mala hierba de todo el repo (como un lote de una tarea). */
