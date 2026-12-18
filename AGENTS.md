@@ -104,6 +104,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 - [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
 - [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`
 - [src/brain/hook.mjs] Detectar "qué cambió en la sesión" con git status falla si hay archivos sin commitear de antes → `.arnes/brain/lecciones/hook-cerebro-git-status.md`
+- [src/ui/**] Redibujar con innerHTML reinicia todas las animaciones CSS y SVG → `.arnes/brain/lecciones/innerhtml-reinicia-animaciones.md`
 - [test/**] git merge --no-ff falla en CI: no hay identidad de git → `.arnes/brain/lecciones/merge-en-ci-sin-identidad.md`
 - [src/guardian/generate.ts, src/adapters/opencode.ts] OpenCode 2.x ignora plugins con el formato v1 (export const X = async () => hooks) → `.arnes/brain/lecciones/opencode-2-plugins.md`
 - [install.ps1, **/*.ps1] PowerShell 5.1 lee los .ps1 sin BOM como ANSI y rompe los acentos → `.arnes/brain/lecciones/powershell-51-utf8-bom.md`
