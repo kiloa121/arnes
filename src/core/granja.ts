@@ -88,11 +88,61 @@ export function granjaLotes(repo: string): LoteTask[] {
   return out;
 }
 
-export function granjaReport(repo: string, id: string): string | undefined {
-  if (!/^[\w.-]+$/.test(id)) return undefined;
+/** Carpeta de una ejecución; undefined si el id no es un nombre simple (nada de `..` ni rutas). */
+function runDir(repo: string, id: string): string | undefined {
+  if (!/^\w[\w.-]*$/.test(id)) return undefined;
   const dir = granjaDir(repo);
-  const file = dir && join(dir, id, "informe.md");
+  return dir && join(dir, id);
+}
+
+export function granjaReport(repo: string, id: string): string | undefined {
+  const dir = runDir(repo, id);
+  const file = dir && join(dir, "informe.md");
   return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
+/** Un paso del flujo que probó el QA en el navegador (granja/src/flujo.rs, `PasoHecho`). */
+export interface FlowStep {
+  nota: string;
+  hacer: string;
+  ok: boolean;
+  error?: string;
+  /** Nombre de la captura tras el paso (se pide a granjaCapture). */
+  captura?: string;
+}
+
+/** Evidencia del flujo de un intento: `<intento>-flujo.json`. */
+export interface FlowEvidence {
+  attempt: number;
+  url: string;
+  pasos: FlowStep[];
+}
+
+/** Lo que probó el QA en cada intento, del primero al último. Un archivo roto no tumba la tarjeta: se salta. */
+export function granjaEvidence(repo: string, id: string): FlowEvidence[] {
+  const dir = runDir(repo, id);
+  if (!dir || !existsSync(dir)) return [];
+  const out: FlowEvidence[] = [];
+  for (const f of readdirSync(dir)) {
+    const m = f.match(/^(\d+)-flujo\.json$/);
+    if (!m) continue;
+    try {
+      const e = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      const pasos: FlowStep[] = (e.pasos ?? []).map((p: FlowStep) => ({ ...p, captura: p.captura?.split("/").pop() }));
+      out.push({ attempt: Number(m[1]), url: String(e.url ?? ""), pasos });
+    } catch (e) {
+      console.error(`arnes: evidencia ilegible en ${join(dir, f)}: ${(e as Error).message}`);
+    }
+  }
+  return out.sort((a, b) => a.attempt - b.attempt);
+}
+
+/** PNG de una captura del flujo; solo nombres `<intento>-<paso>.png` dentro de la carpeta de la ejecución. */
+export function granjaCapture(repo: string, id: string, name: string): Buffer | undefined {
+  const dir = runDir(repo, id);
+  if (!dir || !/^\d+-\d+\.png$/.test(name)) return undefined;
+  const file = join(dir, "capturas", name);
+  return existsSync(file) ? readFileSync(file) : undefined;
 }
 
 export interface GranjaLaunch {

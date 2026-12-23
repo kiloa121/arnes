@@ -5,7 +5,7 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { rememberRepo } from "../src/core/repos.ts";
 import { test } from "node:test";
-import { granjaArgs, granjaDefaults, granjaReport } from "../src/core/granja.ts";
+import { granjaArgs, granjaCapture, granjaDefaults, granjaEvidence, granjaReport } from "../src/core/granja.ts";
 import { identify, lineDiff, overview } from "../src/ui/api.ts";
 import { initRepo } from "../src/core/init.ts";
 import { httpError, startUi } from "../src/ui/server.ts";
@@ -196,4 +196,38 @@ test("httpError: los fallos internos no muestran rutas ni detalles", () => {
   assert.equal(out.status, 500);
   assert.doesNotMatch(out.error, /secreto|ENOENT/);
   assert.deepEqual(httpError(new Error("escriba qué quiere hacer")), { status: 400, error: "escriba qué quiere hacer" });
+});
+
+test("tarjeta por partes: informe, evidencia del flujo y capturas, sin salir de la carpeta", async () => {
+  const root = repo();
+  const run = join(root, ".git/granja/20261223-f");
+  mkdirSync(join(run, "capturas"), { recursive: true });
+  writeFileSync(join(run, "informe.md"), "# informe");
+  writeFileSync(join(run, "1-flujo.json"), JSON.stringify({ url: "http://localhost:3000", pasos: [
+    { nota: "abrir", hacer: "ir", ok: true, captura: "capturas/1-1.png" },
+    { nota: "guardar", hacer: "clic", ok: false, error: "no hay botón" },
+  ] }));
+  writeFileSync(join(run, "2-flujo.json"), "{roto");
+  writeFileSync(join(run, "capturas/1-1.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  writeFileSync(join(root, ".git/granja/informe.md"), "fuera");
+
+  const ev = granjaEvidence(root, "20261223-f");
+  assert.deepEqual(ev.map((e) => [e.attempt, e.pasos.map((p) => [p.ok, p.captura])]), [[1, [[true, "1-1.png"], [false, undefined]]]], "el intento roto se salta");
+  assert.equal(granjaCapture(root, "20261223-f", "1-1.png")?.length, 4);
+  for (const [id, name] of [["20261223-f", "../informe.md"], ["20261223-f", "x.png"], ["..", "1-1.png"]]) assert.equal(granjaCapture(root, id!, name!), undefined, `${id} ${name}`);
+  assert.equal(granjaReport(root, ".."), undefined, "`..` no es una ejecución");
+  assert.deepEqual(granjaEvidence(root, ".."), []);
+
+  const ui = await startUi({ repo: root, port: 0 });
+  try {
+    const get = (path: string) => call(`${ui.url}api/granja/${path}`, { token: ui.token });
+    assert.deepEqual(JSON.parse((await get("20261223-f")).body), { markdown: "# informe" }, "regresión: el informe llega como { markdown }");
+    assert.equal(JSON.parse((await get("20261223-f/flujo")).body)[0].pasos[1].error, "no hay botón");
+    const png = await get("20261223-f/capturas/1-1.png");
+    assert.equal(png.status, 200);
+    assert.match(png.body, /PNG/);
+    for (const bad of ["20261223-f/capturas/..%2Finforme.md", "20261223-f/capturas/2-1.png", "..%2F..%2Fx", "20261223-f/otra"]) assert.equal((await get(bad)).status, 404, bad);
+  } finally {
+    ui.server.close();
+  }
 });

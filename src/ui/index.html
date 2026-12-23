@@ -179,6 +179,17 @@
   dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(580px, 96vw); border-radius: 0; border-width: 0 0 0 1px; }
   dialog.drawer[open] { display: grid; grid-template-rows: auto 1fr auto; }
   dialog.drawer .db { overflow: auto; align-content: start; }
+  .part h3 { margin: 0 0 var(--s2); font: 600 13px var(--display); letter-spacing: .02em; }
+  .part h3 .muted { font: 400 12px var(--body); margin-left: var(--s2); }
+  .part details summary { cursor: pointer; color: var(--muted); }
+  .steps { margin: var(--s2) 0 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
+  .steps li > span { font-family: var(--mono); }
+  .steps pre { color: var(--text); margin: var(--s2) 0 0; max-height: 30vh; overflow: auto; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+  .shot { display: grid; gap: var(--s1); padding: var(--s1); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; text-align: left; cursor: zoom-in; }
+  .shot img { width: 100%; border-radius: 4px; display: block; }
+  .shot.big { grid-column: 1 / -1; cursor: zoom-out; }
+  .shot:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
   .ticket { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); font-size: 13px; max-height: 40vh; overflow: auto; }
   button.danger { color: #f3b1a8; border-color: #6b2c25; }
   button.danger-fill, button.danger-fill:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }

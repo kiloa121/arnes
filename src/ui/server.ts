@@ -10,7 +10,7 @@ import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
-import { granjaReport, launchGranja, type GranjaLaunch } from "../core/granja.ts";
+import { granjaCapture, granjaEvidence, granjaReport, launchGranja, type GranjaLaunch } from "../core/granja.ts";
 import { arrancar } from "../core/jardin.ts";
 import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, startCard, type CardRoles } from "../core/tablero.ts";
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
@@ -189,11 +189,26 @@ async function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, tok
   send(res, 200, out);
 }
 
-/** GET /api/granja/<id>: informe de una ejecución. */
+/** GET /api/granja/<id>[/flujo | /capturas/<n>.png]: informe, evidencia del QA y sus capturas. */
 function reportRoute(url: URL, method: string | undefined): Route | undefined {
-  const m = url.pathname.match(/^\/api\/granja\/([^/]+)$/);
+  const m = url.pathname.match(/^\/api\/granja\/([^/]+)(?:\/(flujo)|\/capturas\/([^/]+))?$/);
   if (!m || method !== "GET") return undefined;
-  return ({ repo }) => granjaReport(repo(), decodeURIComponent(m[1]!)) ?? reply(404, "informe no encontrado");
+  const id = decodeURIComponent(m[1]!);
+  if (m[2]) return ({ repo }) => granjaEvidence(repo(), id);
+  if (m[3]) {
+    const name = decodeURIComponent(m[3]);
+    return ({ repo, res }) => {
+      const png = granjaCapture(repo(), id, name);
+      if (!png) return reply(404, "captura no encontrada");
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      res.end(png);
+      return SENT;
+    };
+  }
+  return ({ repo }) => {
+    const markdown = granjaReport(repo(), id);
+    return markdown === undefined ? reply(404, "informe no encontrado") : { markdown };
+  };
 }
 
 /** Planta en vivo: empuja cada cambio al momento (revisando cada segundo) para que la página no pregunte. */

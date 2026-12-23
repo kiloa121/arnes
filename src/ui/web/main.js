@@ -242,6 +242,7 @@ const CLICK = {
   actor: (t) => openActor(t.dataset.actor),
   idle: (t) => { state.form.implementa = t.dataset.idle; openNewTask(); },
   card: (t) => openCard(t.dataset.card),
+  shot: (t) => t.classList.toggle("big"),
   act: (t) => act(t.dataset.act, t.closest("[data-id]").dataset.id, t),
   close: () => $("drawer").close(),
   "#project": (t, menu) => { projectMenu(); menu.hidden = !menu.hidden; t.setAttribute("aria-expanded", String(!menu.hidden)); },

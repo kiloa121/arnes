@@ -86,10 +86,50 @@ export async function openCard(id) {
     </div>
     <div class="df" data-id="${esc(c.id)}">${acts}</div>`;
   if (!$("drawer").open) $("drawer").showModal();
-  if (c.runId) {
-    const r = await api(`/api/granja/${encodeURIComponent(c.runId)}`).catch((e) => ({ markdown: e.message }));
-    if ($("dreport")) $("dreport").innerHTML = `<pre>${esc(r.markdown)}</pre>`;
-  }
+  if (c.runId) await loadEvidence(c.runId);
+}
+
+/** Capturas abiertas (URLs de blobs): se liberan al abrir otra tarjeta. */
+let shotUrls = [];
+
+/** Evidencia de la tarjeta por partes: Funciona (lo probó el QA), Diseño (capturas para usted) y Código (informe). */
+async function loadEvidence(runId) {
+  const base = `/api/granja/${encodeURIComponent(runId)}`;
+  const [md, flows] = await Promise.all([
+    api(base).then((r) => r.markdown, (e) => e.message),
+    api(`${base}/flujo`).catch(() => []),
+  ]);
+  const last = flows.at(-1);
+  shotUrls.forEach((u) => URL.revokeObjectURL(u));
+  shotUrls = [];
+  const shots = (last?.pasos ?? []).filter((p) => p.captura);
+  const urls = await Promise.all(shots.map((p) => captureUrl(`${base}/capturas/${encodeURIComponent(p.captura)}`)));
+  shotUrls = urls.filter(Boolean);
+  if (!$("dreport")) return;
+  $("dreport").innerHTML = `${functionalHtml(last, flows.length)}${designHtml(shots, urls)}
+    <section class="part"><h3>Código</h3><details><summary>Informe de la granja</summary><pre>${esc(md)}</pre></details></section>`;
+}
+
+async function captureUrl(path) {
+  const r = await fetch(path, { headers: { "x-arnes-token": TOKEN } }).catch(() => null);
+  return r?.ok ? URL.createObjectURL(await r.blob()) : "";
+}
+
+function functionalHtml(flow, attempts) {
+  if (!flow) return `<section class="part"><h3>Funciona</h3><p class="muted">El QA no probó un flujo en el navegador: no tenía QA, Orca no estaba abierto o la tarea no tocaba la interfaz.</p></section>`;
+  const ok = flow.pasos.every((p) => p.ok);
+  const steps = flow.pasos.map((p) => `<li class="${p.ok ? "full" : "skipped"}"><span aria-hidden="true">${p.ok ? "✓" : "✗"}</span> ${esc(p.nota)}${p.error ? `<pre>${esc(p.error)}</pre>` : ""}</li>`).join("");
+  const note = attempts > 1 ? ` · intento ${flow.attempt}` : "";
+  return `<section class="part"><h3>Funciona <span class="muted">lo probó el QA en ${esc(flow.url)}${note}</span></h3>
+    <p class="${ok ? "full" : "skipped"}" style="margin:0">${ok ? "El flujo llegó al final." : "El flujo se detuvo en un paso."}</p><ol class="steps">${steps}</ol></section>`;
+}
+
+function designHtml(shots, urls) {
+  if (!shots.length) return "";
+  const items = shots.map((p, i) => urls[i]
+    ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"><span>${i + 1}. ${esc(p.nota)}</span></button>`
+    : `<p class="muted">${i + 1}. ${esc(p.nota)}: captura no disponible.</p>`).join("");
+  return `<section class="part"><h3>Diseño <span class="muted">lo revisa usted</span></h3><div class="shots">${items}</div></section>`;
 }
 
 export const CONFIRM = {
