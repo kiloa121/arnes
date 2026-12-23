@@ -10,8 +10,8 @@ import { test } from "node:test";
 const ROOT = resolve(import.meta.dirname, "..");
 const SRC = join(ROOT, "src");
 
-/** [capa que importa, capa prohibida, motivo]. Las rutas son carpetas bajo src/. */
-const RULES: [string, string, string][] = [
+/** [capa que importa, capa prohibida, motivo, archivos permitidos]. Las rutas son carpetas bajo src/. */
+const RULES: [string, string, string, string[]?][] = [
   ["core", "ui", "el núcleo no conoce la interfaz: la interfaz usa el núcleo, no al revés"],
   ["core", "cli", "el núcleo no conoce la terminal"],
   ["adapters", "ui", "los adaptadores son funciones puras del núcleo"],
@@ -20,6 +20,7 @@ const RULES: [string, string, string][] = [
   ["guardian", "cli", "el guardián es autónomo"],
   ["brain", "ui", "el hook del cerebro es autónomo"],
   ["brain", "cli", "el hook del cerebro es autónomo"],
+  ["cli", "ui", "la terminal solo arranca la interfaz; la lógica que comparten vive en core", ["ui/server.ts"]],
 ];
 
 function files(dir: string): string[] {
@@ -47,8 +48,8 @@ test("arquitectura: ninguna capa importa de una capa prohibida", () => {
   for (const file of files(SRC)) {
     const from = layerOf(relative(SRC, file).replace(/\\/g, "/"));
     for (const target of imports(file)) {
-      for (const [a, b, why] of RULES) {
-        if (from === a && layerOf(target) === b) violations.push(`${relative(ROOT, file)} → ${target}: ${why}`);
+      for (const [a, b, why, allow = []] of RULES) {
+        if (from === a && layerOf(target) === b && !allow.includes(target)) violations.push(`${relative(ROOT, file)} → ${target}: ${why}`);
       }
     }
   }

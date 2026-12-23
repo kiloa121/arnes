@@ -8,7 +8,8 @@ import { codeArea, newWeedHits, scanWeeds, weedTask } from "../src/core/jardin.t
 import { HarnessError, loadHarness } from "../src/core/loader.ts";
 // @ts-ignore: runtime en JS puro
 import { weedApplies } from "../src/guardian/runtime.mjs";
-import { arrancar, jardin, jardinView } from "../src/ui/api.ts";
+import { arrancar } from "../src/core/jardin.ts";
+import { jardin, jardinView } from "../src/ui/api.ts";
 import { fixture } from "./helpers.ts";
 
 const WEED = [

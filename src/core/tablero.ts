@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { granjaBin, granjaDir, granjaLotes, granjaRuns, launchGranja, type GranjaRun, type LoteTask } from "./api.ts";
+import { granjaDir, granjaLotes, granjaRuns, launchGranja, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
 
 export type Column = "porHacer" | "enMarcha" | "qa" | "revisar" | "bloqueada" | "hecha";
 
@@ -218,11 +218,6 @@ function mark(repo: string, id: string, state: "hecha" | "descartada", runId: st
   });
 }
 
-function granja(repo: string, args: string[]): void {
-  const bin = granjaBin();
-  if (bin) spawnSync(bin, ["-C", repo, ...args], { stdio: "ignore", windowsHide: true });
-}
-
 /** Une la rama de la tarea a la rama actual del usuario (merge sin fast-forward). */
 export function mergeCard(repo: string, id: string): { merged: string } {
   const run = runOf(repo, id);
@@ -235,7 +230,7 @@ export function mergeCard(repo: string, id: string): { merged: string } {
     throw new Error(`no se pudo unir (no se cambió nada): ${msg.trim().split("\n").slice(0, 3).join(" ")}`);
   }
   mark(repo, id, "hecha", run.id);
-  granja(repo, ["descartar", run.id]); // ya está unida: se limpia la carpeta de trabajo y la rama
+  runGranja(repo, ["descartar", run.id]); // ya está unida: se limpia la carpeta de trabajo y la rama
   return { merged: run.branch };
 }
 
@@ -246,7 +241,7 @@ export function discardCard(repo: string, id: string): void {
     const c = s.cards.find((c) => c.id === id);
     if (!c && !card) throw new Error("esa tarea no existe");
     if (card && (card.column === "enMarcha" || card.column === "qa")) throw new Error("está en marcha: espere a que termine");
-    if (card?.runId) granja(repo, ["descartar", card.runId]);
+    if (card?.runId) runGranja(repo, ["descartar", card.runId]);
     if (c) c.state = "descartada";
     else if (card?.runId) s.runs[card.runId] = "descartada";
   });

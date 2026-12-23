@@ -10,8 +10,10 @@ import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
-import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "./tablero.ts";
-import { apply, applyOne, arrancar, identify, pickFolder, fileDiff, granjaReport, jardinView, launchGranja, overview, type GranjaLaunch, type Scope } from "./api.ts";
+import { granjaReport, launchGranja, type GranjaLaunch } from "../core/granja.ts";
+import { arrancar } from "../core/jardin.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "../core/tablero.ts";
+import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
 

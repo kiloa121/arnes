@@ -31,7 +31,7 @@ import { addFromSource, listSource, readSources, updateSources, type AddResult }
 import { rememberRepo } from "../core/repos.ts";
 import { initRepo } from "../core/init.ts";
 import { newWeedHits, scanWeeds, weedTask } from "../core/jardin.ts";
-import { granjaBin } from "../ui/api.ts";
+import { granjaBin } from "../core/granja.ts";
 import { startUi } from "../ui/server.ts";
 
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");

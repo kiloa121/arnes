@@ -7,8 +7,8 @@
 import { closeSync, existsSync, openSync, readdirSync, readSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { installedAgents } from "./api.ts";
-import { board } from "./tablero.ts";
+import { installedAgents } from "../core/granja.ts";
+import { board } from "../core/tablero.ts";
 
 /** Tipo de trabajo: decide sala, forma y color en la interfaz. */
 export type Kind = "dirige" | "programa" | "investiga" | "prueba";

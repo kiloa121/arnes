@@ -8,6 +8,8 @@ import { join } from "node:path";
 // @ts-ignore: runtime en JS puro (se incrusta en los scripts generados)
 import { weedApplies } from "../guardian/runtime.mjs";
 import type { Weed } from "./schema.ts";
+import { launchGranja } from "./granja.ts";
+import { loadHarness } from "./loader.ts";
 import { readManifest } from "./writer.ts";
 
 export interface WeedHit {
@@ -148,4 +150,14 @@ export function weedTask(w: Weed, hits: WeedHit[]): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Lanza la granja para arrancar una mala hierba de todo el repo (como un lote de una tarea). */
+export function arrancar(repo: string, id: string) {
+  const h = loadHarness(repo);
+  const w = h.weeds.find((x) => x.id === id);
+  if (!w) throw new Error(`no existe la mala hierba ${id}`);
+  const hits = scanWeeds(repo, [w]);
+  if (!hits.length) throw new Error(`${id} no aparece en el repo: nada que arrancar`);
+  return launchGranja(repo, { tareas: [weedTask(w, hits)] });
 }

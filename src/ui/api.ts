@@ -1,11 +1,9 @@
 // Datos de la interfaz gráfica: solo lee el engine y los informes de la granja.
 // Sin HTTP aquí, para poder probarlo directamente.
 
-import { execFile, execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parse as parseToml } from "smol-toml";
 import { estimateTokens } from "../core/budget.ts";
 import { sync } from "../core/engine.ts";
 import { globalRoot, syncGlobal } from "../core/global.ts";
@@ -13,7 +11,8 @@ import type { ResolvedHarness } from "../core/schema.ts";
 import type { FidelityNote } from "../core/types.ts";
 import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
 import { arnesHome, findRepoRoot, loadHarness } from "../core/loader.ts";
-import { gardenAreas, scanWeeds, weedTask, type WeedHit } from "../core/jardin.ts";
+import { gardenAreas, scanWeeds, type WeedHit } from "../core/jardin.ts";
+import { granjaDefaults, granjaLotes, granjaRuns, installedAgents, type GranjaRun, type LoteTask } from "../core/granja.ts";
 
 export type Scope = "repo" | "global";
 
@@ -24,17 +23,6 @@ export interface Item {
   layer: string;
   file: string;
   tokens: number;
-}
-
-export interface GranjaRun {
-  id: string;
-  task: string;
-  branch: string;
-  approved: boolean;
-  reason: string;
-  attempts: number;
-  tokens: number;
-  costUsd: number;
 }
 
 export interface Overview {
@@ -117,82 +105,6 @@ export function apply(scope: Scope, repo?: string) {
   };
 }
 
-export function granjaDir(repo: string): string | undefined {
-  try {
-    const common = execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).trim();
-    return join(resolve(repo, common), "granja");
-  } catch {
-    return undefined; // no es un repo git
-  }
-}
-
-export function granjaRuns(repo: string): GranjaRun[] {
-  const dir = granjaDir(repo);
-  if (!dir || !existsSync(dir)) return [];
-  const runs: GranjaRun[] = [];
-  for (const id of readdirSync(dir)) {
-    const file = join(dir, id, "run.json");
-    if (!existsSync(file)) continue;
-    const r = JSON.parse(readFileSync(file, "utf8"));
-    const steps: { tokens?: number; cost_usd?: number | null }[] = r.steps ?? [];
-    runs.push({
-      id: r.id,
-      task: r.task,
-      branch: r.branch,
-      approved: r.approved,
-      reason: r.reason,
-      attempts: r.attempts,
-      tokens: steps.reduce((t, s) => t + (s.tokens ?? 0), 0),
-      costUsd: steps.reduce((t, s) => t + (s.cost_usd ?? 0), 0),
-    });
-  }
-  return runs.sort((a, b) => b.id.localeCompare(a.id));
-}
-
-export interface LoteTask {
-  lote: string;
-  task: string;
-  /** null mientras corre. */
-  approved: boolean | null;
-  reason?: string;
-  /** Ejecución de la granja que dejó (al terminar). */
-  runId?: string;
-  /** Ticket del tablero que la lanzó (ticket-N.txt); sin él, vino de la CLI o de una versión vieja. */
-  ticket?: string;
-  /** Paso en curso mientras corre: preparar | implementa | verifica | QA | revisa. */
-  step?: string;
-  /** Quién hace el paso (agente o comando) y su log en vivo. */
-  who?: string;
-  log?: string;
-}
-
-/** Tareas de `granja paralelo`: las que aún no dejaron resultado siguen en curso. */
-export function granjaLotes(repo: string): LoteTask[] {
-  const dir = granjaDir(repo);
-  const lotes = dir && join(dir, "lotes");
-  if (!lotes || !existsSync(lotes)) return [];
-  const out: LoteTask[] = [];
-  for (const lote of readdirSync(lotes).sort().reverse().slice(0, 30)) {
-    for (const f of readdirSync(join(lotes, lote)).filter((f) => /^tarea-\d+\.txt$/.test(f))) {
-      const base = join(lotes, lote, f.replace("tarea-", "resultado-").replace(".txt", ""));
-      const r = existsSync(base + ".json") ? JSON.parse(readFileSync(base + ".json", "utf8")) : undefined;
-      // .estado: paso, quién y log, una línea cada uno (versiones viejas: solo el paso).
-      const [step, who, log] = existsSync(base + ".estado") ? readFileSync(base + ".estado", "utf8").split(/\r?\n/).map((x) => x.trim() || undefined) : [];
-      const ticketFile = join(lotes, lote, f.replace("tarea-", "ticket-"));
-      const ticket = existsSync(ticketFile) ? readFileSync(ticketFile, "utf8").trim() || undefined : undefined;
-      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, ticket, step, who, log });
-    }
-  }
-  return out;
-}
-
-export function granjaReport(repo: string, id: string): string | undefined {
-  if (!/^[\w.-]+$/.test(id)) return undefined;
-  const dir = granjaDir(repo);
-  const file = dir && join(dir, id, "informe.md");
-  return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
-}
-
 export interface DiffLine {
   /** " " igual, "+" añadido, "-" quitado, "…" líneas iguales omitidas. */
   t: " " | "+" | "-" | "…";
@@ -256,76 +168,6 @@ export function applyOne(scope: Scope, repo: string | undefined, path: string) {
   };
 }
 
-export interface GranjaLaunch {
-  tareas: string[];
-  implementa?: string;
-  qa?: string;
-  revisa?: string;
-  sinQa?: boolean;
-  sinRevision?: boolean;
-  intentos?: number;
-  /** Ticket del tablero de cada tarea (mismo orden que `tareas`). */
-  tickets?: string[];
-}
-
-/** Busca un ejecutable en el PATH (y en dirs extra) sin lanzar procesos. */
-function findOnPath(name: string, extra: string[] = []): string | undefined {
-  const win = process.platform === "win32";
-  const exts = win ? [".exe", ".cmd", ".bat"] : [""];
-  const dirs = [...(process.env.PATH ?? "").split(win ? ";" : ":").filter(Boolean), ...extra];
-  return dirs.flatMap((d) => exts.map((e) => join(d, name + e))).find((p) => existsSync(p));
-}
-
-/** Ejecutable de la granja: en el PATH o donde lo deja `cargo install`. */
-export function granjaBin(): string | undefined {
-  return findOnPath("granja", [join(homedir(), ".cargo", "bin")]);
-}
-
-/** IAs que la granja sabe usar (nombre → comando, como en granja/src/config.rs). */
-const GRANJA_AGENTS: [string, string][] = [["claude", "claude"], ["codex", "codex"], ["opencode", "opencode"], ["cursor", "cursor-agent"], ["copilot", "copilot"]];
-
-/** Las que están instaladas en esta máquina (para el desplegable de la interfaz). */
-export function installedAgents(): string[] {
-  return GRANJA_AGENTS.filter(([, cmd]) => findOnPath(cmd)).map(([name]) => name);
-}
-
-/** Argumentos de `granja paralelo` (sin shell: cada valor va en su propio argumento). */
-export function granjaArgs(repo: string, l: GranjaLaunch): string[] {
-  const tareas = (Array.isArray(l.tareas) ? l.tareas : []).map((t) => String(t).trim()).filter(Boolean);
-  if (!tareas.length) throw new Error("escribe al menos una tarea");
-  const role = /^[\w.-]+(:[\w./-]+)?$/;
-  const args = ["-C", repo, "paralelo", ...tareas];
-  for (const [flag, v] of [["--implementa", l.implementa], ["--qa", l.qa], ["--revisa", l.revisa]] as const) {
-    if (!v?.trim()) continue;
-    if (!role.test(v.trim())) throw new Error(`rol inválido: ${v} (formato agente[:modelo])`);
-    args.push(flag, v.trim());
-  }
-  if (l.sinQa) args.push("--sin-qa");
-  if (l.sinRevision) args.push("--sin-revision");
-  if (l.intentos) args.push("--intentos", String(Math.max(1, Math.min(10, Math.trunc(l.intentos)))));
-  for (const t of l.tickets ?? []) {
-    if (!/^[\w-]+$/.test(t)) throw new Error(`ticket inválido: ${t}`);
-    args.push("--ticket", t);
-  }
-  return args;
-}
-
-/** Lanza el lote en segundo plano; su avance se ve en `granjaLotes`. Log en .git/granja/ui-<fecha>.log */
-export function launchGranja(repo: string, l: GranjaLaunch): { tareas: number; log: string } {
-  const bin = granjaBin();
-  if (!bin) throw new Error("no encuentro `granja`: instálala con `cargo install --path granja` o con install.ps1");
-  const args = granjaArgs(repo, l);
-  const dir = granjaDir(repo);
-  if (!dir) throw new Error("la granja necesita un repo git");
-  mkdirSync(dir, { recursive: true });
-  const log = join(dir, `ui-${new Date().toISOString().replace(/[:.]/g, "-")}.log`);
-  const fd = openSync(log, "w");
-  spawn(bin, args, { cwd: repo, detached: true, stdio: ["ignore", fd, fd], windowsHide: true }).unref();
-  closeSync(fd);
-  const firstFlag = args.findIndex((a, i) => i > 2 && a.startsWith("--"));
-  return { tareas: (firstFlag === -1 ? args.length : firstFlag) - 3, log };
-}
-
 /** Malas hierbas del repo con dónde aparecen (búsqueda sin IA). */
 export function jardin(repo: string, h = loadHarness(repo), hits: WeedHit[] = scanWeeds(repo, h.weeds)) {
   return h.weeds.map((w) => {
@@ -339,16 +181,6 @@ export function jardinView(repo: string) {
   const h = loadHarness(repo);
   const hits = scanWeeds(repo, h.weeds);
   return { weeds: jardin(repo, h, hits), areas: gardenAreas(repo, hits) };
-}
-
-/** Lanza la granja para arrancar una mala hierba de todo el repo (como un lote de una tarea). */
-export function arrancar(repo: string, id: string) {
-  const h = loadHarness(repo);
-  const w = h.weeds.find((x) => x.id === id);
-  if (!w) throw new Error(`no existe la mala hierba ${id}`);
-  const hits = scanWeeds(repo, [w]);
-  if (!hits.length) throw new Error(`${id} no aparece en el repo: nada que arrancar`);
-  return launchGranja(repo, { tareas: [weedTask(w, hits)] });
 }
 
 /** Diálogo nativo para elegir una carpeta (Windows). `undefined` si se cancela. */
@@ -381,19 +213,3 @@ export function identify(dir: string): { repo: string } | { needsInit: string } 
   }
 }
 
-/** Roles por defecto de la granja (~/.arnes/granja.toml y luego <repo>/.arnes/granja.toml), para preseleccionarlos. */
-export function granjaDefaults(repo: string): { implementa?: string; qa?: string; revisa?: string } {
-  const out: { implementa?: string; qa?: string; revisa?: string } = {};
-  for (const file of [join(arnesHome(), "granja.toml"), join(repo, ".arnes", "granja.toml")]) {
-    if (!existsSync(file)) continue;
-    try {
-      const roles = (parseToml(readFileSync(file, "utf8")) as { roles?: Record<string, { agent?: string }> }).roles ?? {};
-      if (roles.implement?.agent) out.implementa = roles.implement.agent;
-      if (roles.qa?.agent) out.qa = roles.qa.agent;
-      if (roles.review?.agent) out.revisa = roles.review.agent;
-    } catch {
-      // Un granja.toml roto lo reporta `granja doctor`; aquí solo no se preselecciona nada.
-    }
-  }
-  return out;
-}

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addCard, board, discardCard, mergeCard, moveCard, removeCard } from "../src/ui/tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, removeCard } from "../src/core/tablero.ts";
 import { fixture } from "./helpers.ts";
 
 const git = (cwd: string, ...args: string[]) =>
