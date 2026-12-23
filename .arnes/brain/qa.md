@@ -11,3 +11,6 @@ R: respuesta. — usuario, AAAA-MM-DD
 - **2026-12-23 — En el Linear agéntico, ¿se rechaza la tarea entera o por partes?** Por partes: una tarea puede
   estar bien en lo funcional y mal en el diseño; se aprueba o rechaza cada aspecto por separado. Además el QA de
   la IA debe probar de verdad (con evidencia), no solo dar el visto bueno.
+- **2026-12-23 — ¿Dónde y cómo prueba el QA?** En el navegador integrado de Orca, dentro del worktree de la tarea
+  (se ve en Orca), y gastando pocos tokens: la IA escribe el guion de prueba una vez, la granja lo ejecuta sin IA
+  (`orca goto/click/fill/screenshot`) y las capturas son para el usuario, no para que la IA las mire.
