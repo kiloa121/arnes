@@ -2,7 +2,7 @@
 - `src/adapters/` — un archivo por IA: `ResolvedHarness` → archivos nativos + notas de fidelidad
 - `src/guardian/` — reglas del guardián, runtime JS incrustable y generadores (script de hooks y plugin de OpenCode)
 - `src/brain/hook.mjs` — hook autónomo del cerebro (inicio y cierre de sesión)
-- `src/ui/` — `arnes ui`: datos (`api.ts`), planta en vivo (`planta.ts`: lee los logs de la granja, `stream-json` de Claude), servidor local con token (`server.ts`) y página sin dependencias (`index.html`)
+- `src/ui/` — `arnes ui`: datos (`api.ts`), planta en vivo (`planta.ts`: lee los logs de la granja, `stream-json` de Claude), servidor local con token (`server.ts`, tabla de rutas) y página sin dependencias (`index.html` + módulos ES en `web/`: base, tablero, jardin, planta, cerebro, main con la tabla de acciones de clic)
 - `src/cli/main.ts` — CLI; sin lógica de negocio
 - `builtin/` — capa integrada (skill `cerebro`)
 - `profiles/` — perfiles versionados (`base` = superpowers + vercel)

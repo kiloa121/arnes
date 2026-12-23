@@ -70,6 +70,11 @@ test("el servidor exige token y host propio; sincroniza el repo", async () => {
     const page = await call(ui.url);
     assert.equal(page.status, 200);
     assert.ok(page.body.includes(ui.token) && !page.body.includes("__TOKEN__"));
+    assert.match(page.body, /<script type="module" src="\/ui\/main\.js">/);
+    const mod = await call(`${ui.url}ui/main.js`);
+    assert.equal(mod.status, 200);
+    assert.match(mod.body, /from "\.\/base\.js"/);
+    for (const bad of ["ui/server.ts", "ui/..%2Fserver.ts", "ui/nada.js"]) assert.equal((await call(`${ui.url}${bad}`)).status, 404, bad);
 
     assert.equal((await call(`${ui.url}api/overview`)).status, 401, "sin token");
     assert.equal((await call(`${ui.url}api/overview`, { token: ui.token, host: "evil.example:80" })).status, 403, "DNS rebinding");

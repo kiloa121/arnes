@@ -60,3 +60,23 @@ test("arquitectura: el detector de importaciones ve import, export from e import
   const sample = join(SRC, "core", "loader.ts");
   assert.ok(imports(sample).some((p) => p.startsWith("core/")), "debe ver los imports relativos de loader.ts");
 });
+
+// Página de la interfaz (src/ui/web, módulos ES sin build): los imports deben existir, y base.js
+// no importa de nadie para evaluarse primero (si no, una constante de otro módulo aún no existiría).
+const WEB = join(SRC, "ui", "web");
+
+test("arquitectura web: cada nombre importado existe en su módulo", () => {
+  const exported = (f: string) => new Set([...readFileSync(join(WEB, f), "utf8").matchAll(/^export (?:async\s+)?(?:function|const|let)\s+([\w$]+)/gm)].map((m) => m[1]));
+  const missing: string[] = [];
+  for (const f of readdirSync(WEB).filter((n) => n.endsWith(".js"))) {
+    for (const m of readFileSync(join(WEB, f), "utf8").matchAll(/^import \{([^}]+)\} from "\.\/([\w]+\.js)";/gm)) {
+      const have = exported(m[2]!);
+      for (const name of m[1]!.split(",").map((s) => s.trim())) if (!have.has(name)) missing.push(`${f}: ${name} no está en ${m[2]}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("arquitectura web: base.js no importa de otros módulos", () => {
+  assert.doesNotMatch(readFileSync(join(WEB, "base.js"), "utf8"), /^import /m);
+});

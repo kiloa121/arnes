@@ -2,7 +2,7 @@
 // por sesión en cada llamada a la API (otra web abierta en el navegador no puede usarla).
 
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,9 @@ import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCa
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
+const WEB = fileURLToPath(new URL("./web/", import.meta.url));
+/** Módulos de la página que se sirven: solo los que hay en src/ui/web (nada de rutas libres). */
+const MODULES = new Set(readdirSync(WEB).filter((f) => /^[a-z]+\.js$/.test(f)));
 
 export interface UiOptions {
   /** Raíz del repo con .arnes/, si la hay. */
@@ -157,6 +160,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, tok
     const html = readFileSync(PAGE, "utf8").replace("__TOKEN__", token);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     return void res.end(html);
+  }
+  const mod = url.pathname.match(/^\/ui\/([a-z]+\.js)$/)?.[1];
+  if (mod && MODULES.has(mod) && req.method === "GET") {
+    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
+    return void res.end(readFileSync(`${WEB}${mod}`, "utf8"));
   }
   if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "no existe" });
   if (req.headers["x-arnes-token"] !== token) return send(res, 401, { error: "token inválido" });
