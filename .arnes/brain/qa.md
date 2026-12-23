@@ -18,5 +18,6 @@ R: respuesta. — usuario, AAAA-MM-DD
   cosa y que al final se cree X". El diseño lo revisa solo el usuario mirando las capturas: aprueba o señala "en tal
   sitio está mal por esto". La aceptación final siempre es del usuario; nada se da por bueno sin su visto bueno.
 - **2026-12-23 — ¿Cómo se ve el tablero?** No como columnas de kanban: como lista desplegable al estilo del backlog de
-  DevOps, agrupada por desarrollo. Se abre un desarrollo y se ven sus tareas; se abre una tarea y ahí mismo están su
-  evidencia (Funciona, Diseño, Código) y sus botones. Lo que espera al usuario va arriba; lo hecho, al fondo.
+  DevOps, agrupada por desarrollo, y con el aire de Linear: al abrir una tarea la lista queda a la izquierda y la tarea
+  a la derecha (título, descripción, Funciona, Diseño, Actividad y Código; propiedades en una columna aparte), con
+  ↑↓/j/k y Esc. Lo que espera al usuario va arriba; lo hecho, al fondo.

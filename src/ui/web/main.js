@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, openCard, openNewTask, refreshBoard, role, saveTask, toggleDev, toggleTask } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, toggleDev } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -236,9 +236,9 @@ const CLICK = {
   demo: () => toggleDemo(),
   actor: (t) => openActor(t.dataset.actor),
   idle: (t) => { state.form.implementa = t.dataset.idle; openNewTask(); },
-  card: (t) => openCard(t.dataset.card),
   shot: (t) => t.classList.toggle("big"),
-  row: (t) => toggleTask(t.dataset.row),
+  row: (t) => selectTask(t.dataset.row),
+  unselect: () => selectTask(null),
   dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
   hidedone: () => { state.hideDone = !state.hideDone; render(); },
   act: (t) => act(t.dataset.act, t.closest("[data-id]").dataset.id, t),
@@ -325,6 +325,11 @@ document.addEventListener("input", (e) => {
   const k = e.target.dataset?.form;
   if (k) state.form[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
 });
+document.addEventListener("keydown", (e) => {
+  if (state.tab !== "tablero" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  boardKeys(e);
+});
+
 document.addEventListener("change", (e) => {
   const k = e.target.dataset?.form;
   if (k) state.form[k] = e.target.value;

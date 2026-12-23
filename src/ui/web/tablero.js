@@ -19,7 +19,25 @@ const URGENCY = { revisar: 0, bloqueada: 1, qa: 2, enMarcha: 2, porHacer: 3, hec
 const colOf = (id) => COLS.find(([k]) => k === id);
 const LOOSE = "Sueltas";
 
-/** Tablero como lista desplegable: desarrollos → tareas → evidencia, como el backlog de DevOps. */
+const shortId = (c) => (c.external ? "CLI" : c.id.slice(0, 4).toUpperCase());
+const isLive = (c) => c.column === "enMarcha" || c.column === "qa";
+
+/** Ícono de estado al estilo Linear: el círculo se llena a medida que la tarea avanza. */
+export function statusIcon(column) {
+  const c = colOf(column)[2];
+  const ring = `<circle cx="7" cy="7" r="6" fill="none" stroke="${c}" stroke-width="1.5"/>`;
+  const inner = {
+    porHacer: `<circle cx="7" cy="7" r="6" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="2.2 2"/>`,
+    enMarcha: `${ring}<path d="M7 7V3a4 4 0 0 1 0 8z" fill="${c}"/>`,
+    qa: `${ring}<path d="M7 7V3a4 4 0 1 1-4 4z" fill="${c}"/>`,
+    revisar: `${ring}<circle cx="7" cy="7" r="4" fill="${c}"/>`,
+    bloqueada: `<circle cx="7" cy="7" r="6.5" fill="${c}"/><path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" stroke="#111312" stroke-width="1.6" stroke-linecap="round"/>`,
+    hecha: `<circle cx="7" cy="7" r="6.5" fill="${c}"/><path d="M4.3 7.2l1.9 1.9 3.6-3.8" fill="none" stroke="#111312" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  }[column];
+  return `<svg class="sicon" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">${inner}</svg>`;
+}
+
+/** Tablero al estilo Linear: desarrollos desplegables a la izquierda y la tarea abierta a la derecha. */
 export function boardHtml() {
   const groups = new Map();
   for (const c of state.board) {
@@ -33,20 +51,23 @@ export function boardHtml() {
     .sort(([na, a], [nb, b]) => rank(a) - rank(b) || (na === LOOSE) - (nb === LOOSE));
   const done = state.board.filter((c) => c.column === "hecha").length;
   const tools = `<div class="ltools"><button class="addcard" data-new>+ Nueva tarea</button><span class="grow"></span>
+    ${state.openTask ? '<span class="muted keys">↑↓ o j/k para moverse · Esc cierra</span>' : ""}
     ${done ? `<button data-hidedone aria-pressed="${Boolean(state.hideDone)}">${state.hideDone ? "Mostrar" : "Ocultar"} lo hecho (${done})</button>` : ""}</div>`;
   if (!list.length) return `${tools}<p class="empty">${state.board.length ? "Todo lo que hay ya está hecho." : "Aún no hay tareas. Cree la primera con “Nueva tarea”."}</p>`;
-  return `${tools}<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
+  const devs = `<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
+  const sel = state.board.find((c) => c.id === state.openTask);
+  return sel ? `${tools}<div class="split"><div class="lpane">${devs}</div>${issueHtml(sel)}</div>` : `${tools}${devs}`;
 }
 
 function devHtml(name, cards, urgency) {
-  const open = state.devOpen?.[name] ?? urgency < URGENCY.hecha;
+  const open = state.devOpen?.[name] ?? (urgency < URGENCY.hecha || cards.some((c) => c.id === state.openTask));
   const counts = COLS.map(([id, label, color]) => [cards.filter((c) => c.column === id).length, label, color]).filter(([n]) => n);
   const tokens = cards.reduce((t, c) => t + (c.tokens || 0), 0);
-  const top = colOf(cards[0].column);
-  return `<section class="dev" style="--c:${top[2]}">
+  return `<section class="dev" style="--c:${colOf(cards[0].column)[2]}">
     <button class="devh" data-dev="${esc(name)}" aria-expanded="${open}">
-      <span class="chev" aria-hidden="true">▸</span><i class="dot"></i>
+      <span class="chev" aria-hidden="true">▸</span>
       <span class="dn">${esc(name === LOOSE ? "Sueltas · desde la terminal o el jardín" : name)}</span>
+      <span class="cnt">${cards.length}</span>
       <span class="sum">${counts.map(([n, label, color]) => `<span style="color:${color}">${n} ${esc(label.toLowerCase())}</span>`).join(" · ")}${tokens ? ` · ${tokens.toLocaleString("es")} tokens` : ""}</span>
     </button>
     ${open ? `<div class="tasks">${cards.map(rowHtml).join("")}</div>` : ""}
@@ -54,29 +75,41 @@ function devHtml(name, cards, urgency) {
 }
 
 function rowHtml(c) {
-  const live = c.column === "enMarcha" || c.column === "qa";
+  const live = isLive(c);
   const col = colOf(c.column);
   const a = live ? agentOf(c, c.step) : agentOf(c, "implementa");
-  const open = state.openTask === c.id;
   const status = live ? `${col[1]} · ${STEP[c.step] || "arrancando"}` : col[1];
   return `<div class="task ${live ? "live" : ""}" style="--c:${col[2]}">
-    <button class="trow" data-row="${esc(c.id)}" aria-expanded="${open}">
-      <span class="chev" aria-hidden="true">▸</span><i class="dot"></i>
+    <button class="trow" data-row="${esc(c.id)}" aria-current="${state.openTask === c.id}">
+      ${statusIcon(c.column)}<span class="id">${shortId(c)}</span>
       <span class="tt">${esc(c.task.split("\n")[0])}</span>
       <span class="st">${esc(status)}</span>
       <span class="ag">${a ? `<span class="av" style="--c:${COLORS[a] || "#b5e550"}">${esc((NAMES[a] || a)[0])}</span>${esc(NAMES[a] || a)}` : ""}</span>
       <span class="tk">${c.tokens ? `${c.tokens.toLocaleString("es")} tok` : ""}</span>
     </button>
-    ${open ? `<div class="tdetail">${detailHtml(c)}<div class="df" data-id="${esc(c.id)}">${actsHtml(c)}</div></div>` : ""}
   </div>`;
 }
 
-/** Abre o cierra una fila; la evidencia se pide una vez y queda en caché mientras siga abierta. */
-export function toggleTask(id) {
-  state.openTask = state.openTask === id ? null : id;
+/** Abre una tarea a la derecha (o la cierra si ya estaba abierta). La evidencia se pide una vez y queda en caché. */
+export function selectTask(id) {
+  state.openTask = id && state.openTask !== id ? id : null;
   render();
-  const c = state.board.find((x) => x.id === id);
-  if (state.openTask && c?.runId && state.evidence?.runId !== c.runId) loadEvidence(c.runId);
+  const c = state.board.find((x) => x.id === state.openTask);
+  if (c?.runId && state.evidence?.runId !== c.runId) loadEvidence(c.runId);
+}
+
+/** Teclado como en Linear: ↑↓ o j/k recorren las tareas visibles; Esc cierra la abierta. */
+export function boardKeys(e) {
+  if (e.key === "Escape" && state.openTask) return selectTask(null);
+  const down = e.key === "ArrowDown" || e.key === "j", up = e.key === "ArrowUp" || e.key === "k";
+  if (!down && !up) return;
+  const rows = [...document.querySelectorAll(".trow")].map((r) => r.dataset.row);
+  if (!rows.length) return;
+  e.preventDefault();
+  const i = rows.indexOf(state.openTask);
+  const next = rows[i < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, i + (down ? 1 : -1)))];
+  if (next !== state.openTask) selectTask(next);
+  document.querySelector(`.trow[data-row="${CSS.escape(next)}"]`)?.focus();
 }
 
 export function toggleDev(name, wasOpen) {
@@ -127,31 +160,73 @@ export async function saveTask(start) {
 
 function actsHtml(c) {
   return {
-    porHacer: `<button class="danger" data-act="remove">Borrar</button><span class="grow"></span><button class="primary" data-act="start">Lanzar ahora</button>`,
-    revisar: `<button class="danger" data-act="discard">Descartar</button><span class="grow"></span><button class="primary" data-act="merge">Unir a mi código</button>`,
-    bloqueada: `<button class="danger" data-act="discard">Descartar</button><span class="grow"></span>${c.external ? "" : '<button class="primary" data-act="start">Reintentar</button>'}`,
-  }[c.column] || "<span class='grow muted'>Se actualiza solo mientras trabaja.</span>";
+    porHacer: `<button class="danger" data-act="remove">Borrar</button><button class="primary" data-act="start">Lanzar ahora</button>`,
+    revisar: `<button class="danger" data-act="discard">Descartar</button><button class="primary" data-act="merge">Unir a mi código</button>`,
+    bloqueada: `<button class="danger" data-act="discard">Descartar</button>${c.external ? "" : '<button class="primary" data-act="start">Reintentar</button>'}`,
+  }[c.column] || "";
 }
 
-/** Ticket completo, rama y evidencia por partes (la evidencia sale de la caché o llega con loadEvidence). */
-function detailHtml(c) {
-  const cached = c.runId && state.evidence?.runId === c.runId ? state.evidence.html : '<p class="muted">Cargando lo que probó el QA…</p>';
-  return `<div class="ticket">${esc(c.task)}</div>
-      ${c.branch ? `<p class="muted" style="margin:0">Rama <span class="mono">${esc(c.branch)}</span>${c.attempts ? ` · ${c.attempts} intento(s)` : ""}${c.tokens ? ` · ${c.tokens.toLocaleString("es")} tokens` : ""}${c.costUsd ? ` · $${c.costUsd.toFixed(3)}` : ""}</p>` : ""}
-      ${c.reason ? `<p class="${c.column === "bloqueada" ? "skipped" : "muted"}" style="margin:0">${esc(c.reason)}</p>` : ""}
-      ${c.runId ? `<div class="report" data-report="${esc(c.runId)}">${cached}</div>` : ""}`;
+/** Hace cuánto, en palabras ("hace 5 minutos"); la fecha exacta va en el title. */
+function ago(iso) {
+  const s = (Date.parse(iso) - Date.now()) / 1000;
+  const [n, unit] = Math.abs(s) < 3600 ? [s / 60, "minute"] : Math.abs(s) < 86400 ? [s / 3600, "hour"] : [s / 86400, "day"];
+  return `<span title="${esc(new Date(iso).toLocaleString("es"))}">${esc(new Intl.RelativeTimeFormat("es", { numeric: "auto" }).format(Math.round(n), unit))}</span>`;
 }
 
-/** Detalle en panel lateral (desde la planta). */
-export async function openCard(id) {
-  const c = state.board.find((x) => x.id === id);
-  if (!c) return;
+const person = (a, none = "Nadie") => a
+  ? `<span class="av" style="--c:${COLORS[a] || "#b5e550"}">${esc((NAMES[a] || a)[0])}</span>${esc(NAMES[a] || a)}`
+  : `<span class="muted">${esc(none)}</span>`;
+
+/** Propiedades a la derecha, como en Linear: estado, quién hace qué, rama, coste y fechas. */
+function propsHtml(c) {
   const col = colOf(c.column);
-  $("drawer").innerHTML = `<div class="dh"><span class="tag" style="color:${col[2]};border-color:${col[2]}">${col[1]}</span><h2 id="drawer-t">Tarea</h2><button data-close aria-label="Cerrar">✕</button></div>
-    <div class="db">${detailHtml(c)}</div>
-    <div class="df" data-id="${esc(c.id)}">${actsHtml(c)}</div>`;
-  if (!$("drawer").open) $("drawer").showModal();
-  if (c.runId && state.evidence?.runId !== c.runId) await loadEvidence(c.runId);
+  const r = { ...state.data.roles, ...(c.roles || {}) };
+  const rows = [
+    ["Estado", `${statusIcon(c.column)}<span>${esc(col[1])}${isLive(c) ? ` · ${esc(STEP[c.step] || "arrancando")}` : ""}</span>`],
+    ["Desarrollo", esc(c.dev || LOOSE)],
+    !c.external && ["Programa", person(r.implementa || state.data.ias[0])],
+    !c.external && ["Prueba (QA)", person(r.qa)],
+    !c.external && ["Revisa", person(r.revisa, "Nadie: bastan los tests")],
+    c.branch && ["Rama", `<span class="mono ell" title="${esc(c.branch)}">${esc(c.branch.replace(/^granja\//, ""))}</span>`],
+    c.attempts && ["Intentos", String(c.attempts)],
+    c.tokens && ["Tokens", c.tokens.toLocaleString("es")],
+    c.costUsd && ["Costo", `$${c.costUsd.toFixed(3)}`],
+    c.created && ["Creada", ago(c.created)],
+    c.started && ["Lanzada", ago(c.started)],
+  ].filter(Boolean);
+  return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}
+
+/** La tarea abierta: título, descripción y evidencia en el centro; propiedades a la derecha. */
+function issueHtml(c) {
+  const [title, ...rest] = c.task.split("\n");
+  const body = rest.join("\n").trim();
+  const cached = state.evidence?.runId === c.runId ? state.evidence.html : '<p class="muted">Cargando lo que probó el QA…</p>';
+  const empty = c.column === "porHacer"
+    ? "Aún no se lanzó. Cuando la granja trabaje, aquí verá lo que probó el QA, las capturas y el código."
+    : "Trabajando en ella: lo que probó el QA y las capturas aparecen al terminar.";
+  return `<article class="issue" aria-label="Tarea ${shortId(c)}">
+    <header class="ih" data-id="${esc(c.id)}">
+      <span class="crumb2">${esc(c.dev || LOOSE)} <span aria-hidden="true">›</span> <span class="mono">${shortId(c)}</span></span>
+      <span class="grow"></span>${actsHtml(c)}<button class="x" data-unselect aria-label="Cerrar (Esc)">✕</button>
+    </header>
+    <div class="ibody">
+      <div class="imain">
+        <h2 class="ititle">${esc(title)}</h2>
+        ${body ? `<div class="idesc">${esc(body)}</div>` : ""}
+        ${c.reason && c.column === "bloqueada" ? `<p class="iwarn">${esc(c.reason)}</p>` : ""}
+        ${c.runId ? `<div class="report" data-report="${esc(c.runId)}">${cached}</div>` : `<p class="muted">${empty}</p>`}
+      </div>
+      <aside class="iprops">${propsHtml(c)}</aside>
+    </div>
+  </article>`;
+}
+
+/** Desde la planta: lleva al tablero con la tarea abierta. */
+export function openCard(id) {
+  state.tab = "tablero";
+  state.openTask = null;
+  selectTask(id);
 }
 
 /** Capturas abiertas (URLs de blobs): se liberan al cargar la evidencia de otra tarea. */
@@ -160,8 +235,8 @@ let shotUrls = [];
 /** Evidencia de la tarjeta por partes: Funciona (lo probó el QA), Diseño (capturas para usted) y Código (informe). */
 async function loadEvidence(runId) {
   const base = `/api/granja/${encodeURIComponent(runId)}`;
-  const [md, flows] = await Promise.all([
-    api(base).then((r) => r.markdown, (e) => e.message),
+  const [report, flows] = await Promise.all([
+    api(base).catch((e) => ({ markdown: e.message, steps: [] })),
     api(`${base}/flujo`).catch(() => []),
   ]);
   const last = flows.at(-1);
@@ -169,8 +244,8 @@ async function loadEvidence(runId) {
   const urls = await Promise.all(shots.map((p) => captureUrl(`${base}/capturas/${encodeURIComponent(p.captura)}`)));
   shotUrls.forEach((u) => URL.revokeObjectURL(u));
   shotUrls = urls.filter(Boolean);
-  const html = `${functionalHtml(last, flows.length)}${designHtml(shots, urls)}
-    <section class="part"><h3>Código</h3><details><summary>Informe de la granja</summary><pre>${esc(md)}</pre></details></section>`;
+  const html = `${functionalHtml(last, flows.length)}${designHtml(shots, urls)}${activityHtml(report.steps || [])}
+    <section class="part"><h3>Código</h3><details><summary>Informe de la granja</summary><pre>${esc(report.markdown)}</pre></details></section>`;
   state.evidence = { runId, html };
   document.querySelectorAll(".report[data-report]").forEach((el) => { if (el.dataset.report === runId) el.innerHTML = html; });
 }
@@ -187,6 +262,17 @@ function functionalHtml(flow, attempts) {
   const note = attempts > 1 ? ` · intento ${flow.attempt}` : "";
   return `<section class="part"><h3>Funciona <span class="muted">lo probó el QA en ${esc(flow.url)}${note}</span></h3>
     <p class="${ok ? "full" : "skipped"}" style="margin:0">${ok ? "El flujo llegó al final." : "El flujo se detuvo en un paso."}</p><ol class="steps">${steps}</ol></section>`;
+}
+
+const DID = { setup: "Preparó la carpeta", implement: "Programó", checks: "Corrió los tests", qa: "QA revisó", review: "Revisó el código", audit: "Auditó", flow: "Probó en el navegador" };
+
+/** Lo que hizo la granja, paso a paso y por intento. */
+function activityHtml(steps) {
+  if (!steps.length) return "";
+  const many = steps.some((s) => s.attempt > 1);
+  const items = steps.map((s) => `<li class="${s.ok ? "ok" : "bad"}"><span>${many ? `Intento ${s.attempt} · ` : ""}${esc(DID[s.kind] || s.kind)}${s.ok ? "" : " — falló"}</span>
+    <span class="muted">${[s.who, s.seconds ? `${s.seconds} s` : "", s.tokens ? `${s.tokens.toLocaleString("es")} tokens` : ""].filter(Boolean).map(esc).join(" · ")}</span></li>`).join("");
+  return `<section class="part"><h3>Actividad</h3><ol class="tl">${items}</ol></section>`;
 }
 
 function designHtml(shots, urls) {
@@ -209,7 +295,6 @@ export async function act(name, id, btn) {
   if (btn) btn.disabled = true;
   try {
     const r = await api(`/api/tablero/${name}?id=${encodeURIComponent(id)}`, { method: "POST" });
-    $("drawer").close();
     flash({ start: "En marcha.", merge: `Unida: ${r.merged || ""} ya está en su código.`, discard: "Descartada.", remove: "Borrada." }[name]);
     refreshBoard();
   } catch (err) { flash(err.message, "err"); if (btn) btn.disabled = false; }

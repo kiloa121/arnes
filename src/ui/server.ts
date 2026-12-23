@@ -10,7 +10,7 @@ import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
-import { granjaCapture, granjaEvidence, granjaReport, launchGranja, type GranjaLaunch } from "../core/granja.ts";
+import { granjaCapture, granjaEvidence, granjaReport, granjaSteps, launchGranja, type GranjaLaunch } from "../core/granja.ts";
 import { arrancar } from "../core/jardin.ts";
 import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, startCard, type CardRoles } from "../core/tablero.ts";
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
@@ -207,7 +207,7 @@ function reportRoute(url: URL, method: string | undefined): Route | undefined {
   }
   return ({ repo }) => {
     const markdown = granjaReport(repo(), id);
-    return markdown === undefined ? reply(404, "informe no encontrado") : { markdown };
+    return markdown === undefined ? reply(404, "informe no encontrado") : { markdown, steps: granjaSteps(repo(), id) };
   };
 }
 

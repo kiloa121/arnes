@@ -101,6 +101,31 @@ export function granjaReport(repo: string, id: string): string | undefined {
   return file && existsSync(file) ? readFileSync(file, "utf8") : undefined;
 }
 
+/** Un paso de la granja en una ejecución (run.json → steps), para la actividad de la tarea. */
+export interface RunStep {
+  attempt: number;
+  /** setup | implement | checks | qa | review | audit | flow (granja/src/pipeline.rs, `Kind`). */
+  kind: string;
+  who: string;
+  ok: boolean;
+  seconds: number;
+  tokens: number;
+}
+
+/** Pasos de una ejecución, en orden. Sin run.json (o ilegible), ninguno. */
+export function granjaSteps(repo: string, id: string): RunStep[] {
+  const dir = runDir(repo, id);
+  const file = dir && join(dir, "run.json");
+  if (!file || !existsSync(file)) return [];
+  try {
+    const steps: Partial<RunStep>[] = JSON.parse(readFileSync(file, "utf8")).steps ?? [];
+    return steps.map((s) => ({ attempt: Number(s.attempt) || 1, kind: String(s.kind ?? ""), who: String(s.who ?? ""), ok: Boolean(s.ok), seconds: Number(s.seconds) || 0, tokens: Number(s.tokens) || 0 }));
+  } catch (e) {
+    console.error(`arnes: run.json ilegible en ${file}: ${(e as Error).message}`);
+    return [];
+  }
+}
+
 /** Un paso del flujo que probó el QA en el navegador (granja/src/flujo.rs, `PasoHecho`). */
 export interface FlowStep {
   nota: string;

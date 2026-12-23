@@ -203,6 +203,7 @@ test("tarjeta por partes: informe, evidencia del flujo y capturas, sin salir de 
   const run = join(root, ".git/granja/20261223-f");
   mkdirSync(join(run, "capturas"), { recursive: true });
   writeFileSync(join(run, "informe.md"), "# informe");
+  writeFileSync(join(run, "run.json"), JSON.stringify({ steps: [{ attempt: 1, kind: "implement", who: "claude", ok: true, seconds: 30, tokens: 900, detail: "largo", log: "x" }] }));
   writeFileSync(join(run, "1-flujo.json"), JSON.stringify({ url: "http://localhost:3000", pasos: [
     { nota: "abrir", hacer: "ir", ok: true, captura: "capturas/1-1.png" },
     { nota: "guardar", hacer: "clic", ok: false, error: "no hay botón" },
@@ -221,7 +222,10 @@ test("tarjeta por partes: informe, evidencia del flujo y capturas, sin salir de 
   const ui = await startUi({ repo: root, port: 0 });
   try {
     const get = (path: string) => call(`${ui.url}api/granja/${path}`, { token: ui.token });
-    assert.deepEqual(JSON.parse((await get("20261223-f")).body), { markdown: "# informe" }, "regresión: el informe llega como { markdown }");
+    assert.deepEqual(JSON.parse((await get("20261223-f")).body), {
+      markdown: "# informe",
+      steps: [{ attempt: 1, kind: "implement", who: "claude", ok: true, seconds: 30, tokens: 900 }],
+    }, "regresión: el informe llega como { markdown }; los pasos sin detalle ni log");
     assert.equal(JSON.parse((await get("20261223-f/flujo")).body)[0].pasos[1].error, "no hay botón");
     const png = await get("20261223-f/capturas/1-1.png");
     assert.equal(png.status, 200);

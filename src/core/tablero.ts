@@ -66,6 +66,9 @@ export interface Card {
   roles?: CardRoles;
   /** Desarrollo que la agrupa; sin él (CLI o jardín) va a "Sueltas". */
   dev?: string;
+  /** Cuándo se creó y cuándo se lanzó por última vez (ISO); solo los tickets propios. */
+  created?: string;
+  started?: string;
   /** Tarjeta sin ticket propio (vino de la CLI o del jardín). */
   external?: boolean;
   /** Mientras corre: quién hace el paso y su log en vivo (lo lee la planta). */
@@ -139,7 +142,7 @@ export function board(repo: string): Card[] {
     const t = c.started ? loteOf(c, lotes, taken) : undefined;
     if (t) taken.add(t);
     const column: Column = c.state === "hecha" ? "hecha" : !c.started ? "porHacer" : columnOf(t);
-    cards.push(withRun({ id: c.id, task: c.task, dev: c.dev ?? devName(c.task), column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
+    cards.push(withRun({ id: c.id, task: c.task, dev: c.dev ?? devName(c.task), created: c.created, started: c.started, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
   }
 
   // Intentos anteriores de un ticket propio no son tarjetas aparte.
