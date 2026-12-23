@@ -9,5 +9,5 @@
 - `templates/` — plantillas de `init`, perfiles y cerebro
 - `test/` — tests con `node --test` (sin red, salvo `arnes add` real)
 - `docs/` — arquitectura, configuración, cerebro, guardián, investigación y roadmap
-- `granja/` — granja de software en Rust: orquesta IAs (implementa → checks → QA → revisa) en worktrees aislados
+- `granja/` — granja de software en Rust: orquesta IAs (implementa → checks → QA → revisa) en worktrees aislados; con Orca, cada tarea en su worktree visible y el guion de QA (`flujo.rs`) se ejecuta en su navegador con capturas
 - `app/` — `arnes-app`: app de escritorio en Rust (tao + wry/WebView2) que arranca `arnes ui` y lo muestra en su ventana; se compila en el CI de Windows (el Rust local es GNU sin dlltool)

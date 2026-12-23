@@ -103,6 +103,11 @@ test("planta(repo): la auditoría de dependencias sale como paso de comando, no 
   assert.equal(actor?.agent, "auditoría");
   assert.equal(actor?.kind, "prueba");
   assert.equal(actor?.doing, "audita: npm audit --audit-level=high");
+
+  // El flujo de QA en el navegador de Orca también es un paso sin IA.
+  writeFileSync(join(lote, "resultado-1.estado"), "flujo\nnavegador de Orca\n");
+  const [flujo] = planta(repo).actors;
+  assert.deepEqual([flujo?.agent, flujo?.kind], ["navegador", "prueba"]);
 });
 
 test("sesiones de cualquier IA: las de este repo salen en la planta, el resto solo se cuentan", async () => {

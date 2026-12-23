@@ -103,7 +103,7 @@ function update<T>(repo: string, fn: (s: Store) => T): T {
 }
 
 function columnOf(t: LoteTask | undefined): Column {
-  if (!t || t.approved === null) return t?.step === "QA" ? "qa" : "enMarcha";
+  if (!t || t.approved === null) return t?.step === "QA" || t?.step === "flujo" ? "qa" : "enMarcha";
   return t.approved ? "revisar" : "bloqueada";
 }
 

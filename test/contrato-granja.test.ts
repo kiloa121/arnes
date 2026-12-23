@@ -16,6 +16,11 @@ test("contrato granja: las IAs y sus comandos son los de config.rs", () => {
   assert.deepEqual([...GRANJA_AGENTS].sort(), inRust.sort());
 });
 
+test("contrato granja: los pasos que la interfaz reconoce existen en pipeline.rs", () => {
+  const labels = [...rust("pipeline.rs").matchAll(/Kind::\w+ => "([^"]+)"/g)].map((m) => m[1]);
+  for (const step of ["preparar", "implementa", "verifica", "QA", "revisa", "audita", "flujo"]) assert.ok(labels.includes(step), `pipeline.rs ya no tiene el paso ${step}`);
+});
+
 test("contrato granja: archivos del lote y carpeta de worktrees", () => {
   const lote = rust("lote.rs");
   for (const f of ["tarea-{n}.txt", "ticket-{n}.txt", "resultado-{n}.json"]) assert.ok(lote.includes(`"${f}"`), `lote.rs ya no escribe ${f}`);

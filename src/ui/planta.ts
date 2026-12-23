@@ -235,7 +235,7 @@ function readLog(path: string, max = MAX_LOG): string {
 
 /** Sala fija según el paso de la granja; en "implementa" la decide lo que esté haciendo. */
 function kindOfStep(step: string | undefined, fallback: Kind): Kind {
-  if (step === "verifica" || step === "QA" || step === "audita") return "prueba";
+  if (step === "verifica" || step === "QA" || step === "audita" || step === "flujo") return "prueba";
   if (step === "revisa") return "dirige";
   if (step === "preparar") return "programa";
   return fallback;
@@ -246,7 +246,7 @@ export function planta(repo: string): Planta {
   const actors: Actor[] = [];
   for (const c of cards.filter((c) => c.column === "enMarcha" || c.column === "qa")) {
     // Pasos de comandos (no de una IA): se muestran con su nombre y el comando que corren.
-    const COMMAND_STEPS: Record<string, [string, string]> = { verifica: ["checks", "verifica"], audita: ["auditoría", "audita"], preparar: ["preparar", "prepara"] };
+    const COMMAND_STEPS: Record<string, [string, string]> = { verifica: ["checks", "verifica"], audita: ["auditoría", "audita"], flujo: ["navegador", "prueba el flujo"], preparar: ["preparar", "prepara"] };
     const cmd = c.step ? COMMAND_STEPS[c.step] : undefined;
     const ai = !cmd;
     const agent = cmd ? cmd[0] : ((c.who ?? "ia").split(":")[0] ?? "ia");

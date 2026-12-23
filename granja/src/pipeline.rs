@@ -15,7 +15,7 @@ use crate::process;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -26,6 +26,8 @@ pub enum Kind {
     Qa,
     Review,
     Audit,
+    /// El guion de QA ejecutado en el navegador de Orca (sin IA).
+    Flow,
 }
 
 impl Kind {
@@ -37,6 +39,7 @@ impl Kind {
             Kind::Qa => "QA",
             Kind::Review => "revisa",
             Kind::Audit => "audita",
+            Kind::Flow => "flujo",
         }
     }
 }
@@ -165,7 +168,23 @@ pub fn implement_prompt(cfg: &Config, task: &str, attempt: u32, feedback: Option
     p
 }
 
-pub fn qa_prompt(cfg: &Config, task: &str, stat: &str) -> String {
+pub fn qa_prompt(cfg: &Config, task: &str, stat: &str, orca: bool) -> String {
+    let navegador = if orca {
+        format!(
+            "5. Si la tarea cambia una interfaz web, NO abras un navegador: escribe el guion `{}` con el flujo \
+             que haría una persona y la granja lo ejecutará en el navegador de Orca, con una captura por paso. \
+             Formato: {{\"arrancar\": \"comando que levanta la app (o vacío si ya corre)\", \"url\": \"http://localhost:<puerto>\", \
+             \"pasos\": [{{\"hacer\": \"ir|clic|escribir|tecla|ver\", \"nota\": \"qué se ve\", \"en\": \"ruta, selector CSS, \
+             xpath=//… o texto a ver\", \"valor\": \"texto o tecla\"}}]}}. Prueba el flujo de punta a punta: hacer tal \
+             y tal cosa y que al final se cree o se vea lo esperado (termina con un paso `ver`). Saca los selectores del \
+             código. Si el guion ya existe, ajústalo solo si la tarea lo exige. El diseño no lo juzgas tú: lo revisa el usuario.\n",
+            crate::flujo::FLUJO
+        )
+    } else {
+        "5. Si el cambio afecta una interfaz web y tienes el navegador `obscura` (MCP), compruébala de verdad: \
+         levanta el servidor de desarrollo si hace falta, revisa la página y apaga el servidor al terminar.\n"
+            .to_string()
+    };
     format!(
         "Eres QA en una granja de software. Otra IA implementó esta tarea en la rama actual.\n\n\
          ## Tarea\n{task}\n\n## Archivos cambiados\n{stat}\n\n\
@@ -174,8 +193,7 @@ pub fn qa_prompt(cfg: &Config, task: &str, stat: &str) -> String {
          2. Escribe o ajusta tests que cubran el cambio: caso normal, bordes y errores. Sigue el estilo de tests del repo.\n\
          3. No cambies la lógica de producción. Si encuentras un bug, NO lo arregles: repórtalo.\n\
          4. Ejecuta {}.\n\
-         5. Si el cambio afecta una interfaz web y tienes el navegador `obscura` (MCP), compruébala de verdad: \
-         levanta el servidor de desarrollo si hace falta, revisa la página y apaga el servidor al terminar.\n\
+         {navegador}\
          6. No hagas commit ni push.\n\n\
          Termina con UNA línea exacta, sin nada después:\n\
          VEREDICTO: OK\n\
@@ -309,6 +327,8 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
         dir: dir.clone(),
     };
     let timeout = Duration::from_secs(cfg.timeout_min * 60);
+    // Con Orca, QA deja un guion y la granja lo prueba en el navegador del worktree.
+    let orca = opts.roles.qa.as_ref().and_then(|_| crate::lote::orca());
 
     // Preparación (dependencias) una sola vez.
     for (i, cmd) in cfg.setup.iter().enumerate() {
@@ -386,7 +406,7 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
                 qa,
                 Kind::Qa,
                 attempt,
-                &qa_prompt(cfg, &opts.task, &stat),
+                &qa_prompt(cfg, &opts.task, &stat, orca.is_some()),
                 &worktree,
                 &dir,
                 timeout,
@@ -402,6 +422,16 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
             }
             if let Verdict::Fail(why) = verdict {
                 feedback = Some(format!("QA encontró este problema:\n{why}"));
+                if over_budget(cfg, &out) {
+                    break;
+                }
+                continue;
+            }
+            // 3b. El flujo del guion de QA, en el navegador de Orca de esta carpeta (sin IA).
+            if let Some(orca) = &orca
+                && let Some(fb) = run_flow(orca, attempt, &worktree, &dir, &mut out, progress)
+            {
+                feedback = Some(fb);
                 if over_budget(cfg, &out) {
                     break;
                 }
@@ -469,6 +499,49 @@ fn over_budget(cfg: &Config, out: &Outcome) -> bool {
 }
 
 /// Paso que empieza: lleva ya su log para que la interfaz pueda seguirlo en vivo.
+/// Ejecuta el guion `.granja/flujo.json` (si QA lo escribió) en el navegador de Orca, con una captura
+/// por paso y la evidencia en `<intento>-flujo.json`. Devuelve qué falló para quien programa.
+fn run_flow(orca: &Path, attempt: u32, wt: &Path, dir: &Path, out: &mut Outcome, progress: Progress) -> Option<String> {
+    let log = dir.join(format!("{attempt}-flujo.log"));
+    let mut step = placeholder(attempt, Kind::Flow, "navegador de Orca", &log);
+    let flujo = match crate::flujo::leer(wt) {
+        Ok(None) => return None,
+        Ok(Some(f)) => f,
+        Err(e) => {
+            // Un guion mal escrito es fallo de QA, no de quien programa: se anota y no bloquea.
+            step.ok = false;
+            step.detail = format!("{e:#}");
+            progress(&step, true);
+            out.steps.push(step);
+            return None;
+        }
+    };
+    progress(&step, false);
+    let start = Instant::now();
+    let fallo = match crate::flujo::levantar(&flujo, wt, &log) {
+        Err(e) => Some(format!("la app no arrancó para probarla: {e:#}")),
+        Ok(_app) => {
+            let mut nav = crate::flujo::Orca { exe: orca.to_path_buf(), worktree: wt.to_path_buf() };
+            let ev = crate::flujo::ejecutar(&mut nav, &flujo, dir, &attempt.to_string());
+            // Evidencia para la tarjeta de la interfaz (pasos y capturas).
+            let file = dir.join(format!("{attempt}-flujo.json"));
+            if let Err(e) = serde_json::to_string_pretty(&ev)
+                .map_err(anyhow::Error::from)
+                .and_then(|j| Ok(std::fs::write(&file, j)?))
+            {
+                eprintln!("! no se pudo guardar la evidencia del flujo en {}: {e:#}", file.display());
+            }
+            ev.fallo()
+        }
+    };
+    step.ok = fallo.is_none();
+    step.detail = fallo.clone().unwrap_or_default();
+    step.seconds = start.elapsed().as_secs();
+    progress(&step, true);
+    out.steps.push(step);
+    fallo.map(|f| format!("QA probó el flujo en el navegador: {f}"))
+}
+
 fn placeholder(attempt: u32, kind: Kind, who: &str, log: &Path) -> Step {
     Step {
         attempt,
@@ -655,7 +728,13 @@ mod tests {
         assert!(!implement_prompt(&cfg, "t", 1, None).contains("Intento"));
         let p = implement_prompt(&cfg, "t", 2, Some("falla X"));
         assert!(p.contains("Intento 2") && p.contains("falla X") && p.contains("`npm test`"));
-        let qa = qa_prompt(&cfg, "t", "a.ts | 2 +");
+        let qa = qa_prompt(&cfg, "t", "a.ts | 2 +", false);
+        let qa_orca = qa_prompt(&cfg, "t", "a.ts | 2 +", true);
+        assert!(
+            qa_orca.contains(".granja/flujo.json")
+                && !qa_orca.contains("obscura")
+                && qa_orca.contains("lo revisa el usuario")
+        );
         assert!(qa.contains("VEREDICTO: FALLA") && qa.contains("obscura") && qa.contains("6. No hagas commit"));
         assert!(review_prompt("t", "+x", None).contains("```diff\n+x"));
     }

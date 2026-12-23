@@ -43,7 +43,7 @@ pub fn orca() -> Option<PathBuf> {
     std::env::var_os("ORCA_CLI_COMMAND").map(PathBuf::from).or_else(|| crate::process::which("orca"))
 }
 
-fn orca_json(orca: &Path, cwd: &Path, args: &[&str]) -> Result<Value> {
+pub fn orca_json(orca: &Path, cwd: &Path, args: &[&str]) -> Result<Value> {
     let out = Command::new(orca).args(args).arg("--json").current_dir(cwd).output()?;
     let v: Value = serde_json::from_slice(&out.stdout)
         .with_context(|| format!("respuesta inesperada de orca: {}", String::from_utf8_lossy(&out.stderr)))?;

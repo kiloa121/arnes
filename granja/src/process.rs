@@ -75,7 +75,7 @@ pub fn shell(cmdline: &str) -> Command {
     }
 }
 
-fn kill_tree(child: &mut Child) {
+pub fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {
         let _ = Command::new("taskkill")

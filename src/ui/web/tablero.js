@@ -8,7 +8,7 @@ export const COLS = [["porHacer", "Por hacer", "#8d958f"], ["enMarcha", "En marc
   ["revisar", "Para revisar", "#b5e550"], ["bloqueada", "Bloqueada", "#ef6b5b"], ["hecha", "Hecha", "#6f7a72"]];
 export const COL_EMPTY = { porHacer: "Escriba lo que quiere hacer.", enMarcha: "Nada trabajando ahora.", qa: "Nada en pruebas.",
   revisar: "Aquí llega lo que salió bien.", bloqueada: "Nada bloqueado.", hecha: "Lo que ya unió a su código." };
-export const STEP = { preparar: "preparando", implementa: "programando", verifica: "corriendo tests", QA: "probando", revisa: "revisando" };
+export const STEP = { preparar: "preparando", implementa: "programando", verifica: "corriendo tests", QA: "probando", flujo: "probando en el navegador", revisa: "revisando" };
 
 export function agentOf(c, step) {
   const r = { ...state.data.roles, ...(c.roles || {}) };

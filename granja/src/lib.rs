@@ -3,6 +3,7 @@
 
 pub mod agent;
 pub mod config;
+pub mod flujo;
 pub mod git;
 pub mod lote;
 pub mod pipeline;
