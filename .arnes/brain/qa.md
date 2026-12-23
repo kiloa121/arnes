@@ -14,3 +14,6 @@ R: respuesta. — usuario, AAAA-MM-DD
 - **2026-12-23 — ¿Dónde y cómo prueba el QA?** En el navegador integrado de Orca, dentro del worktree de la tarea
   (se ve en Orca), y gastando pocos tokens: la IA escribe el guion de prueba una vez, la granja lo ejecuta sin IA
   (`orca goto/click/fill/screenshot`) y las capturas son para el usuario, no para que la IA las mire.
+- **2026-12-23 — ¿Quién revisa qué en una tarea terminada?** El QA (IA) prueba el flujo funcional: "hacer tal y tal
+  cosa y que al final se cree X". El diseño lo revisa solo el usuario mirando las capturas: aprueba o señala "en tal
+  sitio está mal por esto". La aceptación final siempre es del usuario; nada se da por bueno sin su visto bueno.
