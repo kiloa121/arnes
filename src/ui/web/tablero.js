@@ -63,21 +63,19 @@ export function boardHtml() {
   // Orden de recorrido con ↑↓ / j/k (el mismo de la lista).
   state.order = list.flatMap(([, cards]) => cards.map((c) => c.id));
   const sel = cards().find((c) => c.id === state.openTask);
-  const dev = !sel && state.openDev ? list.find(([name]) => name === state.openDev) : null;
+
   const banner = state.boardDemo ? `<div class="banner demo"><span><b>Ejemplo.</b> Así se ve un desarrollo con sus tareas en cada estado. Nada de esto es real; los botones no hacen nada.</span><button data-boarddemo>Salir del ejemplo</button></div>` : "";
   if (sel) {
     queueMicrotask(() => ensureEvidence([sel]));
     return banner + issueHtml(sel);
   }
-  if (dev) {
-    queueMicrotask(() => ensureEvidence(dev[1]));
-    return banner + devPageHtml(dev[0], dev[1]);
-  }
+
   const tools = `${banner}<div class="ltools"><button class="addcard" data-new>+ Nueva tarea</button><span class="grow"></span>
     ${state.boardDemo ? "" : '<button data-boarddemo>Ver un ejemplo</button>'}
     ${done ? `<button data-hidedone aria-pressed="${Boolean(state.hideDone)}">${state.hideDone ? "Mostrar" : "Ocultar"} lo hecho (${done})</button>` : ""}</div>`;
   if (!list.length) return `${tools}<p class="empty">${cards().length ? "Todo lo que hay ya está hecho." : "Aún no hay tareas. Cree la primera con “Nueva tarea”."}</p>`;
-  return `${tools}<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
+  queueMicrotask(() => ensureEvidence(list.flatMap(([name, cards]) => (devIsOpen(name, cards) ? cards : []))));
+  return `${tools}<div class="devs">${list.map(([name, cards]) => devPageHtml(name, cards)).join("")}</div>`;
 }
 
 const plural = (label, n) => {
@@ -85,48 +83,12 @@ const plural = (label, n) => {
   return n > 1 && /(bloqueada|hecha)$/.test(l) ? `${l}s` : l;
 };
 
-function devHtml(name, cards, urgency) {
-  const open = state.devOpen?.[name] ?? (urgency < URGENCY.hecha || cards.some((c) => c.id === state.openTask));
-  const counts = COLS.map(([id, label, color]) => [cards.filter((c) => c.column === id).length, label, color]).filter(([n]) => n);
-  const tokens = cards.reduce((t, c) => t + (c.tokens || 0), 0);
-  return `<section class="dev" style="--c:${colOf(cards[0].column)[2]}">
-    <div class="devhead"><button class="devh" data-dev="${esc(name)}" aria-expanded="${open}" aria-label="${open ? "Plegar" : "Desplegar"}"><span class="chev" aria-hidden="true">▸</span></button>
-    <button class="devopen" data-opendev="${esc(name)}" title="Abrir el desarrollo completo">
-      <span class="dn">${esc(name === LOOSE ? "Sueltas · lanzadas desde la terminal, sin desarrollo" : name)}</span>
-      <span class="cnt">${cards.length}</span>
-      <span class="sum">${counts.map(([n, label, color]) => `<span style="color:${color}">${n} ${esc(plural(label, n))}</span>`).join(" · ")}${tokens ? ` · ${tokens.toLocaleString("es")} tokens` : ""}</span>
-    </button></div>
-    ${open ? `<div class="tasks">${cards.map(rowHtml).join("")}</div>` : ""}
-  </section>`;
-}
-
-function rowHtml(c) {
-  const live = isLive(c);
-  const col = colOf(c.column);
-  const a = live ? agentOf(c, c.step) : agentOf(c, "implementa");
-  const status = live ? `${col[1]} · ${STEP[c.step] || "arrancando"}` : col[1];
-  return `<div class="task ${live ? "live" : ""}" style="--c:${col[2]}">
-    <button class="trow" data-row="${esc(c.id)}" aria-current="${state.openTask === c.id}">
-      ${statusIcon(c.column)}<span class="id">${shortId(c)}</span>
-      <span class="tt">${esc(c.task.split("\n")[0])}</span>
-      <span class="st">${esc(status)}</span>
-      <span class="ag">${a ? `<span class="av" style="--c:${COLORS[a] || "#b5e550"}">${esc((NAMES[a] || a)[0])}</span>${esc(NAMES[a] || a)}` : ""}</span>
-      <span class="tk">${c.tokens ? `${c.tokens.toLocaleString("es")} tok` : ""}</span>
-    </button>
-  </div>`;
-}
+/** Un desarrollo está abierto salvo que el usuario lo plegara o ya esté todo hecho. */
+const devIsOpen = (name, list) => state.devOpen?.[name] ?? list.some((c) => c.column !== "hecha");
 
 /** Abre una tarea a la derecha (o la cierra si ya estaba abierta). La evidencia se pide una vez y queda en caché. */
 export function selectTask(id) {
   state.openTask = id || null;
-  render();
-  window.scrollTo({ top: 0 });
-}
-
-/** Abre un desarrollo: una sola página con todas sus tareas de corrido. */
-export function openDev(name) {
-  state.openDev = name || null;
-  state.openTask = null;
   render();
   window.scrollTo({ top: 0 });
 }
@@ -158,7 +120,6 @@ export function stepTask(delta) {
 
 /** Teclado como en Linear: con una tarea abierta, ↑↓ o j/k pasan a la otra y Esc vuelve a la lista. */
 export function boardKeys(e) {
-  if (e.key === "Escape" && !state.openTask && state.openDev) return openDev(null);
   if (!state.openTask) return;
   if (e.key === "Escape") return selectTask(null);
   const delta = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[e.key];
@@ -170,7 +131,6 @@ export function boardKeys(e) {
 export function toggleBoardDemo() {
   state.boardDemo = !state.boardDemo;
   state.openTask = null;
-  state.openDev = null;
   render();
 }
 
@@ -314,7 +274,7 @@ function issueHtml(c) {
   const body = rest.join("\n").trim();
   const ev = evOf(c.runId);
   const ids = state.order || [], pos = ids.indexOf(c.id);
-  const back = state.openDev ? `‹ ${state.openDev === LOOSE ? "Sueltas" : state.openDev}` : "‹ Tablero";
+  const back = "‹ Tablero";
   const evidence = !c.runId
     ? `<p class="muted">${c.column === "porHacer" ? "Cuando la granja trabaje, aquí verá lo que probó el QA, cómo se ve y lo que hizo." : "Lo que probó el QA y las capturas aparecen al terminar."}</p>`
     : !ev ? '<p class="muted">Cargando lo que probó el QA…</p>'
@@ -345,28 +305,26 @@ function issueHtml(c) {
 /** Desde la planta: lleva al tablero con la tarea abierta. */
 export function openCard(id) {
   state.tab = "tablero";
-  state.openDev = null;
   selectTask(id);
 }
 
-/** Página del desarrollo: resumen arriba y, de corrido, cada tarea con lo que probó el QA, sus capturas y su revisión. */
+/** Un desarrollo en la pestaña: cabecera (plegable) y, de corrido, cada tarea con lo que probó el QA,
+ *  sus capturas y su revisión; a la derecha, su avance y coste. */
 function devPageHtml(name, list) {
+  const open = devIsOpen(name, list);
   const n = (col) => list.filter((c) => c.column === col).length;
   const parts = COLS.map(([id, label, color]) => [n(id), label, color]).filter(([k]) => k);
-  return `<article class="issue" aria-label="Desarrollo ${esc(name)}">
-    <header class="ih">
-      <button class="back" data-closedev aria-label="Volver al tablero (Esc)">‹ Tablero</button>
-      <span class="crumb2"><span aria-hidden="true">/</span> ${esc(name === LOOSE ? "Sueltas" : name)}</span>
-      <span class="grow"></span>${name === LOOSE ? "" : `<button class="addcard" data-newdev="${esc(name)}">+ Tarea en este desarrollo</button>`}
+  return `<article class="devblock" aria-label="Desarrollo ${esc(name)}">
+    <header class="dbh">
+      <button class="devh" data-dev="${esc(name)}" aria-expanded="${open}"><span class="chev" aria-hidden="true">▸</span>
+        <span class="dtitle">${esc(name === LOOSE ? "Sueltas · lanzadas desde la terminal" : name)}</span></button>
+      <span class="sum">${parts.map(([k, label, color]) => `<span style="color:${color}">${k} ${esc(plural(label, k))}</span>`).join(" · ")}</span>
+      <span class="grow"></span>${name === LOOSE ? "" : `<button class="addcard" data-newdev="${esc(name)}">+ Tarea aquí</button>`}
     </header>
-    <div class="ibody">
-      <div class="imain">
-        <h2 class="ititle">${esc(name === LOOSE ? "Sueltas · lanzadas desde la terminal" : name)}</h2>
-        <p class="say" style="margin-top:calc(-1 * var(--s4))">${list.length} tarea(s): ${parts.map(([k, label, color]) => `<span style="color:${color}">${k} ${esc(plural(label, k))}</span>`).join(" · ")}</p>
-        ${list.map(taskSectionHtml).join("")}
-      </div>
+    ${open ? `<div class="ibody">
+      <div class="imain">${list.map(taskSectionHtml).join("")}</div>
       <aside class="iprops">${devPropsHtml(list)}</aside>
-    </div>
+    </div>` : ""}
   </article>`;
 }
 
@@ -377,7 +335,7 @@ function taskSectionHtml(c) {
   const col = colOf(c.column);
   const ev = c.runId ? evOf(c.runId) : null;
   const status = isLive(c) ? `${col[1]} · ${STEP[c.step] || "arrancando"}` : col[1];
-  return `<section class="tsec" data-id="${esc(c.id)}">
+  return `<section class="tsec ${isLive(c) ? "live" : ""}" data-id="${esc(c.id)}">
     <button class="tsh" data-row="${esc(c.id)}" title="Ver el detalle completo">${statusIcon(c.column)}<span class="tt">${esc(title)}</span>
       <span class="st" style="color:${col[2]}">${esc(status)}</span><span class="mono muted">${shortId(c)}</span></button>
     ${body ? `<div class="idesc">${esc(body)}</div>` : ""}

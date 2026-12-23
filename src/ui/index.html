@@ -158,22 +158,7 @@
   .chev { display: inline-block; width: 12px; color: var(--muted); font-size: 11px; transition: transform .15s; }
   [aria-expanded="true"] > .chev { transform: rotate(90deg); }
   .devh { width: 100%; display: flex; align-items: center; gap: var(--s2); border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s4); min-height: 44px; text-align: left; color: var(--text); }
-  .devh:hover { background: #1a1e1b; }
-  .devh .dn { font: 600 14px var(--display); letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .devh .cnt { color: var(--muted); font: 11px var(--mono); }
-  .devh .sum { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .tasks { border-top: 1px solid var(--line); }
-  .tasks > .task + .task { border-top: 1px solid #1e2220; }
   .sicon { flex: none; display: block; }
-  .trow { width: 100%; display: grid; grid-template-columns: 14px 44px minmax(0, 1fr) 190px 120px 80px; align-items: center; gap: var(--s3); border: 0; border-radius: 0; background: none; padding: 0 var(--s4); min-height: 40px; text-align: left; color: var(--text); font-size: 13px; }
-  .trow:hover { background: #1a1e1b; }
-  .trow[aria-current="true"] { background: #1b2416; box-shadow: inset 2px 0 0 var(--lime); }
-  .trow .id { font: 11px var(--mono); color: var(--muted); }
-  .trow .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .trow .st { color: var(--c); font-size: 12px; }
-  .trow .ag { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-  .trow .ag .av, .iprops .av { width: 18px; height: 18px; font-size: 9px; }
-  .trow .tk { color: var(--muted); font: 11px var(--mono); text-align: right; }
   /* Tarea abierta: un documento que baja a la izquierda y propiedades a la derecha, sin recuadros. */
   .issue { border-top: 1px solid var(--line); }
   .ih { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; min-height: 52px; background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -207,14 +192,17 @@
   .review .check { display: flex; gap: var(--s2); align-items: center; font-size: 13px; color: var(--muted); }
   .review .ra { display: flex; gap: var(--s2); }
   /* Página del desarrollo: cada tarea, de corrido. */
-  .devhead { display: flex; align-items: center; }
-  .devhead .devh { flex: none; width: auto; padding-right: 0; }
-  .devhead .devopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s4) var(--s2) var(--s2); min-height: 44px; text-align: left; color: var(--text); }
-  .devhead .devopen:hover .dn { color: var(--lime); text-decoration: underline; text-underline-offset: 3px; }
-  .devhead:hover { background: #1a1e1b; }
-  .devopen .dn { font: 600 14px var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .devopen .cnt { color: var(--muted); font: 11px var(--mono); }
-  .devopen .sum { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .devblock { border: 1px solid var(--line); border-radius: 12px; background: #141715; }
+  .dbh { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4) var(--s2) var(--s2); min-height: 56px; background: #141715; border-radius: 12px 12px 0 0; }
+  .dbh .devh { width: auto; flex: none; padding: var(--s2); min-height: 40px; }
+  .dbh .dtitle { font: 600 18px var(--display); }
+  .dbh .sum { color: var(--muted); font-size: 12px; }
+  .devblock .ibody { border-top: 1px solid var(--line); }
+  .devblock .imain { padding: 0 clamp(var(--s4), 3vw, 40px) var(--s5); gap: 0; max-width: none; }
+  .devblock .tsec { padding: var(--s5) 0; }
+  .devblock .tsec:first-child { border-top: 0; }
+  .devblock .iprops { padding: var(--s5) var(--s4); }
+  .devblock .iprops dl { position: sticky; top: 72px; }
   .tsec { display: grid; gap: var(--s4); padding-top: var(--s5); border-top: 1px solid var(--line); }
   .tsh { display: flex; align-items: center; gap: var(--s3); border: 0; background: none; padding: 0; min-height: 32px; text-align: left; color: var(--text); }
   .tsh .tt { font: 600 19px/1.3 var(--display); }
@@ -238,7 +226,7 @@
   .tl li.bad::before { background: var(--red); }
   .tl li.you::before { box-shadow: 0 0 0 3px #b5e55033; }
   @media (max-width: 1000px) { .ibody { grid-template-columns: 1fr; } .iprops { border-left: 0; border-top: 1px solid var(--line); } .ih .crumb2 { display: none; } }
-  @media (max-width: 760px) { .trow { grid-template-columns: 14px 40px minmax(0, 1fr); } .trow .st, .trow .ag, .trow .tk, .devh .sum { display: none; } }
+  @media (max-width: 760px) { .dbh .sum { display: none; } }
   /* Diálogos */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(720px, 94vw); }
   dialog::backdrop { background: #000b; }
@@ -295,7 +283,7 @@
   
     button { transition: color .15s, border-color .15s, background .15s, transform .15s; }
     #view.enter > * { animation: rise .25s ease-out both; }
-    .task.live .sicon, .pg.now { animation: pulse 1.4s ease-in-out infinite; }
+    .tsec.live .sicon, .pg.now { animation: pulse 1.4s ease-in-out infinite; }
     dialog[open] { animation: rise .2s ease-out; }
     dialog.drawer[open] { animation: enter .22s ease-out; }
   

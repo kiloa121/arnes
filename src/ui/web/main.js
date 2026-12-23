@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, openDev, setReviewField, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, setReviewField, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -242,9 +242,7 @@ const CLICK = {
   step: (t) => stepTask(Number(t.dataset.step)),
   rvpart: (t) => toggleReviewPart(t),
   boarddemo: () => toggleBoardDemo(),
-  opendev: (t) => openDev(t.dataset.opendev),
   newdev: (t) => { state.form.dev = t.dataset.newdev; openNewTask(); },
-  closedev: () => openDev(null),
   review: (t) => submitReview(t.dataset.review, t.closest("[data-id]").dataset.id, t),
   dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
   hidedone: () => { state.hideDone = !state.hideDone; render(); },
