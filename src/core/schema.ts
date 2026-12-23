@@ -146,6 +146,8 @@ export const WeedFrontmatter = z.object({
   flags: z.string().regex(/^[imsu]*$/).optional(),
   // Archivos a los que aplica (p. ej. "src/**/*.ts"); sin globs, a todos.
   globs: z.array(z.string()).optional(),
+  // Archivos que nunca cuentan aunque casen los globs (p. ej. tests o docs que citan el patrón).
+  exclude: z.array(z.string()).optional(),
   /** Cómo se hace bien (se muestra al bloquear). */
   fix: z.string().min(1),
 });
@@ -248,6 +250,7 @@ export interface Weed {
   pattern: string;
   flags?: string;
   globs?: string[];
+  exclude?: string[];
   fix: string;
   /** Por qué es mala (cuerpo del archivo). */
   body: string;

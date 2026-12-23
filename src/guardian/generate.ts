@@ -14,7 +14,7 @@ const HEADER = `// Generado por arnes — guardián de operaciones destructivas.
 
 function data(rules: GuardRule[], allow: string[], weeds: Weed[]): string {
   const compact = rules.map(({ id, category, pattern, reason }) => ({ id, category, pattern, reason }));
-  const garden = weeds.map(({ id, title, pattern, flags, globs, fix }) => ({ id, title, pattern, flags, globs, fix }));
+  const garden = weeds.map(({ id, title, pattern, flags, globs, exclude, fix }) => ({ id, title, pattern, flags, globs, exclude, fix }));
   return (
     `const RULES = ${JSON.stringify(compact, null, 1)};\nconst ALLOW = ${JSON.stringify(allow)};\n` +
     `const WEEDS = ${JSON.stringify(garden, null, 1)};`

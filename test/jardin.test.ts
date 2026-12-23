@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { sync } from "../src/core/engine.ts";
 import { codeArea, scanWeeds, weedTask } from "../src/core/jardin.ts";
 import { HarnessError, loadHarness } from "../src/core/loader.ts";
+// @ts-ignore: runtime en JS puro
+import { weedApplies } from "../src/guardian/runtime.mjs";
 import { arrancar, jardin, jardinView } from "../src/ui/api.ts";
 import { fixture } from "./helpers.ts";
 
@@ -80,6 +82,17 @@ test("jardín: las IAs lo ven en sus instrucciones y el guardián bloquea escrib
   r = guard("codex", { tool_name: "apply_patch", tool_input: { command: ["apply_patch", patch] } });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /src\/c\.ts/);
+});
+
+test("jardín: exclude deja fuera archivos aunque casen los globs", () => {
+  const weed = WEED.replace('globs: ["src/**/*.ts"]', 'globs: ["**/*.ts"]\nexclude: ["test/**", "**/*.test.ts"]');
+  const root = repo({ ".arnes/jardin/console-log.md": weed, "test/a.ts": "console.log(1);\n", "src/b.test.ts": "console.log(1);\n" });
+  const w = loadHarness(root).weeds[0]!;
+  assert.deepEqual(w.exclude, ["test/**", "**/*.test.ts"]);
+  assert.equal(weedApplies(w, "src/api/users.ts"), true);
+  assert.equal(weedApplies(w, "test/a.ts"), false);
+  assert.equal(weedApplies(w, "src\\b.test.ts"), false);
+  assert.deepEqual(scanWeeds(root, [w]).map((x) => x.file), ["src/api/users.ts"]);
 });
 
 test("jardín en la interfaz: cuenta por hierba y no lanza nada si está limpio", () => {

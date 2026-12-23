@@ -177,8 +177,9 @@ export function globToRegExp(glob) {
 }
 
 export function weedApplies(weed, path) {
-  if (!weed.globs || !weed.globs.length) return true;
   const p = String(path).replace(/\\/g, "/");
+  if (weed.exclude && weed.exclude.some((g) => globToRegExp(g).test(p))) return false;
+  if (!weed.globs || !weed.globs.length) return true;
   return weed.globs.some((g) => globToRegExp(g).test(p));
 }
 
