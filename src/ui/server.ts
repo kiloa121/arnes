@@ -122,8 +122,8 @@ const ROUTES: Record<string, Route> = {
   "GET /api/tablero": ({ repo }) => board(repo()),
   "POST /api/tablero": async ({ req, repo }) => {
     const r = repo();
-    const body = (await readJson(req)) as { task?: string; roles?: CardRoles; start?: boolean };
-    const card = addCard(r, body.task ?? "", body.roles);
+    const body = (await readJson(req)) as { task?: string; roles?: CardRoles; start?: boolean; dev?: string };
+    const card = addCard(r, body.task ?? "", body.roles, body.dev);
     if (body.start) startCard(r, card.id);
     return card;
   },

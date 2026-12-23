@@ -148,26 +148,30 @@
   .crumb { flex: 1; color: var(--muted); font-size: 14px; } .crumb b { color: var(--text); font-weight: 600; }
   .hint { color: var(--muted); font-size: 12px; margin: 0 0 var(--s3); }
   /* Tablero */
-  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: var(--s3); overflow-x: auto; align-items: start; padding-bottom: var(--s3); }
-  .col { background: #151816; border: 1px solid var(--line); border-radius: 12px; padding: var(--s3); min-height: 240px; display: grid; gap: var(--s2); align-content: start; transition: border-color .15s, background .15s; }
-  .col.drop { border-color: var(--lime); background: #182010; }
-  .col.nodrop { opacity: .45; }
-  .tcard.dragging { opacity: .4; }
-  .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--display); color: #10150b; background: var(--c, var(--lime)); flex: none; }
-  .col h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s1); font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
-  .col h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-  .col h3 .n { margin-left: auto; color: var(--muted); }
-  .col .empty-col { color: #5f6862; font-size: 12px; padding: var(--s2) 0; }
-  .tcard { width: 100%; text-align: left; display: grid; gap: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: var(--s3); color: var(--text); font: 13px/1.4 var(--body); }
-  .tcard:hover:not(:disabled) { border-color: #3b423e; color: var(--text); }
-  .tcard[draggable="true"] { cursor: grab; }
-  .tcard .tt { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .tcard .meta { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; color: var(--muted); font-size: 11px; }
-  .tcard .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .tcard .who .av { width: 18px; height: 18px; font-size: 9px; }
-  .tcard .bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-  .tcard .bar i { display: block; height: 100%; width: 35%; border-radius: 2px; background: var(--c); }
-  .addcard { width: 100%; text-align: left; border: 1px dashed var(--line); background: none; color: var(--muted); }
+  /* Tablero: lista desplegable por desarrollo (como el backlog de DevOps). */
+  .ltools { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+  .addcard { border: 1px dashed var(--line); background: none; color: var(--muted); }
+  .devs { display: grid; gap: var(--s2); }
+  .dev { background: #151816; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 10px; overflow: hidden; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .chev { display: inline-block; width: 12px; color: var(--muted); font-size: 11px; transition: transform .15s; }
+  [aria-expanded="true"] > .chev { transform: rotate(90deg); }
+  .devh { width: 100%; display: flex; align-items: center; gap: var(--s3); border: 0; border-radius: 0; background: none; padding: var(--s3) var(--s4); min-height: 52px; text-align: left; color: var(--text); }
+  .devh:hover { background: #1a1e1b; }
+  .devh .dn { font: 600 15px var(--display); letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .devh .sum { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .tasks { border-top: 1px solid var(--line); }
+  .task + .task { border-top: 1px solid #202421; }
+  .trow { width: 100%; display: grid; grid-template-columns: 12px 8px minmax(0, 1fr) 190px 120px 80px; align-items: center; gap: var(--s3); border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s4) var(--s2) var(--s5); min-height: 44px; text-align: left; color: var(--text); font-size: 13px; }
+  .trow:hover, .trow[aria-expanded="true"] { background: var(--panel); }
+  .trow .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow .st { color: var(--c); font-size: 12px; }
+  .trow .ag { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .trow .ag .av { width: 18px; height: 18px; font-size: 9px; }
+  .trow .tk { color: var(--muted); font: 11px var(--mono); text-align: right; }
+  .tdetail { background: var(--panel); padding: var(--s3) var(--s4) var(--s4) calc(var(--s5) + 32px); display: grid; gap: var(--s4); border-top: 1px solid #202421; }
+  .tdetail .df { padding: 0; border: 0; }
+  @media (max-width: 760px) { .trow { grid-template-columns: 12px 8px minmax(0, 1fr) auto; } .trow .ag, .trow .tk { display: none; } .devh .sum { display: none; } }
   /* Diálogos */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(720px, 94vw); }
   dialog::backdrop { background: #000b; }
@@ -223,9 +227,8 @@
   }
   
     button { transition: color .15s, border-color .15s, background .15s, transform .15s; }
-    .tcard:hover:not(:disabled) { transform: translateY(-1px); }
-    #view > * { animation: rise .25s ease-out both; }
-    .tcard.live .bar i { animation: slide 1.6s ease-in-out infinite; }
+    #view.enter > * { animation: rise .25s ease-out both; }
+    .task.live .dot { animation: pulse 1.4s ease-in-out infinite; }
     dialog[open] { animation: rise .2s ease-out; }
     dialog.drawer[open] { animation: enter .22s ease-out; }
   
@@ -359,7 +362,7 @@
   @keyframes fadeout { to { opacity: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes enter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  @keyframes pulse { 50% { opacity: .35; } }
   @keyframes beat { 0%, 100% { box-shadow: 0 0 0 0 #b5e55066; } 50% { box-shadow: 0 0 0 6px #b5e55000; } }
 </style>
 </head>

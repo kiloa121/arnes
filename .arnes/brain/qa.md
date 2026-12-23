@@ -17,3 +17,6 @@ R: respuesta. — usuario, AAAA-MM-DD
 - **2026-12-23 — ¿Quién revisa qué en una tarea terminada?** El QA (IA) prueba el flujo funcional: "hacer tal y tal
   cosa y que al final se cree X". El diseño lo revisa solo el usuario mirando las capturas: aprueba o señala "en tal
   sitio está mal por esto". La aceptación final siempre es del usuario; nada se da por bueno sin su visto bueno.
+- **2026-12-23 — ¿Cómo se ve el tablero?** No como columnas de kanban: como lista desplegable al estilo del backlog de
+  DevOps, agrupada por desarrollo. Se abre un desarrollo y se ven sus tareas; se abre una tarea y ahí mismo están su
+  evidencia (Funciona, Diseño, Código) y sus botones. Lo que espera al usuario va arriba; lo hecho, al fondo.

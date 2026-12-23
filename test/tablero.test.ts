@@ -135,3 +135,16 @@ test("tablero: un tablero.json roto da un error claro y no se pisa", () => {
   assert.throws(() => addCard(root, "x"), /tablero\.json/);
   assert.equal(readFileSync(file, "utf8"), "{roto", "no se sobrescribe lo que no se pudo leer");
 });
+
+test("tablero: cada tarea pertenece a un desarrollo; sin nombre, el de su primera línea", () => {
+  const root = repo();
+  addCard(root, "Botón de login\ncon Microsoft", undefined, "  Login   con Microsoft ");
+  addCard(root, "Guardar sesión", undefined, "Login con Microsoft");
+  addCard(root, "Exportar a Excel\ncon filtros");
+  assert.deepEqual(board(root).map((c) => [c.task.split("\n")[0], c.dev]), [
+    ["Botón de login", "Login con Microsoft"],
+    ["Guardar sesión", "Login con Microsoft"],
+    ["Exportar a Excel", "Exportar a Excel"],
+  ]);
+  assert.throws(() => addCard(root, "x", undefined, "a".repeat(121)), /desarrollo/);
+});

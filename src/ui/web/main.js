@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { COLS, COL_EMPTY, act, cardHtml, openCard, openNewTask, refreshBoard, role, saveTask } from "./tablero.js";
+import { act, boardHtml, openCard, openNewTask, refreshBoard, role, saveTask, toggleDev, toggleTask } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -38,7 +38,11 @@ export function render() {
   // Solo se avisa cuando hay algo que aplicar; si todo está al día no hace falta ningún botón.
   $("pending").innerHTML = d.pending.length && !(state.tab === "ajustes" && state.sub === "pendiente")
     ? `<div class="banner"><span>Hay ${d.pending.length} cambio(s) de configuración sin aplicar a sus IAs.</span><button data-go="pendiente">Ver</button><button class="primary" id="sync">Aplicar</button></div>` : "";
-  $("view").innerHTML = state.tab === "ajustes" ? ajustes(d) : VIEWS[state.tab](d);
+  // La entrada animada solo al cambiar de pestaña: abrir una fila o refrescar no debe hacer saltar la vista.
+  const view = $("view"), sameTab = view.dataset.tab === `${state.tab}/${state.sub}`;
+  view.classList.toggle("enter", !sameTab);
+  view.dataset.tab = `${state.tab}/${state.sub}`;
+  view.innerHTML = state.tab === "ajustes" ? ajustes(d) : VIEWS[state.tab](d);
   if (state.tab === "cerebro") brainGraph(d);
   const f = $("filter");
   if (f) { f.value = state.filter; f.oninput = () => { state.filter = f.value; $("rows").innerHTML = contentRows(state.data); }; }
@@ -166,16 +170,7 @@ export const VIEWS = {
   },
   tablero(d) {
     if (!d.ias.length) return '<p class="empty">No encuentro ninguna IA instalada (claude, cursor-agent o copilot) en el PATH.</p>';
-    const by = (col) => state.board.filter((c) => c.column === col);
-    const cols = COLS.map(([id, label, color]) => {
-      const cards = id === "hecha" ? by(id).slice(0, 8) : by(id);
-      return `<section class="col" data-col="${id}" style="--c:${color}" aria-label="${label}">
-        <h3><i></i>${label}<span class="n">${by(id).length}</span></h3>
-        ${cards.map(cardHtml).join("") || `<p class="empty-col">${COL_EMPTY[id]}</p>`}
-        ${id === "porHacer" ? '<button class="addcard" data-new>+ Añadir tarea</button>' : ""}
-      </section>`;
-    }).join("");
-    return `<p class="hint">Arrastre las tarjetas entre columnas: a "En marcha" la lanza, a "Por hacer" la devuelve, de "Para revisar" a "Hecha" la une a su código. Toque una para ver el detalle.</p><div class="board">${cols}</div>`;
+    return boardHtml();
   },
   jardin() {
     const v = state.jardin;
@@ -243,6 +238,9 @@ const CLICK = {
   idle: (t) => { state.form.implementa = t.dataset.idle; openNewTask(); },
   card: (t) => openCard(t.dataset.card),
   shot: (t) => t.classList.toggle("big"),
+  row: (t) => toggleTask(t.dataset.row),
+  dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
+  hidedone: () => { state.hideDone = !state.hideDone; render(); },
   act: (t) => act(t.dataset.act, t.closest("[data-id]").dataset.id, t),
   close: () => $("drawer").close(),
   "#project": (t, menu) => { projectMenu(); menu.hidden = !menu.hidden; t.setAttribute("aria-expanded", String(!menu.hidden)); },

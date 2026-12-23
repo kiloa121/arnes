@@ -32,6 +32,8 @@ const StoredCardSchema = z.object({
   task: z.string(),
   created: z.string(),
   roles: RolesSchema.optional(),
+  /** Desarrollo al que pertenece (agrupa tareas en la interfaz). */
+  dev: z.string().optional(),
   /** Cuándo se lanzó (ISO); sin esto está "por hacer". */
   started: z.string().optional(),
   /** Lote enlazado por texto (tableros anteriores a los tickets por id). */
@@ -62,6 +64,8 @@ export interface Card {
   tokens?: number;
   costUsd?: number;
   roles?: CardRoles;
+  /** Desarrollo que la agrupa; sin él (CLI o jardín) va a "Sueltas". */
+  dev?: string;
   /** Tarjeta sin ticket propio (vino de la CLI o del jardín). */
   external?: boolean;
   /** Mientras corre: quién hace el paso y su log en vivo (lo lee la planta). */
@@ -135,7 +139,7 @@ export function board(repo: string): Card[] {
     const t = c.started ? loteOf(c, lotes, taken) : undefined;
     if (t) taken.add(t);
     const column: Column = c.state === "hecha" ? "hecha" : !c.started ? "porHacer" : columnOf(t);
-    cards.push(withRun({ id: c.id, task: c.task, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
+    cards.push(withRun({ id: c.id, task: c.task, dev: c.dev ?? devName(c.task), column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
   }
 
   // Intentos anteriores de un ticket propio no son tarjetas aparte.
@@ -157,13 +161,21 @@ export function board(repo: string): Card[] {
   return cards;
 }
 
-export function addCard(repo: string, task: string, roles?: CardRoles): Card {
+/** Nombre de desarrollo por defecto: la primera línea del ticket, recortada. */
+function devName(task: string): string {
+  const first = task.trim().split(/\r?\n/)[0]!.trim();
+  return first.length > 80 ? `${first.slice(0, 79)}…` : first;
+}
+
+export function addCard(repo: string, task: string, roles?: CardRoles, dev?: string): Card {
   const text = String(task ?? "").trim();
   if (!text) throw new Error("escriba qué quiere hacer");
   if (text.length > 20000) throw new Error("el ticket es demasiado largo (máx. 20 000 caracteres)");
-  const card: StoredCard = { id: randomBytes(6).toString("hex"), task: text, created: new Date().toISOString(), roles: cleanRoles(roles) };
+  const group = String(dev ?? "").replace(/\s+/g, " ").trim();
+  if (group.length > 120) throw new Error("el nombre del desarrollo es demasiado largo (máx. 120 caracteres)");
+  const card: StoredCard = { id: randomBytes(6).toString("hex"), task: text, created: new Date().toISOString(), roles: cleanRoles(roles), dev: group || devName(text) };
   update(repo, (s) => s.cards.push(card));
-  return { id: card.id, task: card.task, column: "porHacer", roles: card.roles };
+  return { id: card.id, task: card.task, dev: card.dev, column: "porHacer", roles: card.roles };
 }
 
 function cleanRoles(r: CardRoles | undefined): CardRoles | undefined {
