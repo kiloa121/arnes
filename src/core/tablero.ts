@@ -9,7 +9,14 @@ import { join } from "node:path";
 import { z } from "zod";
 import { granjaDir, granjaLotes, granjaRuns, launchGranja, ROLE, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
 
-export type Column = "porHacer" | "enMarcha" | "qa" | "revisar" | "bloqueada" | "hecha";
+export const COLUMNS = ["porHacer", "enMarcha", "qa", "revisar", "bloqueada", "hecha"] as const;
+export type Column = (typeof COLUMNS)[number];
+
+/** Valida una columna que llega de fuera (la URL de un arrastre). */
+export function parseColumn(v: unknown): Column {
+  if (!COLUMNS.includes(v as Column)) throw new Error(`columna desconocida: ${String(v).slice(0, 40)}`);
+  return v as Column;
+}
 
 /** Quién hace cada paso de esta tarea (vacío = lo de granja.toml; "" en qa/revisa = nadie). */
 export interface CardRoles {

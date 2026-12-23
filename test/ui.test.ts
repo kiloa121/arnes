@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { granjaArgs, granjaDefaults, granjaReport } from "../src/core/granja.ts";
 import { identify, lineDiff, overview } from "../src/ui/api.ts";
 import { initRepo } from "../src/core/init.ts";
-import { startUi } from "../src/ui/server.ts";
+import { httpError, startUi } from "../src/ui/server.ts";
 import { fixture } from "./helpers.ts";
 
 function repo(): string {
@@ -97,6 +97,15 @@ test("el servidor exige token y host propio; sincroniza el repo", async () => {
     assert.equal(fin.pending.length, 0, "el registro de los demás archivos sigue intacto");
     const bad = await call(`${ui.url}api/granja/run`, { method: "POST", token: ui.token });
     assert.equal(bad.status, 400, "sin tareas no lanza nada");
+
+    // Errores uniformes: lo que el usuario puede corregir es 400 con su motivo; lo desconocido, 404.
+    const noDiff = await call(`${ui.url}api/diff?scope=repo&path=nada.md`, { token: ui.token });
+    assert.deepEqual([noDiff.status, JSON.parse(noDiff.body).error], [400, "no hay cambios pendientes para nada.md"]);
+    const badCol = await call(`${ui.url}api/tablero/move?id=x&to=evil`, { method: "POST", token: ui.token });
+    assert.equal(badCol.status, 400);
+    assert.match(JSON.parse(badCol.body).error, /columna/);
+    assert.equal((await call(`${ui.url}api/no-existe`, { token: ui.token })).status, 404);
+    assert.equal((await call(`${ui.url}api/overview`, { method: "DELETE", token: ui.token })).status, 404);
   } finally {
     ui.server.close();
   }
@@ -174,4 +183,12 @@ test("roles por defecto de la granja: global y el repo encima", () => {
     if (prev === undefined) delete process.env.ARNES_HOME;
     else process.env.ARNES_HOME = prev;
   }
+});
+
+test("httpError: los fallos internos no muestran rutas ni detalles", () => {
+  const sys = Object.assign(new Error("ENOENT: no such file, open 'C:\\secreto\\x.json'"), { code: "ENOENT" });
+  const out = httpError(sys);
+  assert.equal(out.status, 500);
+  assert.doesNotMatch(out.error, /secreto|ENOENT/);
+  assert.deepEqual(httpError(new Error("escriba qué quiere hacer")), { status: 400, error: "escriba qué quiere hacer" });
 });

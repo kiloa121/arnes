@@ -12,7 +12,7 @@ import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
 import { granjaReport, launchGranja, type GranjaLaunch } from "../core/granja.ts";
 import { arrancar } from "../core/jardin.ts";
-import { addCard, board, discardCard, mergeCard, moveCard, removeCard, startCard, type CardRoles, type Column } from "../core/tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, startCard, type CardRoles } from "../core/tablero.ts";
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
@@ -34,11 +34,13 @@ export function startUi(initial: UiOptions): Promise<UiServer> {
   // Copia propia: el repo actual cambia al elegir otro en la interfaz.
   const opts: Opts = { ...initial, first: initial.repo };
   const server = createServer((req, res) => {
-    try {
-      handle(req, res, opts, token, server);
-    } catch (e) {
-      send(res, 500, { error: e instanceof Error ? e.message : String(e) });
-    }
+    Promise.resolve()
+      .then(() => handle(req, res, opts, token, server))
+      .catch((e: unknown) => {
+        const { status, error } = httpError(e);
+        if (!res.headersSent) send(res, status, { error });
+        else res.end();
+      });
   });
   return new Promise((ok, fail) => {
     server.once("error", fail);
@@ -52,7 +54,99 @@ export function startUi(initial: UiOptions): Promise<UiServer> {
 /** Estado de la sesión: repo actual, el de arranque y la carpeta elegida pendiente de preparar. */
 type Opts = UiOptions & { first?: string; pendingInit?: string };
 
-function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: string, server: Server): void {
+/** Lo que recibe cada ruta. `repo()` falla con un mensaje claro si aún no hay proyecto. */
+interface Ctx {
+  req: IncomingMessage;
+  res: ServerResponse;
+  url: URL;
+  opts: Opts;
+  scope: Scope;
+  param: (name: string) => string;
+  repo: () => string;
+}
+
+/** Respuesta ya enviada por la propia ruta (streams). */
+const SENT = Symbol("sent");
+type Route = (c: Ctx) => unknown;
+
+/** Traduce cualquier error a una respuesta: lo nuestro (mensajes para el usuario) es 400; lo del sistema, 500 sin detalles. */
+export function httpError(e: unknown): { status: number; error: string } {
+  if (e instanceof Error && !("code" in e)) return { status: 400, error: e.message };
+  console.error("arnes ui:", e);
+  return { status: 500, error: "error interno: revise la terminal donde corre arnes ui" };
+}
+
+const ROUTES: Record<string, Route> = {
+  "GET /api/scopes": ({ opts }) => ({ repo: opts.repo ?? null, repos: repoChoices(opts) }),
+  "POST /api/repo": ({ opts, param }) => {
+    const want = resolve(param("path"));
+    // Solo repos conocidos (donde se hizo `arnes sync`) o el de arranque: nada de rutas arbitrarias.
+    if (!repoChoices(opts).includes(want)) return reply(403, "ese repo no está entre los conocidos");
+    opts.repo = want;
+    return { repo: want };
+  },
+  // Elegir carpeta con el diálogo nativo: la ruta la decide el usuario en su PC, no la página.
+  "POST /api/pick": async ({ opts }) => {
+    const dir = await pickFolder();
+    if (!dir) return { cancelled: true };
+    const found = identify(dir);
+    if ("repo" in found) {
+      rememberRepo(found.repo);
+      opts.repo = found.repo;
+    } else opts.pendingInit = found.needsInit;
+    return found;
+  },
+  // Preparar (arnes init + sync) solo la carpeta que el usuario acaba de elegir.
+  "POST /api/init": ({ opts }) => {
+    const dir = opts.pendingInit;
+    if (!dir) throw new Error("primero elija la carpeta");
+    initRepo(dir);
+    sync(dir);
+    rememberRepo(dir);
+    opts.repo = dir;
+    opts.pendingInit = undefined;
+    return { repo: dir };
+  },
+  "GET /api/overview": ({ scope, opts }) => overview(scope, opts.repo),
+  "POST /api/sync": ({ scope, opts }) => apply(scope, opts.repo),
+  "GET /api/diff": ({ scope, opts, param }) => fileDiff(scope, opts.repo, param("path")),
+  "POST /api/apply-one": ({ scope, opts, param }) => applyOne(scope, opts.repo, param("path")),
+  "GET /api/jardin": ({ repo }) => jardinView(repo()),
+  "POST /api/jardin/arrancar": ({ repo, param }) => arrancar(repo(), param("id")),
+  "GET /api/planta": ({ repo }) => planta(repo()),
+  "GET /api/planta/stream": plantaStream,
+  // Tablero: tickets y estado de cada tarea de la granja.
+  "GET /api/tablero": ({ repo }) => board(repo()),
+  "POST /api/tablero": async ({ req, repo }) => {
+    const r = repo();
+    const body = (await readJson(req)) as { task?: string; roles?: CardRoles; start?: boolean };
+    const card = addCard(r, body.task ?? "", body.roles);
+    if (body.start) startCard(r, card.id);
+    return card;
+  },
+  "POST /api/tablero/start": ({ repo, param }) => startCard(repo(), param("id")),
+  "POST /api/tablero/merge": ({ repo, param }) => mergeCard(repo(), param("id")),
+  "POST /api/tablero/discard": ({ repo, param }) => (discardCard(repo(), param("id")), {}),
+  "POST /api/tablero/remove": ({ repo, param }) => (removeCard(repo(), param("id")), {}),
+  "POST /api/tablero/move": ({ repo, param }) => moveCard(repo(), param("id"), parseColumn(param("to"))),
+  "POST /api/granja/run": async ({ req, repo }) => {
+    const r = repo();
+    return launchGranja(r, (await readJson(req)) as GranjaLaunch);
+  },
+};
+
+/** Respuesta con otro código que no es un error del usuario (p. ej. 403, 404). */
+class Reply {
+  status: number;
+  error: string;
+  constructor(status: number, error: string) {
+    this.status = status;
+    this.error = error;
+  }
+}
+const reply = (status: number, error: string) => new Reply(status, error);
+
+async function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: string, server: Server): Promise<void> {
   const port = (server.address() as { port: number }).port;
   // Defensa contra DNS rebinding: solo se responde a nuestro propio host.
   if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
@@ -67,147 +161,54 @@ function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, token: st
   if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "no existe" });
   if (req.headers["x-arnes-token"] !== token) return send(res, 401, { error: "token inválido" });
 
-  const scope: Scope = url.searchParams.get("scope") === "global" ? "global" : "repo";
-  if (url.pathname === "/api/scopes" && req.method === "GET") {
-    return send(res, 200, { repo: opts.repo ?? null, repos: repoChoices(opts) });
-  }
-  if (url.pathname === "/api/repo" && req.method === "POST") {
-    const want = resolve(url.searchParams.get("path") ?? "");
-    // Solo repos conocidos (donde se hizo `arnes sync`) o el de arranque: nada de rutas arbitrarias.
-    if (!repoChoices(opts).includes(want)) return send(res, 403, { error: "ese repo no está entre los conocidos" });
-    opts.repo = want;
-    return send(res, 200, { repo: want });
-  }
-  // Elegir carpeta con el diálogo nativo: la ruta la decide el usuario en su PC, no la página.
-  if (url.pathname === "/api/pick" && req.method === "POST") {
-    return void pickFolder().then(
-      (dir) => {
-        if (!dir) return send(res, 200, { cancelled: true });
-        const found = identify(dir);
-        if ("repo" in found) {
-          rememberRepo(found.repo);
-          opts.repo = found.repo;
-        } else opts.pendingInit = found.needsInit;
-        send(res, 200, found);
-      },
-      (e: Error) => send(res, 400, { error: e.message }),
-    );
-  }
-  // Preparar (arnes init + sync) solo la carpeta que el usuario acaba de elegir.
-  if (url.pathname === "/api/init" && req.method === "POST") {
-    const dir = opts.pendingInit;
-    if (!dir) return send(res, 400, { error: "primero elija la carpeta" });
-    initRepo(dir);
-    sync(dir);
-    rememberRepo(dir);
-    opts.repo = dir;
-    opts.pendingInit = undefined;
-    return send(res, 200, { repo: dir });
-  }
-  if (url.pathname === "/api/overview" && req.method === "GET") {
-    return send(res, 200, overview(scope, opts.repo));
-  }
-  if (url.pathname === "/api/sync" && req.method === "POST") {
-    return send(res, 200, apply(scope, opts.repo));
-  }
-  const path = url.searchParams.get("path") ?? "";
-  if (url.pathname === "/api/diff" && req.method === "GET") {
-    return send(res, 200, fileDiff(scope, opts.repo, path));
-  }
-  if (url.pathname === "/api/apply-one" && req.method === "POST") {
-    return send(res, 200, applyOne(scope, opts.repo, path));
-  }
-  if (url.pathname === "/api/jardin" && req.method === "GET") {
-    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });
-    return send(res, 200, jardinView(opts.repo));
-  }
-  if (url.pathname === "/api/jardin/arrancar" && req.method === "POST") {
-    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo" });
-    try {
-      return send(res, 200, arrancar(opts.repo, url.searchParams.get("id") ?? ""));
-    } catch (e) {
-      return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
-    }
-  }
-  // Planta: quién trabaja en qué. `/stream` empuja cada cambio al momento (un evento por cambio,
-  // revisando cada segundo en el servidor) para que la página no tenga que preguntar.
-  if (url.pathname === "/api/planta" || url.pathname === "/api/planta/stream") {
-    if (!opts.repo) return send(res, 400, { error: "elija primero un proyecto" });
-    const repo = opts.repo;
-    const read = () => {
-      try {
-        return JSON.stringify(planta(repo));
-      } catch (e) {
-        return JSON.stringify({ error: e instanceof Error ? e.message : String(e) });
-      }
-    };
-    if (url.pathname === "/api/planta") {
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-      return void res.end(read());
-    }
-    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
-    let last = "";
-    const tick = () => {
-      const now = read();
-      if (now !== last) res.write(`data: ${now}\n\n`);
-      else res.write(": ping\n\n");
-      last = now;
-    };
-    tick();
-    const timer = setInterval(tick, 1000);
-    req.on("close", () => clearInterval(timer));
-    return;
-  }
-  // Tablero: tickets y estado de cada tarea de la granja.
-  if (url.pathname.startsWith("/api/tablero")) {
-    if (!opts.repo) return send(res, 400, { error: "elija primero un proyecto" });
-    const repo = opts.repo;
-    const fail = (e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) });
-    if (url.pathname === "/api/tablero" && req.method === "GET") return send(res, 200, board(repo));
-    if (url.pathname === "/api/tablero" && req.method === "POST") {
-      return void readJson(req)
-        .then((b) => {
-          const body = b as { task?: string; roles?: CardRoles; start?: boolean };
-          const card = addCard(repo, body.task ?? "", body.roles);
-          if (body.start) startCard(repo, card.id);
-          return card;
-        })
-        .then((card) => send(res, 200, card), fail);
-    }
-    const id = url.searchParams.get("id") ?? "";
-    const actions: Record<string, () => unknown> = {
-      "/api/tablero/start": () => startCard(repo, id),
-      "/api/tablero/merge": () => mergeCard(repo, id),
-      "/api/tablero/discard": () => (discardCard(repo, id), {}),
-      "/api/tablero/remove": () => (removeCard(repo, id), {}),
-      "/api/tablero/move": () => moveCard(repo, id, url.searchParams.get("to") as Column),
-    };
-    const act = actions[url.pathname];
-    if (act && req.method === "POST") {
-      try {
-        return send(res, 200, act());
-      } catch (e) {
-        return fail(e);
-      }
-    }
-  }
-  if (url.pathname === "/api/granja/run" && req.method === "POST") {
-    if (!opts.repo) return send(res, 400, { error: "abre arnes ui dentro de un repo para usar la granja" });
-    const repo = opts.repo;
-    // Encadenado: un error al validar o lanzar también responde (antes dejaba la petición colgada).
-    return void readJson(req)
-      .then((body) => launchGranja(repo, body as GranjaLaunch))
-      .then(
-        (out) => send(res, 200, out),
-        (e: Error) => send(res, 400, { error: e.message }),
-      );
-  }
+  const ctx: Ctx = {
+    req,
+    res,
+    url,
+    opts,
+    scope: url.searchParams.get("scope") === "global" ? "global" : "repo",
+    param: (name) => url.searchParams.get(name) ?? "",
+    repo: () => {
+      if (!opts.repo) throw new Error("elija primero un proyecto");
+      return opts.repo;
+    },
+  };
+  const route = ROUTES[`${req.method} ${url.pathname}`] ?? reportRoute(url, req.method);
+  if (!route) return send(res, 404, { error: "no existe" });
+  const out = await route(ctx);
+  if (out === SENT) return;
+  if (out instanceof Reply) return send(res, out.status, { error: out.error });
+  send(res, 200, out);
+}
+
+/** GET /api/granja/<id>: informe de una ejecución. */
+function reportRoute(url: URL, method: string | undefined): Route | undefined {
   const m = url.pathname.match(/^\/api\/granja\/([^/]+)$/);
-  if (m && req.method === "GET" && opts.repo) {
-    const md = granjaReport(opts.repo, decodeURIComponent(m[1]!));
-    return md === undefined ? send(res, 404, { error: "informe no encontrado" }) : send(res, 200, { markdown: md });
-  }
-  send(res, 404, { error: "no existe" });
+  if (!m || method !== "GET") return undefined;
+  return ({ repo }) => granjaReport(repo(), decodeURIComponent(m[1]!)) ?? reply(404, "informe no encontrado");
+}
+
+/** Planta en vivo: empuja cada cambio al momento (revisando cada segundo) para que la página no pregunte. */
+function plantaStream({ req, res, repo }: Ctx): typeof SENT {
+  const r = repo();
+  const read = () => {
+    try {
+      return JSON.stringify(planta(r));
+    } catch (e) {
+      return JSON.stringify({ error: httpError(e).error });
+    }
+  };
+  res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
+  let last = "";
+  const tick = () => {
+    const now = read();
+    res.write(now !== last ? `data: ${now}\n\n` : ": ping\n\n");
+    last = now;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
+  req.on("close", () => clearInterval(timer));
+  return SENT;
 }
 
 function repoChoices(opts: Opts): string[] {
