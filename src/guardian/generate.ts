@@ -43,9 +43,9 @@ function record(input, hit, weed) {
     const file = join(dir, (agent + "-" + ev.session).replace(/[^\\w.-]/g, "_") + ".jsonl");
     const line = JSON.stringify(ev) + "\\n";
     let big = false;
-    try { big = statSync(file).size > 512 * 1024; } catch {}
+    try { big = statSync(file).size > 512 * 1024; } catch { /* aún no existe: se crea abajo */ }
     if (big) writeFileSync(file, line); else appendFileSync(file, line);
-  } catch {}
+  } catch { /* anotar la actividad es opcional: nunca debe impedir que el hook decida */ }
 }
 let raw = "";
 process.stdin.setEncoding("utf8");
@@ -135,7 +135,7 @@ export default {
       for (const r of regs) {
         try {
           await (r && r.dispose && r.dispose());
-        } catch {}
+        } catch { /* al cerrar, un plugin que falla no debe impedir soltar los demás */ }
       }
     };
   },

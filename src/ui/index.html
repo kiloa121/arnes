@@ -1624,7 +1624,7 @@ async function refreshBoard() {
   try {
     state.board = await api("/api/tablero");
     if (state.tab === "tablero") render();
-  } catch {}
+  } catch { /* refresco en segundo plano: el siguiente ciclo lo reintenta */ }
 }
 
 async function loadJardin() {

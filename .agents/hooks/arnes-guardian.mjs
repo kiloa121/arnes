@@ -129,6 +129,144 @@ const RULES = [
 const ALLOW = [];
 const WEEDS = [
  {
+  "id": "catch-vacio",
+  "title": "Nada de errores tragados en silencio (catch vacío)",
+  "pattern": "catch\\s*(\\([^)]*\\))?\\s*\\{\\s*\\}|except[^:\\n]*:\\s*pass\\b(?![ \\t]*#)",
+  "globs": [
+   "**/*.ts",
+   "**/*.tsx",
+   "**/*.js",
+   "**/*.jsx",
+   "**/*.mjs",
+   "**/*.cjs",
+   "**/*.cs",
+   "**/*.java",
+   "**/*.kt",
+   "**/*.php",
+   "**/*.py",
+   "**/*.html",
+   "**/*.vue",
+   "**/*.svelte"
+  ],
+  "exclude": [
+   "**/*.md",
+   "test/**",
+   "tests/**",
+   "**/test/**",
+   "**/tests/**",
+   "**/__tests__/**",
+   "**/*.test.*",
+   "**/*.spec.*",
+   "**/*_test.*",
+   "**/*.Tests/**",
+   "**/*Tests/**"
+  ],
+  "fix": "Maneja el error (reintenta, devuelve un resultado de error o regístralo con contexto). Si de verdad debe ignorarse, deja un comentario dentro del bloque con el motivo."
+ },
+ {
+  "id": "eval",
+  "title": "Nada de eval ni de construir código desde texto",
+  "pattern": "(?<![\\w.$])eval\\s*\\(|\\bnew\\s+Function\\s*\\(",
+  "globs": [
+   "**/*.ts",
+   "**/*.tsx",
+   "**/*.js",
+   "**/*.jsx",
+   "**/*.mjs",
+   "**/*.cjs",
+   "**/*.py",
+   "**/*.html",
+   "**/*.vue",
+   "**/*.svelte",
+   "**/*.php"
+  ],
+  "exclude": [
+   "**/*.md",
+   "test/**",
+   "tests/**",
+   "**/test/**",
+   "**/tests/**",
+   "**/__tests__/**",
+   "**/*.test.*",
+   "**/*.spec.*",
+   "**/*_test.*",
+   "**/*.Tests/**",
+   "**/*Tests/**"
+  ],
+  "fix": "Usa una estructura de datos (JSON.parse, un mapa de funciones, un parser) en vez de ejecutar texto como código."
+ },
+ {
+  "id": "secreto-en-codigo",
+  "title": "Nada de claves ni secretos escritos en el código",
+  "pattern": "AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bxox[abposr]-[A-Za-z0-9-]{10,}|\\bsk-[A-Za-z0-9_-]{32,}",
+  "exclude": [
+   "**/*.md",
+   "test/**",
+   "tests/**",
+   "**/test/**",
+   "**/tests/**",
+   "**/__tests__/**",
+   "**/*.test.*",
+   "**/*.spec.*",
+   "**/*_test.*",
+   "**/*.Tests/**",
+   "**/*Tests/**"
+  ],
+  "fix": "Lee el secreto de una variable de entorno o del gestor de secretos (Key Vault, Secrets Manager…) y deja en el repo solo un .env.example sin valores reales."
+ },
+ {
+  "id": "sql-concatenado",
+  "title": "Nada de SQL armado pegando texto",
+  "pattern": "[\"'](?:SELECT\\b[^\"'`\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"'\\n]*[\"']\\s*\\+|(?<![\\w.])`(?:SELECT\\b[^`]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^`]*\\$\\{|(?<!(?:FromSql|ExecuteSql|SqlQuery)\\w*(?:Async)?\\(\\s*)\\$@?\"(?:SELECT\\b[^\"\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"\\n]*\\{|\\bf[\"'](?:SELECT\\b[^\"'\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"'\\n]*\\{",
+  "globs": [
+   "**/*.ts",
+   "**/*.tsx",
+   "**/*.js",
+   "**/*.jsx",
+   "**/*.mjs",
+   "**/*.cjs",
+   "**/*.cs",
+   "**/*.java",
+   "**/*.kt",
+   "**/*.py",
+   "**/*.php",
+   "**/*.go"
+  ],
+  "exclude": [
+   "**/*.md",
+   "test/**",
+   "tests/**",
+   "**/test/**",
+   "**/tests/**",
+   "**/__tests__/**",
+   "**/*.test.*",
+   "**/*.spec.*",
+   "**/*_test.*",
+   "**/*.Tests/**",
+   "**/*Tests/**"
+  ],
+  "fix": "Usa consultas parametrizadas (placeholders ?, @p o $1), el ORM, o una plantilla que parametrice (sql`…` etiquetada, FromSqlInterpolated de EF Core)."
+ },
+ {
+  "id": "tls-desactivado",
+  "title": "Nada de desactivar la verificación de certificados TLS",
+  "pattern": "rejectUnauthorized\\s*:\\s*false|\\bverify\\s*=\\s*False\\b|InsecureSkipVerify\\s*:\\s*true|ServerCertificateCustomValidationCallback[^;\\n]*=>\\s*true|danger_accept_invalid_certs\\(\\s*true|NODE_TLS_REJECT_UNAUTHORIZED\\s*=\\s*[\"']?0",
+  "exclude": [
+   "**/*.md",
+   "test/**",
+   "tests/**",
+   "**/test/**",
+   "**/tests/**",
+   "**/__tests__/**",
+   "**/*.test.*",
+   "**/*.spec.*",
+   "**/*_test.*",
+   "**/*.Tests/**",
+   "**/*Tests/**"
+  ],
+  "fix": "Confía en la CA correcta (añade el certificado raíz o usa el del sistema) en vez de apagar la verificación."
+ },
+ {
   "id": "sin-implementar-js",
   "title": "Nada de funciones que lanzan \"not implemented\"",
   "pattern": "throw\\s+new\\s+Error\\(\\s*['\"`](not implemented|no implementado|todo|pendiente)",
@@ -339,8 +477,9 @@ function globToRegExp(glob) {
 }
 
 function weedApplies(weed, path) {
-  if (!weed.globs || !weed.globs.length) return true;
   const p = String(path).replace(/\\/g, "/");
+  if (weed.exclude && weed.exclude.some((g) => globToRegExp(g).test(p))) return false;
+  if (!weed.globs || !weed.globs.length) return true;
   return weed.globs.some((g) => globToRegExp(g).test(p));
 }
 
@@ -446,9 +585,9 @@ function record(input, hit, weed) {
     const file = join(dir, (agent + "-" + ev.session).replace(/[^\w.-]/g, "_") + ".jsonl");
     const line = JSON.stringify(ev) + "\n";
     let big = false;
-    try { big = statSync(file).size > 512 * 1024; } catch {}
+    try { big = statSync(file).size > 512 * 1024; } catch { /* aún no existe: se crea abajo */ }
     if (big) writeFileSync(file, line); else appendFileSync(file, line);
-  } catch {}
+  } catch { /* anotar la actividad es opcional: nunca debe impedir que el hook decida */ }
 }
 let raw = "";
 process.stdin.setEncoding("utf8");

@@ -1,6 +1,9 @@
 # Perfil de comportamiento: lo heredan base y cualquier repo que quiera el estilo Jarvis.
 version: 1
 
+# El estándar de calidad (diseño, seguridad, datos, pruebas) viaja con el estilo Jarvis.
+extends: [calidad]
+
 # Crear servicios, tareas programadas o arranques automáticos siempre pide confirmación
 # (la regla "Permisos" explica qué y por qué; esto lo refuerza en las IAs que lo soportan).
 permissions:

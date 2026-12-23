@@ -56,6 +56,11 @@ Codex, OpenCode, Cursor, Antigravity y Copilot. TypeScript sobre Node 24 (sin bu
 
 No escribas nada de esto: el guardián bloquea la escritura. Si lo ves en código existente, no lo copies; corrígelo o avísalo.
 
+- **Nada de errores tragados en silencio (catch vacío)** (**/*.ts, **/*.tsx, **/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.cs, **/*.java, **/*.kt, **/*.php, **/*.py, **/*.html, **/*.vue, **/*.svelte): Maneja el error (reintenta, devuelve un resultado de error o regístralo con contexto). Si de verdad debe ignorarse, deja un comentario dentro del bloque con el motivo.
+- **Nada de eval ni de construir código desde texto** (**/*.ts, **/*.tsx, **/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.py, **/*.html, **/*.vue, **/*.svelte, **/*.php): Usa una estructura de datos (JSON.parse, un mapa de funciones, un parser) en vez de ejecutar texto como código.
+- **Nada de claves ni secretos escritos en el código**: Lee el secreto de una variable de entorno o del gestor de secretos (Key Vault, Secrets Manager…) y deja en el repo solo un .env.example sin valores reales.
+- **Nada de SQL armado pegando texto** (**/*.ts, **/*.tsx, **/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.cs, **/*.java, **/*.kt, **/*.py, **/*.php, **/*.go): Usa consultas parametrizadas (placeholders ?, @p o $1), el ORM, o una plantilla que parametrice (sql`…` etiquetada, FromSqlInterpolated de EF Core).
+- **Nada de desactivar la verificación de certificados TLS**: Confía en la CA correcta (añade el certificado raíz o usa el del sistema) en vez de apagar la verificación.
 - **Nada de funciones que lanzan "not implemented"** (**/*.ts, **/*.tsx, **/*.js, **/*.mjs): Implementa la función completa. Si falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco.
 - **Nada de métodos sin implementar (NotImplementedException)** (**/*.cs): Implementa el método completo. Si de verdad falta una decisión o un recurso, pregunta al usuario antes de dejar el hueco.
 - **Nada de confirm/alert/prompt del navegador en la interfaz** (src/ui/**): Usa ask({ title, body, ok, danger }) para confirmar y flash(texto) para avisar.
