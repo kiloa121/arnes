@@ -138,6 +138,13 @@ El perfil `base` (lo hereda todo `arnes init`) trae:
   necesario y siguen buenas prácticas: no duplicar, cambios mínimos y verificar antes de decir "listo".
   Ante una falla diagnostican: reproducen, buscan la causa raíz con evidencia, arreglan lo mínimo con un
   test de regresión y explican la causa en una línea.
+- **`calidad`** (lo hereda `jarvis`): el estándar para cualquier lenguaje, framework o base de datos.
+  Reglas cortas siempre activas (reutilización, diseño por capas, errores, seguridad, datos, pruebas),
+  tres skills a demanda (`buenas-practicas`, que detecta la tecnología del repo; `seguridad`, OWASP en
+  llano; `proyecto-nuevo`, la base de todo proyecto) y cinco malas hierbas que el guardián bloquea al
+  escribir: secretos en el código, `catch` vacío sin motivo, `eval`, SQL armado con texto y TLS
+  desactivado. La granja lo exige: el implementador se autorrevisa, el revisor revisa diseño, seguridad,
+  duplicación y datos, y una auditoría de dependencias le informa (`audit = false` en `granja.toml` la apaga).
 - [obra/superpowers](https://github.com/obra/superpowers): metodología base (brainstorming, planes, TDD, debugging, review…)
 - [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills): React/Next.js, diseño web, despliegue en Vercel
 
