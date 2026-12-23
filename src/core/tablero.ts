@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { granjaDir, granjaLotes, granjaRuns, launchGranja, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
+import { granjaDir, granjaLotes, granjaRuns, launchGranja, ROLE, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
 
 export type Column = "porHacer" | "enMarcha" | "qa" | "revisar" | "bloqueada" | "hecha";
 
@@ -161,7 +161,7 @@ export function addCard(repo: string, task: string, roles?: CardRoles): Card {
 
 function cleanRoles(r: CardRoles | undefined): CardRoles | undefined {
   if (!r) return undefined;
-  const ok = (v: unknown) => (typeof v === "string" && /^[\w.-]*(:[\w./-]+)?$/.test(v) ? v : undefined);
+  const ok = (v: unknown) => (typeof v === "string" && (v === "" || ROLE.test(v)) ? v : undefined);
   return { implementa: ok(r.implementa) || undefined, qa: ok(r.qa), revisa: ok(r.revisa) };
 }
 

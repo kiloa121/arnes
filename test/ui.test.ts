@@ -35,6 +35,7 @@ test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   writeFileSync(join(root, ".git/granja/lotes/1/tarea-2.txt"), "B");
 
   const o = overview("repo", root);
+  assert.equal(o.moves["revisar>hecha"], "unir", "la página recibe las reglas de arrastre del servidor");
   assert.deepEqual(o.targets, ["claude", "opencode"]);
   assert.ok(o.items.some((i) => i.kind === "skill" && i.id === "saludo" && i.layer === "repo"));
   assert.ok(o.items.some((i) => i.kind === "rule" && i.id === "estilo" && i.tokens > 0));

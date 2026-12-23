@@ -108,11 +108,19 @@ export interface GranjaLaunch {
 }
 
 /** Busca un ejecutable en el PATH (y en dirs extra) sin lanzar procesos. */
-function findOnPath(name: string, extra: string[] = []): string | undefined {
+export function findOnPath(name: string, extra: string[] = []): string | undefined {
   const win = process.platform === "win32";
   const exts = win ? [".exe", ".cmd", ".bat"] : [""];
   const dirs = [...(process.env.PATH ?? "").split(win ? ";" : ":").filter(Boolean), ...extra];
   return dirs.flatMap((d) => exts.map((e) => join(d, name + e))).find((p) => existsSync(p));
+}
+
+/** Rol de la granja: agente[:modelo]. */
+export const ROLE = /^[\w.-]+(:[\w./-]+)?$/;
+
+/** Carpetas de trabajo de la granja: `$GRANJA_HOME/worktrees` o `~/.granja/worktrees` (como granja/src/pipeline.rs). */
+export function granjaWorktrees(): string {
+  return process.env.GRANJA_HOME ? join(process.env.GRANJA_HOME, "worktrees") : join(homedir(), ".granja", "worktrees");
 }
 
 /** Ejecutable de la granja: en el PATH o donde lo deja `cargo install`. */
@@ -120,8 +128,8 @@ export function granjaBin(): string | undefined {
   return findOnPath("granja", [join(homedir(), ".cargo", "bin")]);
 }
 
-/** IAs que la granja sabe usar (nombre → comando, como en granja/src/config.rs). */
-const GRANJA_AGENTS: [string, string][] = [["claude", "claude"], ["codex", "codex"], ["opencode", "opencode"], ["cursor", "cursor-agent"], ["copilot", "copilot"]];
+/** IAs que la granja sabe usar (nombre → comando). test/contrato-granja.test.ts lo compara con granja/src/config.rs. */
+export const GRANJA_AGENTS: [string, string][] = [["claude", "claude"], ["codex", "codex"], ["opencode", "opencode"], ["cursor", "cursor-agent"], ["copilot", "copilot"]];
 
 /** Las que están instaladas en esta máquina (para el desplegable de la interfaz). */
 export function installedAgents(): string[] {
@@ -132,11 +140,10 @@ export function installedAgents(): string[] {
 export function granjaArgs(repo: string, l: GranjaLaunch): string[] {
   const tareas = (Array.isArray(l.tareas) ? l.tareas : []).map((t) => String(t).trim()).filter(Boolean);
   if (!tareas.length) throw new Error("escribe al menos una tarea");
-  const role = /^[\w.-]+(:[\w./-]+)?$/;
   const args = ["-C", repo, "paralelo", ...tareas];
   for (const [flag, v] of [["--implementa", l.implementa], ["--qa", l.qa], ["--revisa", l.revisa]] as const) {
     if (!v?.trim()) continue;
-    if (!role.test(v.trim())) throw new Error(`rol inválido: ${v} (formato agente[:modelo])`);
+    if (!ROLE.test(v.trim())) throw new Error(`rol inválido: ${v} (formato agente[:modelo])`);
     args.push(flag, v.trim());
   }
   if (l.sinQa) args.push("--sin-qa");

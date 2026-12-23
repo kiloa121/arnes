@@ -12,6 +12,7 @@ import type { FidelityNote } from "../core/types.ts";
 import { apply as applyChanges, type PlannedChange } from "../core/writer.ts";
 import { arnesHome, findRepoRoot, loadHarness } from "../core/loader.ts";
 import { gardenAreas, scanWeeds, type WeedHit } from "../core/jardin.ts";
+import { MOVES } from "../core/tablero.ts";
 import { granjaDefaults, granjaLotes, granjaRuns, installedAgents, type GranjaRun, type LoteTask } from "../core/granja.ts";
 
 export type Scope = "repo" | "global";
@@ -42,6 +43,8 @@ export interface Overview {
   lotes: LoteTask[];
   /** IAs instaladas que la granja puede usar (desplegable de Tareas). */
   ias: string[];
+  /** Arrastres válidos del tablero (origen>destino → acción); la página no los repite. */
+  moves: Record<string, string>;
   /** Malas hierbas activas (las IAs las conocen y no pueden escribirlas). */
   weeds: number;
   /** Roles por defecto de la granja (para preseleccionar en Tareas). */
@@ -86,6 +89,7 @@ export function overview(scope: Scope, repo?: string): Overview {
     granja: scope === "repo" ? granjaRuns(h.root) : [],
     lotes: scope === "repo" ? granjaLotes(h.root) : [],
     ias: scope === "repo" ? installedAgents() : [],
+    moves: MOVES,
     weeds: h.weeds.length,
     roles: scope === "repo" ? granjaDefaults(h.root) : {},
   };

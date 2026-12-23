@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ import { addFromSource, listSource, readSources, updateSources, type AddResult }
 import { rememberRepo } from "../core/repos.ts";
 import { initRepo } from "../core/init.ts";
 import { newWeedHits, scanWeeds, weedTask } from "../core/jardin.ts";
-import { granjaBin } from "../core/granja.ts";
+import { findOnPath, granjaBin } from "../core/granja.ts";
 import { startUi } from "../ui/server.ts";
 
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), "../../templates");
@@ -309,7 +309,7 @@ function main(argv: string[]): number {
       if (sub === "init") {
         if (existsSync(cfg)) throw new HarnessError(`${cfg} ya existe`);
         const installed = Object.values(ADAPTERS)
-          .filter((a) => a.binaries.some((b) => which(b)))
+          .filter((a) => a.binaries.some((b) => findOnPath(b)))
           .map((a) => a.id);
         const targets = only.length ? only : installed.length ? installed : ["claude"];
         const profiles = values.profile?.length ? values.profile : values.base && findProfile("base") ? ["base"] : [];
@@ -413,7 +413,7 @@ function main(argv: string[]): number {
       let problems = 0;
       console.log(c.bold("Agentes instalados"));
       for (const a of Object.values(ADAPTERS)) {
-        const found = a.binaries.map(which).find(Boolean);
+        const found = a.binaries.map((b) => findOnPath(b)).find(Boolean);
         console.log(`  ${found ? c.green("✓") : c.dim("·")} ${a.name.padEnd(20)} ${c.dim(found ?? "no encontrado")}`);
       }
       if (existsSync(join(arnesHome(), "arnes.yaml"))) {
@@ -628,16 +628,6 @@ function openBrowser(url: string): void {
   spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
 
-function which(bin: string): string | undefined {
-  try {
-    const cmd = process.platform === "win32" ? "where" : "which";
-    return execFileSync(cmd, [bin], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
-      .split(/\r?\n/)[0]
-      ?.trim();
-  } catch {
-    return undefined;
-  }
-}
 
 try {
   process.exitCode = main(process.argv.slice(2));

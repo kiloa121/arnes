@@ -7,7 +7,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { installedAgents } from "../core/granja.ts";
+import { granjaWorktrees, installedAgents } from "../core/granja.ts";
 import { board } from "../core/tablero.ts";
 
 /** Tipo de trabajo: decide sala, forma y color en la interfaz. */
@@ -304,7 +304,7 @@ export function sessions(repo: string, now = Date.now()): { here: Actor[]; elsew
   const elsewhere: { cwd: string; agent: string }[] = [];
   if (!existsSync(dir)) return { here, elsewhere };
   // Lo que corre la granja ya sale como su tarea: no se duplica.
-  const worktrees = norm(process.env.GRANJA_HOME ? join(process.env.GRANJA_HOME, "worktrees") : join(homedir(), ".granja", "worktrees"));
+  const worktrees = norm(granjaWorktrees());
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
     const file = join(dir, f);
     const mtime = statSync(file).mtimeMs;
