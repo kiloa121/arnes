@@ -79,6 +79,7 @@ pub fn lanzar(
     tareas: &[String],
     tickets: &[String],
     extra: &[String],
+    desde: Option<&str>,
     orca: Option<&Path>,
 ) -> Result<Vec<Tarea>> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
@@ -100,11 +101,14 @@ pub fn lanzar(
         args.extend(["--tarea-archivo".into(), archivo.display().to_string()]);
         args.extend(["--resultado".into(), resultado.display().to_string()]);
         args.extend(extra.iter().cloned());
+        if let (Some(d), None) = (desde, orca) {
+            args.extend(["--desde".into(), d.to_string()]);
+        }
 
         let (vigilancia, donde) = match orca {
             Some(orca) => {
                 // La carpeta se crea antes para que la terminal de la IA viva dentro de ella en Orca.
-                let p = pipeline::prepare(repo, texto)?;
+                let p = pipeline::prepare(repo, texto, desde)?;
                 args.extend(["--en".into(), p.worktree.display().to_string()]);
                 let line = std::iter::once(exe.display().to_string())
                     .chain(args.iter().cloned())

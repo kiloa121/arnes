@@ -46,6 +46,9 @@ enum Cmd {
         /// Trabajar en una carpeta ya preparada por `paralelo` (para que Orca la muestre desde el principio)
         #[arg(long, hide = true)]
         en: Option<PathBuf>,
+        /// Partir de una rama de la granja en vez del HEAD (corregir una entrega rechazada)
+        #[arg(long)]
+        desde: Option<String>,
     },
     /// Varias tareas a la vez, cada una en su rama; con Orca, cada una en una terminal visible
     Paralelo {
@@ -60,6 +63,9 @@ enum Cmd {
         /// Id del ticket de cada tarea, en orden (lo usa el tablero de arnes para enlazarlas sin depender del texto)
         #[arg(long = "ticket")]
         tickets: Vec<String>,
+        /// Partir de una rama de la granja en vez del HEAD (corregir una entrega rechazada)
+        #[arg(long)]
+        desde: Option<String>,
     },
     /// Lista las ejecuciones anteriores de este repo
     List,
@@ -157,7 +163,7 @@ fn real_main() -> Result<()> {
     match cli.cmd {
         Cmd::Init { force } => init(&repo, force),
         Cmd::Doctor => doctor(&repo),
-        Cmd::Run { tarea, roles, tarea_archivo, resultado, en } => {
+        Cmd::Run { tarea, roles, tarea_archivo, resultado, en, desde } => {
             let task = match &tarea_archivo {
                 Some(f) => std::fs::read_to_string(f).with_context(|| format!("no se pudo leer {}", f.display()))?,
                 None => tarea.join(" "),
@@ -166,7 +172,7 @@ fn real_main() -> Result<()> {
                 let (roles, max_attempts) = roles.resolve(&cfg);
                 // Junto al resultado, el paso en curso (lo lee el tablero de la interfaz).
                 let estado = resultado.as_ref().map(|f| f.with_extension("estado"));
-                run(&repo, &cfg, RunOptions { task, roles, max_attempts, worktree: en }, estado)
+                run(&repo, &cfg, RunOptions { task, roles, max_attempts, worktree: en, from: desde }, estado)
             });
             if let Some(f) = resultado {
                 let r = match &out {
@@ -180,7 +186,9 @@ fn real_main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Paralelo { tareas, roles, sin_orca, tickets } => paralelo(&repo, &tareas, &tickets, &roles, sin_orca),
+        Cmd::Paralelo { tareas, roles, sin_orca, tickets, desde } => {
+            paralelo(&repo, &tareas, &tickets, &roles, desde.as_deref(), sin_orca)
+        }
         Cmd::List => list(&repo),
         Cmd::Informe { id } => informe(&repo, id),
         Cmd::Descartar { id } => descartar(&repo, &id),
@@ -327,7 +335,14 @@ fn run(repo: &Path, cfg: &Config, opts: RunOptions, estado: Option<PathBuf>) -> 
     Ok(out)
 }
 
-fn paralelo(repo: &Path, tareas: &[String], tickets: &[String], roles: &RoleArgs, sin_orca: bool) -> Result<()> {
+fn paralelo(
+    repo: &Path,
+    tareas: &[String],
+    tickets: &[String],
+    roles: &RoleArgs,
+    desde: Option<&str>,
+    sin_orca: bool,
+) -> Result<()> {
     if let Some(t) =
         tickets.iter().find(|t| t.is_empty() || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
     {
@@ -338,10 +353,10 @@ fn paralelo(repo: &Path, tareas: &[String], tickets: &[String], roles: &RoleArgs
     print_roles(&r);
     let orca = if sin_orca { None } else { lote::orca() };
     let exe = std::env::current_exe()?;
-    let mut lanzadas = match lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), orca.as_deref()) {
+    let mut lanzadas = match lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), desde, orca.as_deref()) {
         Err(e) if orca.is_some() => {
             println!("{Y}! no se pudo usar Orca ({e:#}); sigo con procesos en segundo plano{X}");
-            lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), None)?
+            lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), desde, None)?
         }
         other => other?,
     };

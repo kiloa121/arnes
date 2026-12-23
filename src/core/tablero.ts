@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import { z } from "zod";
 import { granjaDir, granjaLotes, granjaRuns, launchGranja, ROLE, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
+import { addRejectionRule } from "./rechazos.ts";
 
 export const COLUMNS = ["porHacer", "enMarcha", "qa", "revisar", "bloqueada", "hecha"] as const;
 export type Column = (typeof COLUMNS)[number];
@@ -27,6 +28,20 @@ export interface CardRoles {
 
 const RolesSchema = z.object({ implementa: z.string().optional(), qa: z.string().optional(), revisa: z.string().optional() });
 
+/** Partes que el usuario revisa de una entrega. */
+export const REVIEW_PARTS = { funciona: "Funciona (el flujo)", diseno: "Diseño (cómo se ve)", codigo: "Código" } as const;
+type ReviewPart = keyof typeof REVIEW_PARTS;
+
+const ReviewSchema = z.object({
+  at: z.string(),
+  verdict: z.enum(["acepto", "rechazo"]),
+  parts: z.array(z.string()).default([]),
+  comment: z.string().default(""),
+  runId: z.string().optional(),
+  global: z.boolean().optional(),
+});
+export type Review = z.infer<typeof ReviewSchema>;
+
 const StoredCardSchema = z.object({
   id: z.string(),
   task: z.string(),
@@ -39,6 +54,8 @@ const StoredCardSchema = z.object({
   /** Lote enlazado por texto (tableros anteriores a los tickets por id). */
   lote: z.string().optional(),
   state: z.enum(["hecha", "descartada"]).optional(),
+  /** Revisiones del usuario (aceptar o rechazar por partes), en orden. */
+  reviews: z.array(ReviewSchema).optional(),
 });
 
 const StoreSchema = z.object({
@@ -69,6 +86,7 @@ export interface Card {
   /** Cuándo se creó y cuándo se lanzó por última vez (ISO); solo los tickets propios. */
   created?: string;
   started?: string;
+  reviews?: Review[];
   /** Tarjeta sin ticket propio (vino de la CLI o del jardín). */
   external?: boolean;
   /** Mientras corre: quién hace el paso y su log en vivo (lo lee la planta). */
@@ -142,7 +160,7 @@ export function board(repo: string): Card[] {
     const t = c.started ? loteOf(c, lotes, taken) : undefined;
     if (t) taken.add(t);
     const column: Column = c.state === "hecha" ? "hecha" : !c.started ? "porHacer" : columnOf(t);
-    cards.push(withRun({ id: c.id, task: c.task, dev: c.dev ?? devName(c.task), created: c.created, started: c.started, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
+    cards.push(withRun({ id: c.id, task: c.task, dev: c.dev ?? devName(c.task), created: c.created, started: c.started, reviews: c.reviews, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
   }
 
   // Intentos anteriores de un ticket propio no son tarjetas aparte.
@@ -193,12 +211,14 @@ function findCard(store: Store, id: string): StoredCard {
   return c;
 }
 
-/** Lanza la granja con el ticket y lo marca como lanzado (en el store que se está editando). */
-function launch(repo: string, c: StoredCard): void {
+/** Lanza la granja con el ticket y lo marca como lanzado (en el store que se está editando).
+ *  `fix`: corrección pedida por el usuario, que parte de la rama ya entregada. */
+function launch(repo: string, c: StoredCard, fix?: { task: string; desde: string }, run = launchGranja): void {
   const r = c.roles ?? {};
-  launchGranja(repo, {
-    tareas: [c.task],
+  run(repo, {
+    tareas: [fix?.task ?? c.task],
     tickets: [c.id],
+    desde: fix?.desde,
     implementa: r.implementa,
     qa: r.qa || undefined,
     revisa: r.revisa || undefined,
@@ -254,6 +274,53 @@ export function mergeCard(repo: string, id: string): { merged: string } {
   mark(repo, id, "hecha", run.id);
   runGranja(repo, ["descartar", run.id]); // ya está unida: se limpia la carpeta de trabajo y la rama
   return { merged: run.branch };
+}
+
+export interface ReviewInput {
+  verdict: "acepto" | "rechazo";
+  parts?: string[];
+  comment?: string;
+  /** Guardar el motivo como regla para todos los proyectos. */
+  global?: boolean;
+}
+
+/** Revisión del usuario sobre una entrega terminada. Aceptar la une a su código; rechazar la relanza
+ *  sobre la misma rama solo para corregir lo señalado (y, si lo pide, el motivo queda como regla global). */
+export function reviewCard(repo: string, id: string, input: ReviewInput, deps: { launch?: typeof launchGranja; rule?: typeof addRejectionRule } = {}): { merged?: string; relaunched?: true; rule?: string } {
+  const card = board(repo).find((c) => c.id === id);
+  if (!card || card.external) throw new Error("esa tarea no es del tablero");
+  if (!card.runId || !card.branch || (card.column !== "revisar" && card.column !== "bloqueada")) throw new Error("solo se revisa una tarea terminada");
+  const at = new Date().toISOString();
+  const record = (r: Review) => update(repo, (s) => {
+    const c = findCard(s, id);
+    c.reviews = [...(c.reviews ?? []), r];
+    return c;
+  });
+  if (input?.verdict === "acepto") {
+    const out = mergeCard(repo, id);
+    record({ at, verdict: "acepto", parts: [], comment: String(input.comment ?? "").trim().slice(0, 4000), runId: card.runId });
+    return out;
+  }
+  if (input?.verdict !== "rechazo") throw new Error("¿acepta o rechaza?");
+  const comment = String(input.comment ?? "").trim();
+  const parts = [...new Set(input.parts ?? [])].filter((p): p is ReviewPart => Object.hasOwn(REVIEW_PARTS, p));
+  if (!parts.length) throw new Error("marque qué parte está mal");
+  if (comment.length < 3) throw new Error("escriba qué está mal y por qué");
+  if (comment.length > 4000) throw new Error("el comentario es demasiado largo (máx. 4000 caracteres)");
+  const labels = parts.map((p) => REVIEW_PARTS[p]);
+  const task = `${card.task}
+
+--- Corrección pedida por el usuario ---
+La entrega anterior (rama ${card.branch}) ya está en esta carpeta. El usuario la revisó y rechazó: ${labels.join(", ")}.
+Lo que dijo: ${comment}
+Corrige solo eso; lo demás ya estaba bien, no lo rehagas.`;
+  update(repo, (s) => {
+    const c = findCard(s, id);
+    c.reviews = [...(c.reviews ?? []), { at, verdict: "rechazo", parts, comment, runId: card.runId, global: Boolean(input.global) }];
+    launch(repo, c, { task, desde: card.branch! }, deps.launch);
+  });
+  const rule = input.global ? (deps.rule ?? addRejectionRule)(comment, labels) : undefined;
+  return { relaunched: true, rule };
 }
 
 /** Descarta la tarea: se borra su rama de la granja y desaparece del tablero. */

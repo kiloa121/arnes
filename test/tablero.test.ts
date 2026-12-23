@@ -3,7 +3,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addCard, board, discardCard, mergeCard, moveCard, removeCard } from "../src/core/tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, removeCard, reviewCard } from "../src/core/tablero.ts";
+import { addRejectionRule } from "../src/core/rechazos.ts";
+import type { GranjaLaunch } from "../src/core/granja.ts";
 import { fixture } from "./helpers.ts";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -147,4 +149,82 @@ test("tablero: cada tarea pertenece a un desarrollo; sin nombre, el de su primer
     ["Exportar a Excel", "Exportar a Excel"],
   ]);
   assert.throws(() => addCard(root, "x", undefined, "a".repeat(121)), /desarrollo/);
+});
+
+/** Un ticket propio que la granja terminó y aprobó en la rama granja/<run>. */
+function delivered(root: string, run: string): string {
+  const card = addCard(root, "Botón de exportar\nEn la lista de inspecciones");
+  markStarted(root);
+  git(root, "checkout", "-qb", `granja/${run}`);
+  writeFileSync(join(root, "boton.txt"), "v1\n");
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "granja: botón");
+  git(root, "checkout", "-q", "main");
+  mkdirSync(join(root, `.git/granja/${run}`), { recursive: true });
+  writeFileSync(join(root, `.git/granja/${run}/run.json`), JSON.stringify({ id: run, task: "x", branch: `granja/${run}`, approved: true, reason: "", attempts: 1, steps: [] }));
+  const lote = join(root, ".git/granja/lotes/1700000001");
+  mkdirSync(lote, { recursive: true });
+  writeFileSync(join(lote, "tarea-1.txt"), "Botón de exportar");
+  writeFileSync(join(lote, "ticket-1.txt"), card.id);
+  writeFileSync(join(lote, "resultado-1.json"), JSON.stringify({ id: run, approved: true, reason: "" }));
+  return card.id;
+}
+
+test("revisión: rechazar por partes relanza sobre la misma rama con el comentario; aceptar la une", () => {
+  const root = repo();
+  const id = delivered(root, "r9");
+  const launched: GranjaLaunch[] = [];
+  const rules: string[] = [];
+  const deps = { launch: (_r: string, l: GranjaLaunch) => (launched.push(l), { tareas: 1, log: "" }), rule: (c: string, p: string[]) => (rules.push(`${p.join("+")}: ${c}`), "rechazos.md") };
+
+  assert.throws(() => reviewCard(root, id, { verdict: "rechazo", parts: [], comment: "feo" }, deps), /qué parte/);
+  assert.throws(() => reviewCard(root, id, { verdict: "rechazo", parts: ["diseno"], comment: " " }, deps), /qué está mal/);
+  assert.throws(() => reviewCard(root, id, { verdict: "rechazo", parts: ["inventada"], comment: "x x x" }, deps), /qué parte/);
+  assert.equal(launched.length, 0, "un rechazo inválido no relanza nada");
+
+  const r = reviewCard(root, id, { verdict: "rechazo", parts: ["diseno", "diseno"], comment: "El botón queda pegado al borde", global: true }, deps);
+  assert.deepEqual(r, { relaunched: true, rule: "rechazos.md" });
+  assert.equal(launched[0]!.desde, "granja/r9", "corrige sobre lo entregado, no desde cero");
+  assert.deepEqual(launched[0]!.tickets, [id]);
+  assert.match(launched[0]!.tareas[0]!, /^Botón de exportar\nEn la lista de inspecciones\n\n--- Corrección pedida por el usuario ---[\s\S]*Diseño \(cómo se ve\)[\s\S]*El botón queda pegado al borde[\s\S]*Corrige solo eso/);
+  assert.deepEqual(rules, ["Diseño (cómo se ve): El botón queda pegado al borde"]);
+  const [card] = board(root);
+  assert.deepEqual(card!.reviews!.map((x) => [x.verdict, x.parts, x.runId]), [["rechazo", ["diseno"], "r9"]]);
+  assert.equal(card!.task, "Botón de exportar\nEn la lista de inspecciones", "el ticket no se ensucia con la corrección");
+
+  // La corrección terminó bien en otra rama (que ya contiene la anterior): aceptar la une.
+  git(root, "checkout", "-qb", "granja/r10", "granja/r9");
+  writeFileSync(join(root, "boton.txt"), "v2\n");
+  git(root, "commit", "-qam", "granja: margen");
+  git(root, "checkout", "-q", "main");
+  mkdirSync(join(root, ".git/granja/r10"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/r10/run.json"), JSON.stringify({ id: "r10", task: "x", branch: "granja/r10", approved: true, reason: "", attempts: 1, steps: [] }));
+  const lote = join(root, ".git/granja/lotes/1700000002");
+  mkdirSync(lote, { recursive: true });
+  writeFileSync(join(lote, "tarea-1.txt"), "corrección");
+  writeFileSync(join(lote, "ticket-1.txt"), id);
+  writeFileSync(join(lote, "resultado-1.json"), JSON.stringify({ id: "r10", approved: true, reason: "" }));
+  assert.equal(board(root)[0]!.runId, "r10", "la tarjeta muestra la corrección, no la entrega rechazada");
+  assert.deepEqual(reviewCard(root, id, { verdict: "acepto" }, deps), { merged: "granja/r10" });
+  assert.equal(readFileSync(join(root, "boton.txt"), "utf8").trim(), "v2");
+  assert.deepEqual(board(root)[0]!.reviews!.map((x) => x.verdict), ["rechazo", "acepto"]);
+  assert.throws(() => reviewCard(root, id, { verdict: "acepto" }, deps), /terminada/, "ya hecha: no se revisa otra vez");
+});
+
+test("rechazos globales: se acumulan en ~/.arnes/rules/rechazos.md como regla raíz", () => {
+  const home = fixture({});
+  const before = process.env.ARNES_HOME;
+  process.env.ARNES_HOME = home;
+  try {
+    const file = addRejectionRule("  El botón\nqueda pegado  ", ["Diseño (cómo se ve)"], new Date("2026-12-23T10:00:00Z"));
+    addRejectionRule("Falta el mensaje de error", [], new Date("2026-12-24T10:00:00Z"));
+    const text = readFileSync(file, "utf8");
+    assert.equal(file, join(home, "rules", "rechazos.md"));
+    assert.match(text, /^---\ndescription: .+\nroot: true\n---\n/);
+    assert.match(text, /- \(2026-12-23, Diseño \(cómo se ve\)\) El botón queda pegado\n- \(2026-12-24\) Falta el mensaje de error\n$/);
+    assert.throws(() => addRejectionRule("   ", []), /motivo/);
+  } finally {
+    if (before === undefined) delete process.env.ARNES_HOME;
+    else process.env.ARNES_HOME = before;
+  }
 });

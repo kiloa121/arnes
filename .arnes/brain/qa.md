@@ -21,3 +21,7 @@ R: respuesta. — usuario, AAAA-MM-DD
   DevOps, agrupada por desarrollo, y con el aire de Linear: al abrir una tarea la lista queda a la izquierda y la tarea
   a la derecha (título, descripción, Funciona, Diseño, Actividad y Código; propiedades en una columna aparte), con
   ↑↓/j/k y Esc. Lo que espera al usuario va arriba; lo hecho, al fondo.
+- **2026-12-23 — ¿Cómo revisa el usuario una entrega?** Al abrir la tarea, todo baja como un documento (cómo va, lo
+  que probó el QA, cómo se ve, lo que hizo la granja) y al final "Su revisión": aceptar une la rama; rechazar pide
+  qué parte (Funciona, Diseño, Código) y un comentario, y la granja corrige solo eso partiendo de la misma rama
+  (`granja --desde`). Si lo marca, el comentario queda como regla global en `~/.arnes/rules/rechazos.md`.

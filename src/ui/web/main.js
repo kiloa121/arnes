@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, toggleDev } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, submitReview, toggleDev, toggleReviewPart } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -240,6 +240,8 @@ const CLICK = {
   row: (t) => selectTask(t.dataset.row),
   unselect: () => selectTask(null),
   step: (t) => stepTask(Number(t.dataset.step)),
+  rvpart: (t) => toggleReviewPart(t),
+  review: (t) => submitReview(t.dataset.review, t.closest("[data-id]").dataset.id, t),
   dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
   hidedone: () => { state.hideDone = !state.hideDone; render(); },
   act: (t) => act(t.dataset.act, t.closest("[data-id]").dataset.id, t),
@@ -321,10 +323,12 @@ document.addEventListener("click", async (e) => {
   load();
 })();
 
-// Lo escrito en el formulario se guarda en el estado: si se cierra el diálogo, no se pierde.
+// Lo escrito se guarda en el estado al teclear: cerrar el diálogo o un refresco del tablero no lo borra.
 document.addEventListener("input", (e) => {
-  const k = e.target.dataset?.form;
-  if (k) state.form[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  const { form, rv } = e.target.dataset ?? {};
+  const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (form) state.form[form] = v;
+  if (rv && state.rv) state.rv[rv] = v;
 });
 document.addEventListener("keydown", (e) => {
   if (state.tab !== "tablero" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;

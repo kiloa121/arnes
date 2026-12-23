@@ -244,6 +244,8 @@ pub struct RunOptions {
     pub max_attempts: u32,
     /// Carpeta de trabajo ya creada con [`prepare`] (la usa `paralelo` para abrirla en Orca antes de empezar).
     pub worktree: Option<PathBuf>,
+    /// Rama de la granja de la que partir (un rechazo del usuario corrige sobre lo ya hecho, no desde cero).
+    pub from: Option<String>,
 }
 
 /// Carpeta de trabajo aislada de una ejecución.
@@ -254,12 +256,18 @@ pub struct Prepared {
     pub worktree: PathBuf,
 }
 
-/// Crea la rama `granja/<id>` y su carpeta de trabajo, partiendo del HEAD del repo.
-pub fn prepare(repo: &Path, task: &str) -> Result<Prepared> {
+/// Crea la rama `granja/<id>` y su carpeta de trabajo, partiendo del HEAD del repo o de otra rama de la granja
+/// (`from`: al rechazar una entrega se corrige sobre ella; la revisión ve solo la corrección).
+pub fn prepare(repo: &Path, task: &str, from: Option<&str>) -> Result<Prepared> {
     let repo_name = repo.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "repo".into());
     let id = format!("{}-{}", now_id(), slug(task));
     let branch = format!("granja/{id}");
-    let base = git::head(repo)?;
+    let base = match from {
+        Some(b) if b.starts_with("granja/") => git::git(repo, &["rev-parse", "--verify", &format!("{b}^{{commit}}")])
+            .with_context(|| format!("no existe la rama {b} de la que partir"))?,
+        Some(b) => bail!("solo se puede partir de una rama de la granja (granja/…), no de {b}"),
+        None => git::head(repo)?,
+    };
     let worktree = worktrees_dir().join(&repo_name).join(&id);
     git::worktree_add(repo, &worktree, &branch, &base)?;
     Ok(Prepared { id, branch, base, worktree })
@@ -309,7 +317,7 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
 
     let Prepared { id, branch, base, worktree } = match &opts.worktree {
         Some(w) => adopt(repo, w)?,
-        None => prepare(repo, &opts.task)?,
+        None => prepare(repo, &opts.task, opts.from.as_deref())?,
     };
     let dir = reports_dir(repo)?.join(&id);
     std::fs::create_dir_all(&dir)?;

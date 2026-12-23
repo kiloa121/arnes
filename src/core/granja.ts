@@ -180,6 +180,8 @@ export interface GranjaLaunch {
   intentos?: number;
   /** Ticket del tablero de cada tarea (mismo orden que `tareas`). */
   tickets?: string[];
+  /** Rama de la granja de la que partir (corregir una entrega rechazada). */
+  desde?: string;
 }
 
 /** Busca un ejecutable en el PATH (y en dirs extra) sin lanzar procesos. */
@@ -227,6 +229,10 @@ export function granjaArgs(repo: string, l: GranjaLaunch): string[] {
   for (const t of l.tickets ?? []) {
     if (!/^[\w-]+$/.test(t)) throw new Error(`ticket inválido: ${t}`);
     args.push("--ticket", t);
+  }
+  if (l.desde) {
+    if (!/^granja\/[\w.-]+$/.test(l.desde)) throw new Error(`rama inválida para corregir: ${l.desde}`);
+    args.push("--desde", l.desde);
   }
   return args;
 }

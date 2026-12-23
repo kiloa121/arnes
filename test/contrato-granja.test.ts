@@ -35,3 +35,10 @@ test("contrato granja: archivos del lote y carpeta de worktrees", () => {
     else process.env.GRANJA_HOME = prev;
   }
 });
+
+test("contrato granja: las opciones que arma granjaArgs existen en `granja paralelo`", () => {
+  const main = rust("main.rs");
+  const block = main.slice(main.indexOf("Paralelo {"), main.indexOf("/// Lista las ejecuciones"));
+  for (const field of ["tickets: Vec<String>", "desde: Option<String>", "sin_orca: bool"]) assert.ok(block.includes(field), `Paralelo ya no acepta ${field}`);
+  assert.ok(main.includes("struct RoleArgs") && /implementa: Option<String>[\s\S]*sin_revision: bool/.test(main), "cambiaron los roles de la CLI");
+});

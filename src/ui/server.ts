@@ -12,7 +12,7 @@ import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
 import { granjaCapture, granjaEvidence, granjaReport, granjaSteps, launchGranja, type GranjaLaunch } from "../core/granja.ts";
 import { arrancar } from "../core/jardin.ts";
-import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, startCard, type CardRoles } from "../core/tablero.ts";
+import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, reviewCard, startCard, type CardRoles, type ReviewInput } from "../core/tablero.ts";
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
 
 const PAGE = fileURLToPath(new URL("./index.html", import.meta.url));
@@ -131,6 +131,7 @@ const ROUTES: Record<string, Route> = {
   "POST /api/tablero/merge": ({ repo, param }) => mergeCard(repo(), param("id")),
   "POST /api/tablero/discard": ({ repo, param }) => (discardCard(repo(), param("id")), {}),
   "POST /api/tablero/remove": ({ repo, param }) => (removeCard(repo(), param("id")), {}),
+  "POST /api/tablero/review": async ({ req, repo, param }) => reviewCard(repo(), param("id"), (await readJson(req)) as ReviewInput),
   "POST /api/tablero/move": ({ repo, param }) => moveCard(repo(), param("id"), parseColumn(param("to"))),
   "POST /api/granja/run": async ({ req, repo }) => {
     const r = repo();

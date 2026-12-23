@@ -93,6 +93,7 @@ function rowHtml(c) {
 
 /** Abre una tarea a la derecha (o la cierra si ya estaba abierta). La evidencia se pide una vez y queda en caché. */
 export function selectTask(id) {
+  if (state.openTask !== id) state.rv = null;
   state.openTask = id || null;
   render();
   window.scrollTo({ top: 0 });
@@ -164,11 +165,12 @@ export async function saveTask(start) {
   } catch (err) { flash(err.message, "err"); }
 }
 
+/** Botones de arriba. Unir va en "Su revisión" (aceptar = unir). */
 function actsHtml(c) {
   return {
     porHacer: `<button class="danger" data-act="remove">Borrar</button><button class="primary" data-act="start">Lanzar ahora</button>`,
-    revisar: `<button class="danger" data-act="discard">Descartar</button><button class="primary" data-act="merge">Unir a mi código</button>`,
-    bloqueada: `<button class="danger" data-act="discard">Descartar</button>${c.external ? "" : '<button class="primary" data-act="start">Reintentar</button>'}`,
+    revisar: `<button class="danger" data-act="discard">Descartar</button>${c.external ? '<button class="primary" data-act="merge">Unir a mi código</button>' : ""}`,
+    bloqueada: `<button class="danger" data-act="discard">Descartar</button>${c.external ? "" : '<button data-act="start">Reintentar desde cero</button>'}`,
   }[c.column] || "";
 }
 
@@ -188,11 +190,11 @@ function propsHtml(c) {
   const col = colOf(c.column);
   const r = { ...state.data.roles, ...(c.roles || {}) };
   const rows = [
-    ["Estado", `${statusIcon(c.column)}<span>${esc(col[1])}${isLive(c) ? ` · ${esc(STEP[c.step] || "arrancando")}` : ""}</span>`],
-    ["Desarrollo", esc(c.dev || LOOSE)],
+    ["Estado", `${statusIcon(c.column)}<span>${esc(col[1])}</span>`],
+    ["Desarrollo", `<span class="ell">${esc(c.dev || LOOSE)}</span>`],
     !c.external && ["Programa", person(r.implementa || state.data.ias[0])],
-    !c.external && ["Prueba (QA)", person(r.qa)],
-    !c.external && ["Revisa", person(r.revisa, "Nadie: bastan los tests")],
+    !c.external && ["QA", person(r.qa)],
+    !c.external && ["Revisa", person(r.revisa, "Nadie")],
     c.branch && ["Rama", `<span class="mono ell" title="${esc(c.branch)}">${esc(c.branch.replace(/^granja\//, ""))}</span>`],
     c.attempts && ["Intentos", String(c.attempts)],
     c.tokens && ["Tokens", c.tokens.toLocaleString("es")],
@@ -203,7 +205,7 @@ function propsHtml(c) {
   return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
 
-/** Etapas del avance, como una barra de progreso: en qué va la tarea o dónde se quedó. */
+/** Etapas del avance: en qué va la tarea o dónde se quedó. */
 const STAGES = [
   ["programar", "Programar", ["setup", "implement"], ["preparar", "implementa"]],
   ["tests", "Tests", ["checks"], ["verifica"]],
@@ -212,14 +214,14 @@ const STAGES = [
   ["usted", "Usted", [], []],
 ];
 
-/** Estado de cada etapa: hecha, falló, en curso, le toca, saltada (sin rol) o pendiente. */
+/** Estado de cada etapa: ok, bad (falló), now (en curso), skip (sin rol) o todo (pendiente). */
 function stageStates(c, steps) {
   const r = { ...state.data.roles, ...(c.roles || {}) };
   const skipped = (id) => !c.external && ((id === "qa" && !r.qa) || (id === "revisar" && !r.revisa));
   if (c.column === "porHacer") return STAGES.map(([id]) => (skipped(id) ? "skip" : "todo"));
   if (isLive(c)) {
-    const at = STAGES.findIndex(([, , , labels]) => labels.includes(c.step));
-    return STAGES.map(([id], i) => (skipped(id) ? "skip" : i < at ? "ok" : i === Math.max(at, 0) ? "now" : "todo"));
+    const at = Math.max(0, STAGES.findIndex(([, , , labels]) => labels.includes(c.step)));
+    return STAGES.map(([id], i) => (skipped(id) ? "skip" : i < at ? "ok" : i === at ? "now" : "todo"));
   }
   const last = Math.max(1, ...steps.map((s) => s.attempt));
   const mine = steps.filter((s) => s.attempt === last);
@@ -231,24 +233,37 @@ function stageStates(c, steps) {
   });
 }
 
-function stepperHtml(c, steps) {
+/** "Cómo va": una línea de etapas y una frase que dice en qué está. */
+function progressHtml(c, steps) {
   const st = stageStates(c, steps);
-  const word = { ok: "hecho", bad: "falló", now: "en curso", skip: "sin asignar", todo: "pendiente" };
-  return `<ol class="stepper" aria-label="Avance">${STAGES.map(([id, label], i) => {
-    const s = id === "usted" && st[i] === "now" ? "you" : st[i];
-    return `<li class="${s}"><span class="sb" aria-hidden="true">${{ ok: "✓", bad: "✕", now: "", you: "!", skip: "–", todo: "" }[s]}</span><span class="sl">${label}</span><span class="ss">${s === "you" ? "le toca" : word[st[i]]}</span></li>`;
-  }).join("")}</ol>`;
+  const mark = { ok: "✓", bad: "✕", now: "●", skip: "–", todo: "○" };
+  const line = STAGES.map(([, label], i) => `<span class="pg ${st[i]}">${mark[st[i]]} ${label}</span>`).join('<span class="pgsep" aria-hidden="true">─</span>');
+  const failed = STAGES[st.indexOf("bad")]?.[1];
+  const lastReview = c.reviews?.at(-1);
+  const who = agentOf(c, c.step);
+  const say = {
+    porHacer: "Aún no se lanzó.",
+    enMarcha: lastReview?.verdict === "rechazo" ? `Corrigiendo lo que usted rechazó: «${lastReview.comment}»` : `${NAMES[who] || who || "La IA"} está ${STEP[c.step] || "arrancando"}.`,
+    qa: `${NAMES[who] || who || "El QA"} está ${STEP[c.step] || "probando"}.`,
+    revisar: "Pasó todo. Ahora le toca a usted: mire cómo quedó y acéptela o recházela.",
+    bloqueada: `Se quedó en ${failed || "el camino"}${c.attempts ? ` tras ${c.attempts} intento(s)` : ""}.`,
+    hecha: "Hecha y unida a su código.",
+  }[c.column];
+  return `<section class="doc"><h3>Cómo va</h3><p class="pgline">${line}</p><p class="say">${esc(say)}</p>
+    ${c.column === "bloqueada" && c.reason ? `<p class="why">${esc(c.reason)}</p>` : ""}</section>`;
 }
 
-/** La tarea abierta ocupa la vista, como en Linear: contenido al centro y propiedades a la derecha. */
+/** La tarea abierta ocupa la vista, como en Linear: un documento que baja a la izquierda y propiedades a la derecha. */
 function issueHtml(c) {
   const [title, ...rest] = c.task.split("\n");
   const body = rest.join("\n").trim();
   const ev = state.evidence?.runId === c.runId ? state.evidence : null;
-  const empty = c.column === "porHacer"
-    ? "Aún no se lanzó. Cuando la granja trabaje, aquí verá lo que probó el QA, las capturas y el código."
-    : "Trabajando en ella: lo que probó el QA y las capturas aparecen al terminar.";
   const ids = state.order || [], pos = ids.indexOf(c.id);
+  const evidence = !c.runId
+    ? `<p class="muted">${c.column === "porHacer" ? "Cuando la granja trabaje, aquí verá lo que probó el QA, cómo se ve y lo que hizo." : "Lo que probó el QA y las capturas aparecen al terminar."}</p>`
+    : !ev ? '<p class="muted">Cargando lo que probó el QA…</p>'
+    : `${functionalHtml(ev.flow, ev.attempts)}${designHtml(ev.shots, ev.urls)}${activityHtml(ev.steps, c.reviews)}${reviewHtml(c)}
+       <details class="doc"><summary>Informe completo</summary><pre>${esc(ev.markdown)}</pre></details>`;
   return `<article class="issue" aria-label="Tarea ${shortId(c)}">
     <header class="ih" data-id="${esc(c.id)}">
       <button class="back" data-unselect aria-label="Volver a la lista (Esc)">‹ Tablero</button>
@@ -261,14 +276,12 @@ function issueHtml(c) {
     </header>
     <div class="ibody">
       <div class="imain">
-        <div class="ihead">${statusIcon(c.column)}<span class="mono muted">${shortId(c)}</span></div>
         <h2 class="ititle">${esc(title)}</h2>
         ${body ? `<div class="idesc">${esc(body)}</div>` : ""}
-        ${stepperHtml(c, ev?.steps || [])}
-        ${c.reason && c.column === "bloqueada" ? `<div class="iwarn"><b>Por qué se bloqueó</b>${esc(c.reason)}</div>` : ""}
-        ${c.runId ? `<div class="report">${ev ? ev.html : '<p class="muted">Cargando lo que probó el QA…</p>'}</div>` : `<p class="muted">${empty}</p>`}
+        ${progressHtml(c, ev?.steps || [])}
+        ${evidence}
       </div>
-      <aside class="iprops"><h3>Propiedades</h3>${propsHtml(c)}</aside>
+      <aside class="iprops">${propsHtml(c)}</aside>
     </div>
   </article>`;
 }
@@ -276,28 +289,25 @@ function issueHtml(c) {
 /** Desde la planta: lleva al tablero con la tarea abierta. */
 export function openCard(id) {
   state.tab = "tablero";
-  state.openTask = null;
   selectTask(id);
 }
 
 /** Capturas abiertas (URLs de blobs): se liberan al cargar la evidencia de otra tarea. */
 let shotUrls = [];
 
-/** Evidencia de la tarjeta por partes: Funciona (lo probó el QA), Diseño (capturas para usted) y Código (informe). */
+/** Lo que dejó la granja para esta entrega: flujo del QA con capturas, pasos e informe. */
 async function loadEvidence(runId) {
   const base = `/api/granja/${encodeURIComponent(runId)}`;
   const [report, flows] = await Promise.all([
     api(base).catch((e) => ({ markdown: e.message, steps: [] })),
     api(`${base}/flujo`).catch(() => []),
   ]);
-  const last = flows.at(-1);
-  const shots = (last?.pasos ?? []).filter((p) => p.captura);
+  const flow = flows.at(-1);
+  const shots = (flow?.pasos ?? []).filter((p) => p.captura);
   const urls = await Promise.all(shots.map((p) => captureUrl(`${base}/capturas/${encodeURIComponent(p.captura)}`)));
   shotUrls.forEach((u) => URL.revokeObjectURL(u));
   shotUrls = urls.filter(Boolean);
-  const html = `${functionalHtml(last, flows.length)}${designHtml(shots, urls)}${activityHtml(report.steps || [])}
-    <section class="part"><h3>Código</h3><details><summary>Informe de la granja</summary><pre>${esc(report.markdown)}</pre></details></section>`;
-  state.evidence = { runId, html, steps: report.steps || [] };
+  state.evidence = { runId, flow, attempts: flows.length, shots, urls, steps: report.steps || [], markdown: report.markdown };
   if (state.tab === "tablero") render();
 }
 
@@ -307,23 +317,11 @@ async function captureUrl(path) {
 }
 
 function functionalHtml(flow, attempts) {
-  if (!flow) return `<section class="part"><h3>Funciona</h3><p class="muted">El QA no probó un flujo en el navegador: no tenía QA, Orca no estaba abierto o la tarea no tocaba la interfaz.</p></section>`;
+  if (!flow) return `<section class="doc"><h3>Lo que probó el QA</h3><p class="muted">No probó un flujo en el navegador: no tenía QA, Orca no estaba abierto o la tarea no tocaba la interfaz.</p></section>`;
   const ok = flow.pasos.every((p) => p.ok);
-  const steps = flow.pasos.map((p) => `<li class="${p.ok ? "full" : "skipped"}"><span aria-hidden="true">${p.ok ? "✓" : "✗"}</span> ${esc(p.nota)}${p.error ? `<pre>${esc(p.error)}</pre>` : ""}</li>`).join("");
-  const note = attempts > 1 ? ` · intento ${flow.attempt}` : "";
-  return `<section class="part"><h3>Funciona <span class="muted">lo probó el QA en ${esc(flow.url)}${note}</span></h3>
-    <p class="${ok ? "full" : "skipped"}" style="margin:0">${ok ? "El flujo llegó al final." : "El flujo se detuvo en un paso."}</p><ol class="steps">${steps}</ol></section>`;
-}
-
-const DID = { setup: "Preparó la carpeta", implement: "Programó", checks: "Corrió los tests", qa: "QA revisó", review: "Revisó el código", audit: "Auditó", flow: "Probó en el navegador" };
-
-/** Lo que hizo la granja, paso a paso y por intento. */
-function activityHtml(steps) {
-  if (!steps.length) return "";
-  const many = steps.some((s) => s.attempt > 1);
-  const items = steps.map((s) => `<li class="${s.ok ? "ok" : "bad"}"><span>${many ? `Intento ${s.attempt} · ` : ""}${esc(DID[s.kind] || s.kind)}${s.ok ? "" : " — falló"}</span>
-    <span class="muted">${[s.who, s.seconds ? `${s.seconds} s` : "", s.tokens ? `${s.tokens.toLocaleString("es")} tokens` : ""].filter(Boolean).map(esc).join(" · ")}</span></li>`).join("");
-  return `<section class="part"><h3>Actividad</h3><ol class="tl">${items}</ol></section>`;
+  const steps = flow.pasos.map((p, i) => `<li class="${p.ok ? "ok" : "bad"}"><span class="mk" aria-hidden="true">${p.ok ? "✓" : "✕"}</span><span>${i + 1}. ${esc(p.nota)}${p.error ? `<pre>${esc(p.error)}</pre>` : ""}</span></li>`).join("");
+  return `<section class="doc"><h3>Lo que probó el QA <span class="muted">en ${esc(flow.url)}${attempts > 1 ? ` · intento ${flow.attempt}` : ""}</span></h3>
+    <ol class="checks">${steps}</ol><p class="say ${ok ? "full" : "skipped"}">${ok ? "El flujo llegó al final." : "El flujo se detuvo en el paso marcado."}</p></section>`;
 }
 
 function designHtml(shots, urls) {
@@ -331,7 +329,65 @@ function designHtml(shots, urls) {
   const items = shots.map((p, i) => urls[i]
     ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"><span>${i + 1}. ${esc(p.nota)}</span></button>`
     : `<p class="muted">${i + 1}. ${esc(p.nota)}: captura no disponible.</p>`).join("");
-  return `<section class="part"><h3>Diseño <span class="muted">lo revisa usted</span></h3><div class="shots">${items}</div></section>`;
+  return `<section class="doc"><h3>Cómo se ve <span class="muted">usted decide · clic para ampliar</span></h3><div class="shots">${items}</div></section>`;
+}
+
+const DID = { setup: "Preparó la carpeta", implement: "Programó", checks: "Corrió los tests", qa: "QA revisó", review: "Revisó el código", audit: "Auditó", flow: "Probó en el navegador" };
+
+/** Lo que hizo la granja, paso a paso, con las revisiones de usted en su sitio. */
+function activityHtml(steps, reviews = []) {
+  const mine = (r) => `<li class="${r.verdict === "acepto" ? "ok" : "bad"} you"><span>Usted ${r.verdict === "acepto" ? "la aceptó y la unió" : `rechazó ${esc(r.parts.map((p) => PARTS[p] || p).join(" y "))}`}${r.comment ? `: «${esc(r.comment)}»` : ""}</span><span class="muted">${ago(r.at)}</span></li>`;
+  const many = steps.some((s) => s.attempt > 1);
+  const items = [
+    ...reviews.filter((r) => r.verdict === "rechazo").map(mine),
+    ...steps.map((s) => `<li class="${s.ok ? "ok" : "bad"}"><span>${many ? `Intento ${s.attempt} · ` : ""}${esc(DID[s.kind] || s.kind)}${s.ok ? "" : " — falló"}</span>
+      <span class="muted">${[s.who, s.seconds ? `${s.seconds} s` : "", s.tokens ? `${s.tokens.toLocaleString("es")} tokens` : ""].filter(Boolean).map(esc).join(" · ")}</span></li>`),
+    ...reviews.filter((r) => r.verdict === "acepto").map(mine),
+  ];
+  return items.length ? `<section class="doc"><h3>Lo que hizo la granja</h3><ol class="tl">${items.join("")}</ol></section>` : "";
+}
+
+const PARTS = { funciona: "Funciona", diseno: "Diseño", codigo: "Código" };
+
+/** Su revisión: aceptar (une la rama) o rechazar por partes con un comentario (relanza solo para eso). */
+function reviewHtml(c) {
+  if (c.external || (c.column !== "revisar" && c.column !== "bloqueada")) return "";
+  const rv = state.rv?.id === c.id ? state.rv : { id: c.id, parts: [], comment: "", global: false };
+  state.rv = rv;
+  return `<section class="doc review" data-id="${esc(c.id)}"><h3>Su revisión</h3>
+    <p class="muted" style="margin:0">¿Está bien? Acéptela y se une a su código. Si algo está mal, marque qué parte, diga por qué y la granja corrige solo eso (lo verá en Orca).</p>
+    <div class="chips" role="group" aria-label="Qué está mal">${Object.entries(PARTS).map(([k, l]) => `<button type="button" data-rvpart="${k}" aria-pressed="${rv.parts.includes(k)}">${l}</button>`).join("")}</div>
+    <textarea data-rv="comment" rows="3" maxlength="4000" placeholder="Ej.: en la lista, el botón Exportar queda pegado al borde y el texto se corta.">${esc(rv.comment)}</textarea>
+    <label class="check"><input type="checkbox" data-rv="global" ${rv.global ? "checked" : ""}> Que no vuelva a pasar en ningún proyecto (queda como regla para todas sus IAs)</label>
+    <div class="ra">${c.column === "revisar" ? '<button class="primary" data-review="acepto">✓ Aceptar y unir</button>' : ""}<button class="danger" data-review="rechazo">✕ Rechazar y corregir</button></div>
+  </section>`;
+}
+
+/** Marca o desmarca una parte del rechazo (sin redibujar: no se pierde lo escrito). */
+export function toggleReviewPart(btn) {
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(on));
+  const parts = new Set(state.rv?.parts || []);
+  on ? parts.add(btn.dataset.rvpart) : parts.delete(btn.dataset.rvpart);
+  state.rv = { ...state.rv, parts: [...parts] };
+}
+
+export async function submitReview(verdict, id, btn) {
+  const rv = state.rv?.id === id ? state.rv : { parts: [], comment: "" };
+  const confirm = verdict === "acepto"
+    ? { title: "¿Aceptar y unir a su código?", body: "La rama de esta tarea se une a la rama en la que está ahora (merge).", ok: "Aceptar y unir" }
+    : { title: "¿Rechazar y corregir?", body: "La granja vuelve a trabajar sobre esta misma entrega, solo en lo que usted marcó. Gasta tokens.", ok: "Rechazar y corregir" };
+  if (verdict === "rechazo" && !rv.parts.length) return flash("Marque qué parte está mal: Funciona, Diseño o Código.", "err");
+  if (verdict === "rechazo" && rv.comment.trim().length < 3) return flash("Escriba qué está mal y por qué.", "err");
+  if (!(await ask(confirm))) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/tablero/review?id=${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ verdict, parts: rv.parts, comment: rv.comment, global: rv.global }) });
+    state.rv = null;
+    flash(verdict === "acepto" ? `Unida: ${r.merged || ""} ya está en su código.`
+      : `Relanzada para corregir: la verá trabajar en Orca.${r.rule ? " Su comentario quedó como regla para todos los proyectos (llega a sus IAs al aplicar la configuración global)." : ""}`);
+    refreshBoard();
+  } catch (err) { flash(err.message, "err"); btn.disabled = false; }
 }
 
 export const CONFIRM = {
