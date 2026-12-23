@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { build } from "../src/core/engine.ts";
 import { loadHarness } from "../src/core/loader.ts";
 // @ts-ignore: runtime en JS puro (se incrusta en los scripts generados)
 import { findWeed } from "../src/guardian/runtime.mjs";
@@ -109,4 +111,19 @@ test("calidad: jarvis hereda el perfil calidad con sus malas hierbas", () => {
   assert.ok(h.layers.includes("profile:calidad"), h.layers.join(", "));
   assert.ok(h.layers.indexOf("profile:calidad") < h.layers.indexOf("profile:jarvis"));
   for (const id of Object.keys(CASES)) assert.equal(weed(id).from.layer, "profile:calidad");
+});
+
+test("calidad: reglas siempre activas cortas y skills a demanda, en el AGENTS.md generado", () => {
+  const rule = h.rules.find((r) => r.id === "calidad");
+  assert.ok(rule && rule.root, "la regla calidad debe estar siempre activa");
+  assert.equal(rule.from.layer, "profile:calidad");
+  const lines = readFileSync(rule.from.file, "utf8").split(/\r?\n/).filter((l) => l.trim()).length;
+  assert.ok(lines <= 30, `calidad.md tiene ${lines} líneas (máx. 30)`);
+  for (const id of ["buenas-practicas", "seguridad", "proyecto-nuevo"]) {
+    assert.equal(h.skills.find((x) => x.id === id)?.from.layer, "profile:calidad", `falta la skill ${id}`);
+  }
+  const root = fixture({ ".arnes/arnes.yaml": "targets: [codex]\nextends: [jarvis]\n" });
+  const agents = build(root).files.find((f) => f.path === "AGENTS.md");
+  assert.match(String(agents?.content), /## Calidad \(cualquier lenguaje\)/);
+  assert.match(String(agents?.content), /sql-concatenado|SQL armado pegando texto/);
 });
