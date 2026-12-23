@@ -157,6 +157,8 @@ export interface LoteTask {
   reason?: string;
   /** Ejecución de la granja que dejó (al terminar). */
   runId?: string;
+  /** Ticket del tablero que la lanzó (ticket-N.txt); sin él, vino de la CLI o de una versión vieja. */
+  ticket?: string;
   /** Paso en curso mientras corre: preparar | implementa | verifica | QA | revisa. */
   step?: string;
   /** Quién hace el paso (agente o comando) y su log en vivo. */
@@ -176,7 +178,9 @@ export function granjaLotes(repo: string): LoteTask[] {
       const r = existsSync(base + ".json") ? JSON.parse(readFileSync(base + ".json", "utf8")) : undefined;
       // .estado: paso, quién y log, una línea cada uno (versiones viejas: solo el paso).
       const [step, who, log] = existsSync(base + ".estado") ? readFileSync(base + ".estado", "utf8").split(/\r?\n/).map((x) => x.trim() || undefined) : [];
-      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, step, who, log });
+      const ticketFile = join(lotes, lote, f.replace("tarea-", "ticket-"));
+      const ticket = existsSync(ticketFile) ? readFileSync(ticketFile, "utf8").trim() || undefined : undefined;
+      out.push({ lote, task: readFileSync(join(lotes, lote, f), "utf8"), approved: r ? r.approved : null, reason: r?.reason, runId: r?.id ?? undefined, ticket, step, who, log });
     }
   }
   return out;
@@ -260,6 +264,8 @@ export interface GranjaLaunch {
   sinQa?: boolean;
   sinRevision?: boolean;
   intentos?: number;
+  /** Ticket del tablero de cada tarea (mismo orden que `tareas`). */
+  tickets?: string[];
 }
 
 /** Busca un ejecutable en el PATH (y en dirs extra) sin lanzar procesos. */
@@ -297,6 +303,10 @@ export function granjaArgs(repo: string, l: GranjaLaunch): string[] {
   if (l.sinQa) args.push("--sin-qa");
   if (l.sinRevision) args.push("--sin-revision");
   if (l.intentos) args.push("--intentos", String(Math.max(1, Math.min(10, Math.trunc(l.intentos)))));
+  for (const t of l.tickets ?? []) {
+    if (!/^[\w-]+$/.test(t)) throw new Error(`ticket inválido: ${t}`);
+    args.push("--ticket", t);
+  }
   return args;
 }
 

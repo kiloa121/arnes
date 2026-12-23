@@ -48,6 +48,10 @@ fn paralelo_lanza_cada_tarea_en_su_rama_y_resume() {
             "crea el archivo uno",
             "crea el archivo dos & \"tres\"",
             "tarea imposible: archivo cuatro",
+            "--ticket",
+            "t-uno",
+            "--ticket",
+            "t-dos",
             "--sin-orca",
         ])
         .env("ARNES_HOME", base.join("arnes-home"))
@@ -96,4 +100,8 @@ fn paralelo_lanza_cada_tarea_en_su_rama_y_resume() {
     assert!(["implementa", "verifica", "QA", "revisa"].contains(&lines.next().unwrap()), "{estado}");
     assert!(lines.next().is_some(), "{estado}");
     assert!(lines.next().is_some_and(|l| l.ends_with(".log")), "{estado}");
+    // El ticket de la interfaz queda enlazado por id, no por el texto (2 tickets para 3 tareas: la 3.ª sin ticket).
+    assert_eq!(std::fs::read_to_string(lote.join("ticket-1.txt")).unwrap(), "t-uno");
+    assert_eq!(std::fs::read_to_string(lote.join("ticket-2.txt")).unwrap(), "t-dos");
+    assert!(!lote.join("ticket-3.txt").exists());
 }

@@ -115,6 +115,8 @@ test("granjaArgs arma `granja paralelo` y rechaza entradas raras", () => {
   ]);
   assert.throws(() => granjaArgs("/r", { tareas: [""] }), /al menos una tarea/);
   assert.throws(() => granjaArgs("/r", { tareas: ["A"], qa: "copilot --borra-todo" }), /rol inválido/);
+  assert.deepEqual(granjaArgs("/r", { tareas: ["A"], tickets: ["abc123"] }).slice(-2), ["--ticket", "abc123"]);
+  assert.throws(() => granjaArgs("/r", { tareas: ["A"], tickets: ["x --borra"] }), /ticket inválido/);
 });
 
 test("la interfaz cambia solo entre repos conocidos", async () => {

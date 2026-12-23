@@ -4,8 +4,9 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { granjaBin, granjaDir, granjaLotes, granjaRuns, launchGranja, type GranjaRun, type LoteTask } from "./api.ts";
 
 export type Column = "porHacer" | "enMarcha" | "qa" | "revisar" | "bloqueada" | "hecha";
@@ -17,23 +18,29 @@ export interface CardRoles {
   revisa?: string;
 }
 
-interface StoredCard {
-  id: string;
-  task: string;
-  created: string;
-  roles?: CardRoles;
-  /** Cuándo se lanzó (ISO); sin esto está "por hacer". */
-  started?: string;
-  /** Lote de la granja al que corresponde (se enlaza al aparecer). */
-  lote?: string;
-  state?: "hecha" | "descartada";
-}
+const RolesSchema = z.object({ implementa: z.string().optional(), qa: z.string().optional(), revisa: z.string().optional() });
 
-interface Store {
-  cards: StoredCard[];
+const StoredCardSchema = z.object({
+  id: z.string(),
+  task: z.string(),
+  created: z.string(),
+  roles: RolesSchema.optional(),
+  /** Cuándo se lanzó (ISO); sin esto está "por hacer". */
+  started: z.string().optional(),
+  /** Lote enlazado por texto (tableros anteriores a los tickets por id). */
+  lote: z.string().optional(),
+  state: z.enum(["hecha", "descartada"]).optional(),
+});
+
+const StoreSchema = z.object({
+  version: z.literal(1).default(1),
+  cards: z.array(StoredCardSchema).default([]),
   /** Ejecuciones sin ticket (lanzadas desde la CLI o el jardín) que el usuario ya cerró. */
-  runs: Record<string, "hecha" | "descartada">;
-}
+  runs: z.record(z.string(), z.enum(["hecha", "descartada"])).default({}),
+});
+
+type StoredCard = z.infer<typeof StoredCardSchema>;
+type Store = z.infer<typeof StoreSchema>;
 
 export interface Card {
   id: string;
@@ -63,15 +70,29 @@ function storeFile(repo: string): string {
 
 function load(repo: string): Store {
   const file = storeFile(repo);
-  if (!existsSync(file)) return { cards: [], runs: {} };
-  const s = JSON.parse(readFileSync(file, "utf8")) as Partial<Store>;
-  return { cards: s.cards ?? [], runs: s.runs ?? {} };
+  if (!existsSync(file)) return { version: 1, cards: [], runs: {} };
+  try {
+    return StoreSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  } catch (e) {
+    throw new Error(`no puedo leer el tablero (${file}): ${e instanceof Error ? e.message.split("\n")[0] : e}. Corríjalo o bórrelo para empezar de cero.`);
+  }
 }
 
+/** Escritura atómica: un corte a mitad nunca deja el tablero a medias. */
 function save(repo: string, s: Store): void {
   const file = storeFile(repo);
   mkdirSync(join(file, ".."), { recursive: true });
-  writeFileSync(file, JSON.stringify(s, null, 2));
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ ...s, version: 1 }, null, 2));
+  renameSync(tmp, file);
+}
+
+/** Una operación = una lectura y una escritura. Si `fn` lanza, no se guarda nada. */
+function update<T>(repo: string, fn: (s: Store) => T): T {
+  const store = load(repo);
+  const out = fn(store);
+  save(repo, store);
+  return out;
 }
 
 function columnOf(t: LoteTask | undefined): Column {
@@ -84,37 +105,39 @@ function withRun(card: Card, run: GranjaRun | undefined): Card {
   return { ...card, branch: run.branch, attempts: run.attempts, tokens: run.tokens, costUsd: run.costUsd, reason: card.reason ?? run.reason };
 }
 
-/** Todas las tarjetas, ya en su columna. Enlaza de paso los tickets lanzados con su lote. */
+/** Lote de un ticket lanzado: por id (ticket-N.txt); en tableros viejos, por el lote guardado o por texto. */
+function loteOf(c: StoredCard, lotes: LoteTask[], taken: Set<LoteTask>): LoteTask | undefined {
+  return (
+    lotes.find((t) => t.ticket === c.id) ??
+    (c.lote ? lotes.find((t) => t.lote === c.lote && t.task === c.task) : undefined) ??
+    lotes.find((t) => !t.ticket && t.task === c.task && !taken.has(t))
+  );
+}
+
+/** Todas las tarjetas, ya en su columna. Solo lee: no toca tablero.json. */
 export function board(repo: string): Card[] {
   const store = load(repo);
   const lotes = granjaLotes(repo);
   const runs = new Map(granjaRuns(repo).map((r) => [r.id, r]));
-  const key = (t: LoteTask) => `${t.lote}\n${t.task}`;
-  const claimed = new Set(store.cards.filter((c) => c.lote).map((c) => `${c.lote}\n${c.task}`));
-  let dirty = false;
+  const own = new Set(store.cards.map((c) => c.id));
+  const taken = new Set<LoteTask>();
 
   const cards: Card[] = [];
   for (const c of store.cards) {
     if (c.state === "descartada") continue;
-    if (c.started && !c.lote) {
-      // El lote más reciente con el mismo texto y que no sea de otra tarjeta.
-      const t = lotes.find((t) => t.task === c.task && !claimed.has(key(t)));
-      if (t) {
-        c.lote = t.lote;
-        claimed.add(key(t));
-        dirty = true;
-      }
-    }
-    const t = c.lote ? lotes.find((t) => t.lote === c.lote && t.task === c.task) : undefined;
+    const t = c.started ? loteOf(c, lotes, taken) : undefined;
+    if (t) taken.add(t);
     const column: Column = c.state === "hecha" ? "hecha" : !c.started ? "porHacer" : columnOf(t);
     cards.push(withRun({ id: c.id, task: c.task, column, step: t?.step, reason: t?.reason, runId: t?.runId, roles: c.roles, who: t?.who, log: t?.log }, t?.runId ? runs.get(t.runId) : undefined));
   }
-  if (dirty) save(repo, store);
+
+  // Intentos anteriores de un ticket propio no son tarjetas aparte.
+  const shown = new Set(cards.map((c) => c.runId).filter(Boolean));
+  for (const t of lotes) if (t.ticket && own.has(t.ticket) && t.runId) shown.add(t.runId);
 
   // Lo que la granja hizo sin ticket (CLI, jardín, lanzamientos antiguos).
-  const shown = new Set(cards.map((c) => c.runId).filter(Boolean));
   for (const t of lotes) {
-    if (claimed.has(key(t)) || (t.runId && (shown.has(t.runId) || store.runs[t.runId]))) continue;
+    if (taken.has(t) || (t.ticket && own.has(t.ticket)) || (t.runId && (shown.has(t.runId) || store.runs[t.runId]))) continue;
     if (t.runId) shown.add(t.runId);
     const id = t.runId ? `run:${t.runId}` : `lote:${t.lote}:${cards.length}`;
     cards.push(withRun({ id, task: t.task, column: columnOf(t), step: t.step, reason: t.reason, runId: t.runId, external: true, who: t.who, log: t.log }, t.runId ? runs.get(t.runId) : undefined));
@@ -131,10 +154,8 @@ export function addCard(repo: string, task: string, roles?: CardRoles): Card {
   const text = String(task ?? "").trim();
   if (!text) throw new Error("escriba qué quiere hacer");
   if (text.length > 20000) throw new Error("el ticket es demasiado largo (máx. 20 000 caracteres)");
-  const store = load(repo);
   const card: StoredCard = { id: randomBytes(6).toString("hex"), task: text, created: new Date().toISOString(), roles: cleanRoles(roles) };
-  store.cards.push(card);
-  save(repo, store);
+  update(repo, (s) => s.cards.push(card));
   return { id: card.id, task: card.task, column: "porHacer", roles: card.roles };
 }
 
@@ -150,13 +171,12 @@ function findCard(store: Store, id: string): StoredCard {
   return c;
 }
 
-/** Lanza (o relanza) un ticket con la granja. */
-export function startCard(repo: string, id: string): { started: true } {
-  const store = load(repo);
-  const c = findCard(store, id);
+/** Lanza la granja con el ticket y lo marca como lanzado (en el store que se está editando). */
+function launch(repo: string, c: StoredCard): void {
   const r = c.roles ?? {};
   launchGranja(repo, {
     tareas: [c.task],
+    tickets: [c.id],
     implementa: r.implementa,
     qa: r.qa || undefined,
     revisa: r.revisa || undefined,
@@ -166,17 +186,20 @@ export function startCard(repo: string, id: string): { started: true } {
   c.started = new Date().toISOString();
   c.lote = undefined;
   c.state = undefined;
-  save(repo, store);
+}
+
+/** Lanza (o relanza) un ticket con la granja. */
+export function startCard(repo: string, id: string): { started: true } {
+  update(repo, (s) => launch(repo, findCard(s, id)));
   return { started: true };
 }
 
 /** Borra un ticket que aún no se lanzó. */
 export function removeCard(repo: string, id: string): void {
-  const store = load(repo);
-  const c = findCard(store, id);
-  if (c.started) throw new Error("ya se lanzó: descártela en vez de borrarla");
-  store.cards = store.cards.filter((x) => x.id !== id);
-  save(repo, store);
+  update(repo, (s) => {
+    if (findCard(s, id).started) throw new Error("ya se lanzó: descártela en vez de borrarla");
+    s.cards = s.cards.filter((x) => x.id !== id);
+  });
 }
 
 function runOf(repo: string, id: string): GranjaRun {
@@ -188,11 +211,11 @@ function runOf(repo: string, id: string): GranjaRun {
 }
 
 function mark(repo: string, id: string, state: "hecha" | "descartada", runId: string): void {
-  const store = load(repo);
-  const c = store.cards.find((c) => c.id === id);
-  if (c) c.state = state;
-  else store.runs[runId] = state;
-  save(repo, store);
+  update(repo, (s) => {
+    const c = s.cards.find((c) => c.id === id);
+    if (c) c.state = state;
+    else s.runs[runId] = state;
+  });
 }
 
 function granja(repo: string, args: string[]): void {
@@ -218,15 +241,15 @@ export function mergeCard(repo: string, id: string): { merged: string } {
 
 /** Descarta la tarea: se borra su rama de la granja y desaparece del tablero. */
 export function discardCard(repo: string, id: string): void {
-  const store = load(repo);
-  const c = store.cards.find((c) => c.id === id);
   const card = board(repo).find((x) => x.id === id);
-  if (!c && !card) throw new Error("esa tarea no existe");
-  if (card && (card.column === "enMarcha" || card.column === "qa")) throw new Error("está en marcha: espere a que termine");
-  if (card?.runId) granja(repo, ["descartar", card.runId]);
-  if (c) c.state = "descartada";
-  else if (card?.runId) store.runs[card.runId] = "descartada";
-  save(repo, store);
+  update(repo, (s) => {
+    const c = s.cards.find((c) => c.id === id);
+    if (!c && !card) throw new Error("esa tarea no existe");
+    if (card && (card.column === "enMarcha" || card.column === "qa")) throw new Error("está en marcha: espere a que termine");
+    if (card?.runId) granja(repo, ["descartar", card.runId]);
+    if (c) c.state = "descartada";
+    else if (card?.runId) s.runs[card.runId] = "descartada";
+  });
 }
 
 /** Qué hace cada arrastre entre columnas (como en un tablero de DevOps, pero con efecto real). */
@@ -249,21 +272,21 @@ export function moveCard(repo: string, id: string, to: Column): { action: string
   if (!action) throw new Error("ese movimiento no tiene sentido para esta tarea");
   if (action === "unir") return { action, ...mergeCard(repo, id) };
 
-  const store = load(repo);
-  let own = store.cards.find((c) => c.id === id);
-  if (!own) {
-    // Tarjeta sin ticket (vino de la CLI): se convierte en ticket propio y la ejecución vieja se oculta.
-    own = { id: randomBytes(6).toString("hex"), task: card.task, created: new Date().toISOString() };
-    store.cards.push(own);
-    if (card.runId) store.runs[card.runId] = "descartada";
-  }
-  if (action === "cerrar") own.state = "hecha";
-  else {
-    own.started = undefined;
-    own.lote = undefined;
-    own.state = undefined;
-  }
-  save(repo, store);
-  if (action === "lanzar" || action === "reintentar") startCard(repo, own.id);
+  update(repo, (s) => {
+    let own = s.cards.find((c) => c.id === id);
+    if (!own) {
+      // Tarjeta sin ticket (vino de la CLI): se convierte en ticket propio y la ejecución vieja se oculta.
+      own = { id: randomBytes(6).toString("hex"), task: card.task, created: new Date().toISOString() };
+      s.cards.push(own);
+      if (card.runId) s.runs[card.runId] = "descartada";
+    }
+    if (action === "cerrar") own.state = "hecha";
+    else if (action === "lanzar" || action === "reintentar") launch(repo, own);
+    else {
+      own.started = undefined;
+      own.lote = undefined;
+      own.state = undefined;
+    }
+  });
   return { action };
 }

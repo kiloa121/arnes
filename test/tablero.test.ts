@@ -89,3 +89,49 @@ test("tablero: mover entre columnas como en DevOps (con efecto real y reglas)", 
   assert.deepEqual(moveCard(root, "run:r6", "hecha"), { action: "cerrar" });
   assert.deepEqual(board(root).map((c) => [c.task, c.column]).sort(), [["arreglar login", "porHacer"], ["otra", "hecha"]]);
 });
+
+/** Marca tickets como lanzados sin ejecutar la granja (como haría startCard). */
+function markStarted(root: string): void {
+  const store = join(root, ".git/granja/tablero.json");
+  const s = JSON.parse(readFileSync(store, "utf8"));
+  for (const c of s.cards) c.started = new Date().toISOString();
+  writeFileSync(store, JSON.stringify(s));
+}
+
+test("tablero: dos tickets con el mismo texto no se cruzan (se enlazan por id)", () => {
+  const root = repo();
+  const a = addCard(root, "Arreglar login");
+  const b = addCard(root, "Arreglar login");
+  markStarted(root);
+  const lote = join(root, ".git/granja/lotes/1700000001");
+  mkdirSync(lote, { recursive: true });
+  // La granja recibió primero b y luego a.
+  for (const [n, id, approved] of [[1, b.id, true], [2, a.id, false]] as const) {
+    writeFileSync(join(lote, `tarea-${n}.txt`), "Arreglar login");
+    writeFileSync(join(lote, `ticket-${n}.txt`), id);
+    writeFileSync(join(lote, `resultado-${n}.json`), JSON.stringify({ id: `run${n}`, approved, reason: "x" }));
+  }
+  const cols = new Map(board(root).filter((c) => !c.external).map((c) => [c.id, c.column]));
+  assert.equal(cols.get(b.id), "revisar");
+  assert.equal(cols.get(a.id), "bloqueada");
+});
+
+test("tablero: leer no escribe, y se guarda con versión", () => {
+  const root = repo();
+  addCard(root, "Algo");
+  const file = join(root, ".git/granja/tablero.json");
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).version, 1);
+  const before = readFileSync(file, "utf8");
+  board(root);
+  assert.equal(readFileSync(file, "utf8"), before, "board() no debe tocar el archivo");
+});
+
+test("tablero: un tablero.json roto da un error claro y no se pisa", () => {
+  const root = repo();
+  const file = join(root, ".git/granja/tablero.json");
+  mkdirSync(join(root, ".git/granja"), { recursive: true });
+  writeFileSync(file, "{roto");
+  assert.throws(() => board(root), /tablero\.json/);
+  assert.throws(() => addCard(root, "x"), /tablero\.json/);
+  assert.equal(readFileSync(file, "utf8"), "{roto", "no se sobrescribe lo que no se pudo leer");
+});

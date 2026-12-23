@@ -54,6 +54,9 @@ enum Cmd {
         /// No usar terminales de Orca aunque esté disponible (procesos en segundo plano con log)
         #[arg(long)]
         sin_orca: bool,
+        /// Id del ticket de cada tarea, en orden (lo usa el tablero de arnes para enlazarlas sin depender del texto)
+        #[arg(long = "ticket")]
+        tickets: Vec<String>,
     },
     /// Lista las ejecuciones anteriores de este repo
     List,
@@ -174,7 +177,7 @@ fn real_main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Paralelo { tareas, roles, sin_orca } => paralelo(&repo, &tareas, &roles, sin_orca),
+        Cmd::Paralelo { tareas, roles, sin_orca, tickets } => paralelo(&repo, &tareas, &tickets, &roles, sin_orca),
         Cmd::List => list(&repo),
         Cmd::Informe { id } => informe(&repo, id),
         Cmd::Descartar { id } => descartar(&repo, &id),
@@ -321,16 +324,21 @@ fn run(repo: &Path, cfg: &Config, opts: RunOptions, estado: Option<PathBuf>) -> 
     Ok(out)
 }
 
-fn paralelo(repo: &Path, tareas: &[String], roles: &RoleArgs, sin_orca: bool) -> Result<()> {
+fn paralelo(repo: &Path, tareas: &[String], tickets: &[String], roles: &RoleArgs, sin_orca: bool) -> Result<()> {
+    if let Some(t) =
+        tickets.iter().find(|t| t.is_empty() || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+    {
+        bail!("id de ticket inválido: {t:?} (solo letras, números, - y _)");
+    }
     let (cfg, _) = config::load(repo)?;
     let (r, max_attempts) = roles.resolve(&cfg);
     print_roles(&r);
     let orca = if sin_orca { None } else { lote::orca() };
     let exe = std::env::current_exe()?;
-    let mut lanzadas = match lote::lanzar(repo, &exe, tareas, &roles.to_args(), orca.as_deref()) {
+    let mut lanzadas = match lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), orca.as_deref()) {
         Err(e) if orca.is_some() => {
             println!("{Y}! no se pudo usar Orca ({e:#}); sigo con procesos en segundo plano{X}");
-            lote::lanzar(repo, &exe, tareas, &roles.to_args(), None)?
+            lote::lanzar(repo, &exe, tareas, tickets, &roles.to_args(), None)?
         }
         other => other?,
     };

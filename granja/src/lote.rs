@@ -57,8 +57,16 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', ""))
 }
 
-/// Lanza todas las tareas. `extra` son los flags de roles que se reenvían a cada `granja run`.
-pub fn lanzar(repo: &Path, exe: &Path, tareas: &[String], extra: &[String], orca: Option<&Path>) -> Result<Vec<Tarea>> {
+/// Lanza todas las tareas. `tickets[i]` (si lo hay) es el ticket de la tarea i: queda en `ticket-N.txt`.
+/// `extra` son los flags de roles que se reenvían a cada `granja run`.
+pub fn lanzar(
+    repo: &Path,
+    exe: &Path,
+    tareas: &[String],
+    tickets: &[String],
+    extra: &[String],
+    orca: Option<&Path>,
+) -> Result<Vec<Tarea>> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
     let dir = pipeline::reports_dir(repo)?.join("lotes").join(stamp.to_string());
     std::fs::create_dir_all(&dir)?;
@@ -68,6 +76,9 @@ pub fn lanzar(repo: &Path, exe: &Path, tareas: &[String], extra: &[String], orca
         let archivo = dir.join(format!("tarea-{n}.txt"));
         let resultado = dir.join(format!("resultado-{n}.json"));
         std::fs::write(&archivo, texto)?;
+        if let Some(ticket) = tickets.get(i) {
+            std::fs::write(dir.join(format!("ticket-{n}.txt")), ticket)?;
+        }
         let mut args: Vec<String> = vec!["-C".into(), repo.display().to_string(), "run".into()];
         args.extend(["--tarea-archivo".into(), archivo.display().to_string()]);
         args.extend(["--resultado".into(), resultado.display().to_string()]);
