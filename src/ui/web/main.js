@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, openDev, setReviewField, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -242,6 +242,9 @@ const CLICK = {
   step: (t) => stepTask(Number(t.dataset.step)),
   rvpart: (t) => toggleReviewPart(t),
   boarddemo: () => toggleBoardDemo(),
+  opendev: (t) => openDev(t.dataset.opendev),
+  newdev: (t) => { state.form.dev = t.dataset.newdev; openNewTask(); },
+  closedev: () => openDev(null),
   review: (t) => submitReview(t.dataset.review, t.closest("[data-id]").dataset.id, t),
   dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
   hidedone: () => { state.hideDone = !state.hideDone; render(); },
@@ -329,7 +332,8 @@ document.addEventListener("input", (e) => {
   const { form, rv } = e.target.dataset ?? {};
   const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   if (form) state.form[form] = v;
-  if (rv && state.rv) state.rv[rv] = v;
+  const id = rv && e.target.closest("[data-id]")?.dataset.id;
+  if (id) setReviewField(id, rv, v);
 });
 document.addEventListener("keydown", (e) => {
   if (state.tab !== "tablero" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;

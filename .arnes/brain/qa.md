@@ -25,3 +25,6 @@ R: respuesta. — usuario, AAAA-MM-DD
   que probó el QA, cómo se ve, lo que hizo la granja) y al final "Su revisión": aceptar une la rama; rechazar pide
   qué parte (Funciona, Diseño, Código) y un comentario, y la granja corrige solo eso partiendo de la misma rama
   (`granja --desde`). Si lo marca, el comentario queda como regla global en `~/.arnes/rules/rechazos.md`.
+- **2026-12-23 — ¿Qué es "el caso"?** El desarrollo, no cada tarea. Al dar clic en un desarrollo se abre una sola
+  página que baja de corrido con todas sus tareas (cómo va, lo que probó el QA, capturas y su revisión) y el resumen
+  del desarrollo a la derecha. Cada tarea tiene además su página de detalle completo.
