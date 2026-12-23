@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, toggleDev } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, toggleDev } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -239,6 +239,7 @@ const CLICK = {
   shot: (t) => t.classList.toggle("big"),
   row: (t) => selectTask(t.dataset.row),
   unselect: () => selectTask(null),
+  step: (t) => stepTask(Number(t.dataset.step)),
   dev: (t) => toggleDev(t.dataset.dev, t.getAttribute("aria-expanded") === "true"),
   hidedone: () => { state.hideDone = !state.hideDone; render(); },
   act: (t) => act(t.dataset.act, t.closest("[data-id]").dataset.id, t),

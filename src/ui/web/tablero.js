@@ -19,7 +19,7 @@ const URGENCY = { revisar: 0, bloqueada: 1, qa: 2, enMarcha: 2, porHacer: 3, hec
 const colOf = (id) => COLS.find(([k]) => k === id);
 const LOOSE = "Sueltas";
 
-const shortId = (c) => (c.external ? "CLI" : c.id.slice(0, 4).toUpperCase());
+const shortId = (c) => (c.external ? (c.runId || "CLI") : c.id).slice(0, 4).toUpperCase();
 const isLive = (c) => c.column === "enMarcha" || c.column === "qa";
 
 /** Ícono de estado al estilo Linear: el círculo se llena a medida que la tarea avanza. */
@@ -50,13 +50,14 @@ export function boardHtml() {
     .filter(([, cards]) => !state.hideDone || rank(cards) < URGENCY.hecha)
     .sort(([na, a], [nb, b]) => rank(a) - rank(b) || (na === LOOSE) - (nb === LOOSE));
   const done = state.board.filter((c) => c.column === "hecha").length;
+  // Orden de recorrido con ↑↓ / j/k (el mismo de la lista).
+  state.order = list.flatMap(([, cards]) => cards.map((c) => c.id));
+  const sel = state.board.find((c) => c.id === state.openTask);
+  if (sel) return issueHtml(sel);
   const tools = `<div class="ltools"><button class="addcard" data-new>+ Nueva tarea</button><span class="grow"></span>
-    ${state.openTask ? '<span class="muted keys">↑↓ o j/k para moverse · Esc cierra</span>' : ""}
     ${done ? `<button data-hidedone aria-pressed="${Boolean(state.hideDone)}">${state.hideDone ? "Mostrar" : "Ocultar"} lo hecho (${done})</button>` : ""}</div>`;
   if (!list.length) return `${tools}<p class="empty">${state.board.length ? "Todo lo que hay ya está hecho." : "Aún no hay tareas. Cree la primera con “Nueva tarea”."}</p>`;
-  const devs = `<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
-  const sel = state.board.find((c) => c.id === state.openTask);
-  return sel ? `${tools}<div class="split"><div class="lpane">${devs}</div>${issueHtml(sel)}</div>` : `${tools}${devs}`;
+  return `${tools}<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
 }
 
 function devHtml(name, cards, urgency) {
@@ -92,24 +93,29 @@ function rowHtml(c) {
 
 /** Abre una tarea a la derecha (o la cierra si ya estaba abierta). La evidencia se pide una vez y queda en caché. */
 export function selectTask(id) {
-  state.openTask = id && state.openTask !== id ? id : null;
+  state.openTask = id || null;
   render();
+  window.scrollTo({ top: 0 });
   const c = state.board.find((x) => x.id === state.openTask);
   if (c?.runId && state.evidence?.runId !== c.runId) loadEvidence(c.runId);
 }
 
-/** Teclado como en Linear: ↑↓ o j/k recorren las tareas visibles; Esc cierra la abierta. */
+/** Pasa a la tarea anterior o siguiente de la lista (dentro de una tarea abierta). */
+export function stepTask(delta) {
+  const ids = state.order || [];
+  const i = ids.indexOf(state.openTask);
+  const next = ids[Math.min(ids.length - 1, Math.max(0, i + delta))];
+  if (next && next !== state.openTask) selectTask(next);
+}
+
+/** Teclado como en Linear: con una tarea abierta, ↑↓ o j/k pasan a la otra y Esc vuelve a la lista. */
 export function boardKeys(e) {
-  if (e.key === "Escape" && state.openTask) return selectTask(null);
-  const down = e.key === "ArrowDown" || e.key === "j", up = e.key === "ArrowUp" || e.key === "k";
-  if (!down && !up) return;
-  const rows = [...document.querySelectorAll(".trow")].map((r) => r.dataset.row);
-  if (!rows.length) return;
+  if (!state.openTask) return;
+  if (e.key === "Escape") return selectTask(null);
+  const delta = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[e.key];
+  if (!delta) return;
   e.preventDefault();
-  const i = rows.indexOf(state.openTask);
-  const next = rows[i < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, i + (down ? 1 : -1)))];
-  if (next !== state.openTask) selectTask(next);
-  document.querySelector(`.trow[data-row="${CSS.escape(next)}"]`)?.focus();
+  stepTask(delta);
 }
 
 export function toggleDev(name, wasOpen) {
@@ -197,27 +203,72 @@ function propsHtml(c) {
   return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
 
-/** La tarea abierta: título, descripción y evidencia en el centro; propiedades a la derecha. */
+/** Etapas del avance, como una barra de progreso: en qué va la tarea o dónde se quedó. */
+const STAGES = [
+  ["programar", "Programar", ["setup", "implement"], ["preparar", "implementa"]],
+  ["tests", "Tests", ["checks"], ["verifica"]],
+  ["qa", "QA", ["qa", "flow"], ["QA", "flujo"]],
+  ["revisar", "Revisión", ["review", "audit"], ["revisa", "audita"]],
+  ["usted", "Usted", [], []],
+];
+
+/** Estado de cada etapa: hecha, falló, en curso, le toca, saltada (sin rol) o pendiente. */
+function stageStates(c, steps) {
+  const r = { ...state.data.roles, ...(c.roles || {}) };
+  const skipped = (id) => !c.external && ((id === "qa" && !r.qa) || (id === "revisar" && !r.revisa));
+  if (c.column === "porHacer") return STAGES.map(([id]) => (skipped(id) ? "skip" : "todo"));
+  if (isLive(c)) {
+    const at = STAGES.findIndex(([, , , labels]) => labels.includes(c.step));
+    return STAGES.map(([id], i) => (skipped(id) ? "skip" : i < at ? "ok" : i === Math.max(at, 0) ? "now" : "todo"));
+  }
+  const last = Math.max(1, ...steps.map((s) => s.attempt));
+  const mine = steps.filter((s) => s.attempt === last);
+  return STAGES.map(([id, , kinds]) => {
+    if (id === "usted") return c.column === "hecha" ? "ok" : c.column === "revisar" ? "now" : "todo";
+    const done = mine.filter((s) => kinds.includes(s.kind));
+    if (done.length) return done.every((s) => s.ok) ? "ok" : "bad";
+    return skipped(id) ? "skip" : c.column === "revisar" || c.column === "hecha" ? "ok" : "todo";
+  });
+}
+
+function stepperHtml(c, steps) {
+  const st = stageStates(c, steps);
+  const word = { ok: "hecho", bad: "falló", now: "en curso", skip: "sin asignar", todo: "pendiente" };
+  return `<ol class="stepper" aria-label="Avance">${STAGES.map(([id, label], i) => {
+    const s = id === "usted" && st[i] === "now" ? "you" : st[i];
+    return `<li class="${s}"><span class="sb" aria-hidden="true">${{ ok: "✓", bad: "✕", now: "", you: "!", skip: "–", todo: "" }[s]}</span><span class="sl">${label}</span><span class="ss">${s === "you" ? "le toca" : word[st[i]]}</span></li>`;
+  }).join("")}</ol>`;
+}
+
+/** La tarea abierta ocupa la vista, como en Linear: contenido al centro y propiedades a la derecha. */
 function issueHtml(c) {
   const [title, ...rest] = c.task.split("\n");
   const body = rest.join("\n").trim();
-  const cached = state.evidence?.runId === c.runId ? state.evidence.html : '<p class="muted">Cargando lo que probó el QA…</p>';
+  const ev = state.evidence?.runId === c.runId ? state.evidence : null;
   const empty = c.column === "porHacer"
     ? "Aún no se lanzó. Cuando la granja trabaje, aquí verá lo que probó el QA, las capturas y el código."
     : "Trabajando en ella: lo que probó el QA y las capturas aparecen al terminar.";
+  const ids = state.order || [], pos = ids.indexOf(c.id);
   return `<article class="issue" aria-label="Tarea ${shortId(c)}">
     <header class="ih" data-id="${esc(c.id)}">
-      <span class="crumb2">${esc(c.dev || LOOSE)} <span aria-hidden="true">›</span> <span class="mono">${shortId(c)}</span></span>
-      <span class="grow"></span>${actsHtml(c)}<button class="x" data-unselect aria-label="Cerrar (Esc)">✕</button>
+      <button class="back" data-unselect aria-label="Volver a la lista (Esc)">‹ Tablero</button>
+      <span class="crumb2"><span aria-hidden="true">/</span> ${esc(c.dev || LOOSE)} <span aria-hidden="true">/</span> <span class="mono">${shortId(c)}</span></span>
+      <span class="grow"></span>
+      ${pos >= 0 ? `<span class="pos muted">${pos + 1} de ${ids.length}</span>
+        <button class="nav" data-step="-1" aria-label="Anterior (k)" ${pos === 0 ? "disabled" : ""}>↑</button>
+        <button class="nav" data-step="1" aria-label="Siguiente (j)" ${pos === ids.length - 1 ? "disabled" : ""}>↓</button>` : ""}
+      ${actsHtml(c)}
     </header>
     <div class="ibody">
       <div class="imain">
+        <div class="ihead">${statusIcon(c.column)}<span class="mono muted">${shortId(c)}</span></div>
         <h2 class="ititle">${esc(title)}</h2>
         ${body ? `<div class="idesc">${esc(body)}</div>` : ""}
-        ${c.reason && c.column === "bloqueada" ? `<p class="iwarn">${esc(c.reason)}</p>` : ""}
-        ${c.runId ? `<div class="report" data-report="${esc(c.runId)}">${cached}</div>` : `<p class="muted">${empty}</p>`}
+        ${stepperHtml(c, ev?.steps || [])}
+        ${c.reason && c.column === "bloqueada" ? `<div class="iwarn"><b>Por qué se bloqueó</b>${esc(c.reason)}</div>` : ""}
+        ${c.runId ? `<div class="report">${ev ? ev.html : '<p class="muted">Cargando lo que probó el QA…</p>'}</div>` : `<p class="muted">${empty}</p>`}
       </div>
-      <aside class="iprops">${propsHtml(c)}</aside>
+      <aside class="iprops"><h3>Propiedades</h3>${propsHtml(c)}</aside>
     </div>
   </article>`;
 }
@@ -246,8 +297,8 @@ async function loadEvidence(runId) {
   shotUrls = urls.filter(Boolean);
   const html = `${functionalHtml(last, flows.length)}${designHtml(shots, urls)}${activityHtml(report.steps || [])}
     <section class="part"><h3>Código</h3><details><summary>Informe de la granja</summary><pre>${esc(report.markdown)}</pre></details></section>`;
-  state.evidence = { runId, html };
-  document.querySelectorAll(".report[data-report]").forEach((el) => { if (el.dataset.report === runId) el.innerHTML = html; });
+  state.evidence = { runId, html, steps: report.steps || [] };
+  if (state.tab === "tablero") render();
 }
 
 async function captureUrl(path) {
