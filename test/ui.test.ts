@@ -5,7 +5,7 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { rememberRepo } from "../src/core/repos.ts";
 import { test } from "node:test";
-import { granjaArgs, granjaCapture, granjaDefaults, granjaEvidence, granjaReport } from "../src/core/granja.ts";
+import { granjaArgs, granjaCapture, granjaDefaults, granjaEvidence, granjaReport, saveAnnotated } from "../src/core/granja.ts";
 import { identify, lineDiff, overview } from "../src/ui/api.ts";
 import { initRepo } from "../src/core/init.ts";
 import { httpError, startUi } from "../src/ui/server.ts";
@@ -47,6 +47,19 @@ test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   assert.equal(granjaReport(root, "20261215-x"), "# informe");
   assert.equal(granjaReport(root, "../../etc"), undefined, "no sale de la carpeta de informes");
 });
+
+function send(url: string, token: string, body: Buffer) {
+  return new Promise<{ status: number; body: string }>((ok, fail) => {
+    const u = new URL(url);
+    const req = request({ host: u.hostname, port: u.port, path: u.pathname, method: "POST", headers: { "x-arnes-token": token } }, (res) => {
+      let text = "";
+      res.on("data", (d) => (text += d));
+      res.on("end", () => ok({ status: res.statusCode ?? 0, body: text }));
+    });
+    req.on("error", fail);
+    req.end(body);
+  });
+}
 
 function call(url: string, opts: { method?: string; token?: string; host?: string } = {}) {
   return new Promise<{ status: number; body: string }>((ok, fail) => {
@@ -232,6 +245,18 @@ test("tarjeta por partes: informe, evidencia del flujo y capturas, sin salir de 
     assert.equal(png.status, 200);
     assert.match(png.body, /PNG/);
     for (const bad of ["20261223-f/capturas/..%2Finforme.md", "20261223-f/capturas/2-1.png", "..%2F..%2Fx", "20261223-f/otra"]) assert.equal((await get(bad)).status, 404, bad);
+
+    // La captura con las marcas del usuario se guarda aparte; la original no se toca.
+    const marked = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const up = await send(`${ui.url}api/granja/20261223-f/capturas/1-1.png`, ui.token, marked);
+    assert.equal(up.status, 200, up.body);
+    assert.deepEqual(readFileSync(join(run, "capturas/1-1.anotada.png")), marked);
+    assert.equal(readFileSync(join(run, "capturas/1-1.png")).length, 4, "la original sigue igual");
+    assert.equal((await get("20261223-f/capturas/1-1.anotada.png")).status, 200);
+    assert.equal((await send(`${ui.url}api/granja/20261223-f/capturas/1-1.png`, ui.token, Buffer.from("no soy png"))).status, 400);
+    assert.equal((await send(`${ui.url}api/granja/20261223-f/capturas/9-9.png`, ui.token, marked)).status, 400, "solo capturas que existen");
+    assert.equal((await send(`${ui.url}api/granja/20261223-f/flujo`, ui.token, marked)).status, 404);
+    assert.throws(() => saveAnnotated(root, "..", "1-1.png", marked), /no existe/);
   } finally {
     ui.server.close();
   }

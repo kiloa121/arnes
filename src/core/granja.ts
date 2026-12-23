@@ -2,7 +2,7 @@
 // y cómo lanzarla. Contrato con granja/ (Rust): run.json, lotes/<seg>/{tarea,ticket,resultado}-N.*
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
@@ -115,6 +115,25 @@ export interface RunStep {
   tokens: number;
 }
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** Tope de una captura marcada por el usuario. */
+export const MAX_ANNOTATED = 15 * 1024 * 1024;
+
+/** Nombre de la versión marcada por el usuario de una captura (`1-2.png` → `1-2.anotada.png`). */
+export const annotatedName = (name: string) => name.replace(/\.png$/, ".anotada.png");
+
+/** Guarda la captura con las marcas del usuario junto a la original (la original no se toca). */
+export function saveAnnotated(repo: string, id: string, name: string, png: Buffer): string {
+  const dir = runDir(repo, id);
+  if (!dir || !existsSync(dir)) throw new Error("esa ejecución no existe");
+  if (!/^\d+-\d+\.png$/.test(name) || !existsSync(join(dir, "capturas", name))) throw new Error("esa captura no existe");
+  if (png.length > MAX_ANNOTATED) throw new Error("la imagen marcada es demasiado grande");
+  if (!png.subarray(0, 8).equals(PNG)) throw new Error("la imagen marcada no es un PNG");
+  const file = join(dir, "capturas", annotatedName(name));
+  writeFileSync(file, png);
+  return file;
+}
+
 /** Pasos de una ejecución, en orden. Sin run.json (o ilegible), ninguno. */
 export function granjaSteps(repo: string, id: string): RunStep[] {
   const dir = runDir(repo, id);
@@ -165,10 +184,10 @@ export function granjaEvidence(repo: string, id: string): FlowEvidence[] {
   return out.sort((a, b) => a.attempt - b.attempt);
 }
 
-/** PNG de una captura del flujo; solo nombres `<intento>-<paso>.png` dentro de la carpeta de la ejecución. */
+/** PNG de una captura del flujo; solo `<intento>-<paso>.png` (o su versión `.anotada.png`) dentro de la ejecución. */
 export function granjaCapture(repo: string, id: string, name: string): Buffer | undefined {
   const dir = runDir(repo, id);
-  if (!dir || !/^\d+-\d+\.png$/.test(name)) return undefined;
+  if (!dir || !/^\d+-\d+(\.anotada)?\.png$/.test(name)) return undefined;
   const file = join(dir, "capturas", name);
   return existsSync(file) ? readFileSync(file) : undefined;
 }

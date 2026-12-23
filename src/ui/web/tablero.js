@@ -1,5 +1,6 @@
 import { $, COLORS, NAMES, TOKEN, api, ask, esc, flash, state } from "./base.js";
 import { render } from "./main.js";
+import { openAnnotator } from "./anotar.js";
 
 /** Lo elegido en el formulario o, si no se tocó, el rol por defecto (granja.toml). "" = nadie. */
 export const role = (d, k) => state.form[k] ?? d.roles?.[k] ?? "";
@@ -410,17 +411,44 @@ function designHtml(c, shots, urls) {
   const rv = review ? rvOf(c.id) : null;
   const items = shots.map((p, i) => {
     const mark = rv?.shots?.[p.captura];
-    const img = urls[i]
-      ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"></button>`
-      : `<div class="shot ph"><span class="phbox" aria-hidden="true">Aquí va la captura<br>del paso ${i + 1}</span></div>`;
+    const pic = mark?.preview || urls[i];
+    const inner = pic ? `<img src="${pic}" alt="${esc(p.nota)}">` : `<span class="phbox" aria-hidden="true">Aquí va la captura<br>del paso ${i + 1}</span>`;
+    // Por revisar: clic abre el editor (rayar, encerrar, comentar). Si no, solo se amplía.
+    const img = review
+      ? `<button class="shot ${pic ? "" : "ph"}" data-annot data-name="${esc(p.captura)}" data-nota="${esc(p.nota)}" data-src="${urls[i] || ""}" data-run="${esc(c.runId)}" aria-label="Abrir en grande para marcar: ${esc(p.nota)}">${inner}<span class="zoom" aria-hidden="true">⤢ Ampliar y marcar</span></button>`
+      : pic ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}">${inner}</button>` : `<div class="shot ph">${inner}</div>`;
     const marks = review ? `<div class="marks" role="group" aria-label="¿Está bien el paso ${i + 1}?">
         <button type="button" data-shotmark="ok" data-name="${esc(p.captura)}" aria-pressed="${mark?.bad === false}">✓ Bien</button>
         <button type="button" data-shotmark="bad" data-name="${esc(p.captura)}" data-nota="${esc(p.nota)}" aria-pressed="${Boolean(mark?.bad)}">✕ Mal</button></div>
-      ${mark?.bad ? `<textarea data-rv="shot:${esc(p.captura)}" rows="2" maxlength="2000" placeholder="¿Qué está mal aquí?">${esc(mark.comment || "")}</textarea>` : ""}` : "";
+      ${mark?.annot ? `<p class="anote">${esc(mark.comment)}</p>`
+        : mark?.bad ? `<textarea data-rv="shot:${esc(p.captura)}" rows="2" maxlength="2000" placeholder="¿Qué está mal aquí? (o ábrala para rayarla)">${esc(mark.comment || "")}</textarea>` : ""}` : "";
     return `<figure class="shotf ${mark?.bad ? "bad" : mark?.bad === false ? "good" : ""}">${img}<figcaption>${i + 1}. ${esc(p.nota)}</figcaption>${marks}</figure>`;
   }).join("");
-  const hint = review ? "marque las que estén mal y diga por qué · clic para ampliar" : "clic para ampliar";
+  const hint = review ? "clic en una para verla en grande y rayar lo que está mal; las que no marque se dan por buenas" : "clic para ampliar";
   return `<section class="doc" data-id="${esc(c.id)}"><h3>Cómo se ve <span class="muted">${hint}</span></h3><div class="shots">${items}</div></section>`;
+}
+
+/** Abre una captura en grande para rayarla y comentarla; al guardar queda marcada mal con su texto. */
+export function annotateShot(btn) {
+  const id = btn.closest("[data-id]").dataset.id;
+  const { name, nota, src, run } = btn.dataset;
+  const rv = rvOf(id);
+  rv.shots ??= {};
+  const cur = rv.shots[name];
+  openAnnotator({
+    src,
+    title: nota,
+    initial: cur?.annot ? { ...cur.annot, note: cur.annot.note } : cur?.comment ? { strokes: [], pins: [], note: cur.comment, history: [] } : undefined,
+    onSave: async ({ blob, url, annot, text }) => {
+      if (!state.boardDemo) {
+        const r = await fetch(`/api/granja/${encodeURIComponent(run)}/capturas/${encodeURIComponent(name)}`, { method: "POST", headers: { "x-arnes-token": TOKEN }, body: blob });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "no se pudo guardar la imagen marcada");
+      }
+      if (cur?.preview) URL.revokeObjectURL(cur.preview);
+      rv.shots[name] = { bad: true, nota, comment: text, annot, preview: url };
+      render();
+    },
+  });
 }
 
 /** Marca una captura bien o mal (otra vez el mismo botón la desmarca). */
@@ -430,6 +458,7 @@ export function markShot(btn) {
   const { name, nota } = btn.dataset;
   const bad = btn.dataset.shotmark === "bad";
   const cur = rv.shots[name];
+  if (cur?.preview && !(cur.bad && bad)) URL.revokeObjectURL(cur.preview); // marcarla bien descarta sus rayas
   if (cur && cur.bad === bad) delete rv.shots[name];
   else rv.shots[name] = { bad, nota: nota ?? cur?.nota ?? "", comment: cur?.comment ?? "" };
   render();

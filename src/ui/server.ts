@@ -10,7 +10,7 @@ import { sync } from "../core/engine.ts";
 import { initRepo } from "../core/init.ts";
 import { knownRepos, rememberRepo } from "../core/repos.ts";
 import { planta } from "./planta.ts";
-import { granjaCapture, granjaEvidence, granjaReport, granjaSteps, launchGranja, type GranjaLaunch } from "../core/granja.ts";
+import { granjaCapture, granjaEvidence, granjaReport, granjaSteps, MAX_ANNOTATED, saveAnnotated, launchGranja, type GranjaLaunch } from "../core/granja.ts";
 import { arrancar } from "../core/jardin.ts";
 import { addCard, board, discardCard, mergeCard, moveCard, parseColumn, removeCard, reviewCard, startCard, type CardRoles, type ReviewInput } from "../core/tablero.ts";
 import { apply, applyOne, identify, pickFolder, fileDiff, jardinView, overview, type Scope } from "./api.ts";
@@ -190,11 +190,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, opts: Opts, tok
   send(res, 200, out);
 }
 
-/** GET /api/granja/<id>[/flujo | /capturas/<n>.png]: informe, evidencia del QA y sus capturas. */
+/** GET /api/granja/<id>[/flujo | /capturas/<n>.png]: informe, evidencia del QA y sus capturas.
+ *  POST /api/granja/<id>/capturas/<n>.png (cuerpo PNG): la captura con las marcas del usuario. */
 function reportRoute(url: URL, method: string | undefined): Route | undefined {
   const m = url.pathname.match(/^\/api\/granja\/([^/]+)(?:\/(flujo)|\/capturas\/([^/]+))?$/);
-  if (!m || method !== "GET") return undefined;
+  if (!m || (method !== "GET" && !(method === "POST" && m[3]))) return undefined;
   const id = decodeURIComponent(m[1]!);
+  if (method === "POST") {
+    const name = decodeURIComponent(m[3]!);
+    return async ({ req, repo }) => (saveAnnotated(repo(), id, name, await readBody(req, MAX_ANNOTATED)), {});
+  }
   if (m[2]) return ({ repo }) => granjaEvidence(repo(), id);
   if (m[3]) {
     const name = decodeURIComponent(m[3]);
@@ -238,6 +243,23 @@ function plantaStream({ req, res, repo }: Ctx): typeof SENT {
 function repoChoices(opts: Opts): string[] {
   const first = opts.first ? [resolve(opts.first)] : [];
   return [...new Set([...first, ...knownRepos()])];
+}
+
+/** Cuerpo binario con tope (para no llenar la memoria con una petición enorme). */
+function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
+  return new Promise((ok, fail) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > max) {
+        fail(new Error("la imagen es demasiado grande"));
+        req.destroy();
+      } else chunks.push(chunk);
+    });
+    req.on("end", () => ok(Buffer.concat(chunks)));
+    req.on("error", fail);
+  });
 }
 
 function readJson(req: IncomingMessage): Promise<unknown> {

@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { granjaDir, granjaLotes, granjaRuns, launchGranja, ROLE, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
+import { annotatedName, granjaDir, granjaLotes, granjaRuns, launchGranja, ROLE, runGranja, type GranjaRun, type LoteTask } from "./granja.ts";
 import { addRejectionRule } from "./rechazos.ts";
 
 export const COLUMNS = ["porHacer", "enMarcha", "qa", "revisar", "bloqueada", "hecha"] as const;
@@ -329,8 +329,10 @@ export function reviewCard(repo: string, id: string, input: ReviewInput, deps: {
   // La ruta de cada captura va en el texto: si la IA necesita verla, la abre (solo las que están mal).
   const shotDir = join(granjaDir(repo) ?? "", card.runId, "capturas");
   const shotLines = shots.map((x) => {
-    const file = join(shotDir, x.name);
-    return `- ${x.nota ? `«${x.nota}»` : x.name}: ${x.comment}${existsSync(file) ? ` (captura: ${file})` : ""}`;
+    // Si el usuario rayó la captura, la IA recibe esa (con sus marcas numeradas).
+    const marked = join(shotDir, annotatedName(x.name));
+    const file = existsSync(marked) ? marked : join(shotDir, x.name);
+    return `- ${x.nota ? `«${x.nota}»` : x.name}: ${x.comment}${existsSync(file) ? ` (${file === marked ? "captura con las marcas del usuario" : "captura"}: ${file})` : ""}`;
   });
   const task = `${card.task}
 

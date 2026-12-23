@@ -30,4 +30,5 @@ R: respuesta. — usuario, AAAA-MM-DD
   del desarrollo a la derecha. Cada tarea tiene además su página de detalle completo.
 - **2026-12-23 — ¿Cómo se rechaza el diseño?** Captura por captura: cada una se marca ✓ bien o ✕ mal, y las malas
   llevan su motivo. Al rechazar, la IA recibe solo esas (con la ruta de la imagen por si necesita verla) y la orden
-  de no tocar lo demás; las no marcadas se dan por buenas.
+  de no tocar lo demás; las no marcadas se dan por buenas. Al hacer clic, la captura se abre en grande para rayar,
+  encerrar, poner flechas y clavar comentarios numerados; la IA recibe esa imagen marcada (`.anotada.png`).

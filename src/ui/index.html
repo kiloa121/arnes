@@ -254,6 +254,31 @@
   .shotf.bad { border-color: var(--red); background: #1c1311; }
   .shotf textarea { width: 100%; resize: vertical; background: var(--panel); border: 1px solid #4a2620; border-radius: 6px; color: var(--text); font: 13px/1.4 var(--body); padding: var(--s2); }
   .marks { display: flex; gap: var(--s1); }
+  .shotf .shot { position: relative; cursor: zoom-in; }
+  .shotf .zoom { position: absolute; right: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; background: #000b; color: var(--text); font-size: 11px; opacity: 0; transition: opacity .15s; }
+  .shotf .shot:hover .zoom, .shotf .shot:focus-visible .zoom { opacity: 1; }
+  .shotf .anote { margin: 0; color: #f3a598; font-size: 12px; white-space: pre-wrap; }
+  /* Editor de capturas: grande, con herramientas arriba y comentarios a la derecha. */
+  dialog.annot { width: 96vw; max-width: 96vw; height: 94vh; max-height: 94vh; }
+  dialog.annot[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .anh { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+  .anh h2 { margin: 0 var(--s3) 0 0; color: var(--text); text-transform: none; font-size: 16px; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .anh .tools { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; }
+  .anh .tools button { border: 0; min-height: 32px; }
+  .anh .tools button[aria-pressed="true"] { background: #2e1915; color: #ff6b5e; font-weight: 600; }
+  .anb { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
+  .stage { display: grid; place-items: center; overflow: auto; padding: var(--s4); background: #0c0e0d; }
+  .stage canvas { max-width: 100%; max-height: calc(94vh - 110px); border-radius: 6px; box-shadow: 0 8px 30px #000a; touch-action: none; cursor: crosshair; }
+  .stage canvas[data-tool="pin"] { cursor: copy; }
+  .anside { border-left: 1px solid var(--line); padding: var(--s4); display: grid; gap: var(--s3); align-content: start; overflow: auto; }
+  .anside .lbl { display: grid; gap: var(--s2); font-size: 13px; color: var(--muted); }
+  .anside textarea, .pins input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: 13px/1.4 var(--body); padding: var(--s2); }
+  .pins { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .pins li { display: grid; grid-template-columns: 24px 1fr 28px; gap: var(--s2); align-items: center; }
+  .pins .pn { width: 22px; height: 22px; border-radius: 50%; background: #ff3b30; color: #fff; display: grid; place-items: center; font: 700 11px var(--display); }
+  .pins button { min-height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }
+  .anside .hint { font-size: 12px; margin: 0; }
+  @media (max-width: 900px) { .anb { grid-template-columns: 1fr; } .anside { border-left: 0; border-top: 1px solid var(--line); } }
   .marks button { flex: 1; min-height: 32px; padding: 0 var(--s2); font-size: 12px; background: none; }
   .marks button[data-shotmark="ok"][aria-pressed="true"] { background: #1f2c12; border-color: var(--lime); color: var(--lime); }
   .marks button[data-shotmark="bad"][aria-pressed="true"] { background: #2e1915; border-color: var(--red); color: var(--red); }
@@ -453,6 +478,7 @@
 <dialog id="modal" aria-labelledby="modal-t"></dialog>
 <dialog id="drawer" class="drawer" aria-labelledby="drawer-t"></dialog>
 <dialog id="ask" class="ask" aria-labelledby="ask-t"></dialog>
+<dialog id="annot" class="annot" aria-labelledby="annot-t"></dialog>
 
 <script type="module" src="/ui/main.js"></script>
 </body>
