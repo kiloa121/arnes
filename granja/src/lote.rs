@@ -2,9 +2,10 @@
 //! así que no se pisan. Con Orca, cada tarea corre en una terminal visible de Orca para
 //! seguirla en vivo; sin Orca, en un proceso en segundo plano con su log.
 //!
-//! Orca CLI (`orca skills get orca-cli`): `terminal create --worktree active --title --command
+//! Orca CLI (`orca skills get orca-cli`): `terminal create --worktree path:<carpeta> --title --command
 //! [--shell cmd.exe] --json` devuelve `result.terminal.handle`; `terminal show --terminal <h> --json`
-//! informa `connected: false` cuando la terminal se cerró.
+//! informa `connected: false` cuando la terminal se cerró. Para que la carpeta de cada tarea salga en
+//! la barra de Orca: `repo set --repo path:<repo> --external-worktree-visibility show`.
 
 use crate::pipeline;
 use anyhow::{Context, Result, bail};
@@ -52,6 +53,19 @@ fn orca_json(orca: &Path, cwd: &Path, args: &[&str]) -> Result<Value> {
     Ok(v)
 }
 
+/// Ruta como la entiende Orca: absoluta, con `/` y sin el prefijo `\\?\` de Windows.
+pub fn orca_path(p: &Path) -> String {
+    p.to_string_lossy().trim_start_matches(r"\\?\").replace('\\', "/")
+}
+
+/// Que Orca muestre en su barra las carpetas de la granja de este repo (cada tarea, su worktree).
+fn mostrar_en_orca(orca: &Path, repo: &Path) {
+    let sel = format!("path:{}", orca_path(repo));
+    if let Err(e) = orca_json(orca, repo, &["repo", "set", "--repo", &sel, "--external-worktree-visibility", "show"]) {
+        eprintln!("! Orca no mostrará las carpetas de las tareas en su barra: {e:#}");
+    }
+}
+
 /// Comillas para una línea de comandos tecleada en cmd.exe o sh.
 fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', ""))
@@ -70,6 +84,9 @@ pub fn lanzar(
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
     let dir = pipeline::reports_dir(repo)?.join("lotes").join(stamp.to_string());
     std::fs::create_dir_all(&dir)?;
+    if let Some(orca) = orca {
+        mostrar_en_orca(orca, repo);
+    }
     let mut out = Vec::new();
     for (i, texto) in tareas.iter().enumerate() {
         let n = i + 1;
@@ -86,17 +103,29 @@ pub fn lanzar(
 
         let (vigilancia, donde) = match orca {
             Some(orca) => {
+                // La carpeta se crea antes para que la terminal de la IA viva dentro de ella en Orca.
+                let p = pipeline::prepare(repo, texto)?;
+                args.extend(["--en".into(), p.worktree.display().to_string()]);
                 let line = std::iter::once(exe.display().to_string())
                     .chain(args.iter().cloned())
                     .map(|a| quote(&a))
                     .collect::<Vec<_>>()
                     .join(" ");
                 let title = format!("granja {n}: {}", corto(texto, 40));
-                let mut cmd = vec!["terminal", "create", "--worktree", "active", "--title", &title, "--command", &line];
+                let wt = format!("path:{}", orca_path(&p.worktree));
+                let mut cmd = vec!["terminal", "create", "--worktree", &wt, "--title", &title, "--command", &line];
                 if cfg!(windows) {
                     cmd.extend(["--shell", "cmd.exe"]);
                 }
-                let v = orca_json(orca, repo, &cmd)?;
+                let v = match orca_json(orca, repo, &cmd) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        // Sin terminal no hay tarea: no se deja la carpeta huérfana.
+                        let _ = crate::git::worktree_remove(repo, &p.worktree);
+                        let _ = crate::git::branch_delete(repo, &p.branch);
+                        return Err(e);
+                    }
+                };
                 let handle =
                     v["result"]["terminal"]["handle"].as_str().context("orca no devolvió la terminal")?.to_string();
                 (Vigilancia::Orca(handle.clone()), format!("terminal de Orca «{title}»"))
@@ -183,5 +212,12 @@ mod tests {
     fn titulo_corto() {
         assert_eq!(super::corto("hola", 40), "hola");
         assert_eq!(super::corto("añadir validación\nmás detalle", 9), "añadir va…");
+    }
+
+    #[test]
+    fn ruta_para_orca() {
+        use std::path::Path;
+        assert_eq!(super::orca_path(Path::new(r"\\?\C:\Users\x\.granja\wt")), "C:/Users/x/.granja/wt");
+        assert_eq!(super::orca_path(Path::new("/home/x/wt")), "/home/x/wt");
     }
 }

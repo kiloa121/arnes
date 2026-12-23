@@ -43,6 +43,9 @@ enum Cmd {
         /// Escribir el resultado en JSON al terminar (lo usa `paralelo`)
         #[arg(long, hide = true)]
         resultado: Option<PathBuf>,
+        /// Trabajar en una carpeta ya preparada por `paralelo` (para que Orca la muestre desde el principio)
+        #[arg(long, hide = true)]
+        en: Option<PathBuf>,
     },
     /// Varias tareas a la vez, cada una en su rama; con Orca, cada una en una terminal visible
     Paralelo {
@@ -154,7 +157,7 @@ fn real_main() -> Result<()> {
     match cli.cmd {
         Cmd::Init { force } => init(&repo, force),
         Cmd::Doctor => doctor(&repo),
-        Cmd::Run { tarea, roles, tarea_archivo, resultado } => {
+        Cmd::Run { tarea, roles, tarea_archivo, resultado, en } => {
             let task = match &tarea_archivo {
                 Some(f) => std::fs::read_to_string(f).with_context(|| format!("no se pudo leer {}", f.display()))?,
                 None => tarea.join(" "),
@@ -163,7 +166,7 @@ fn real_main() -> Result<()> {
                 let (roles, max_attempts) = roles.resolve(&cfg);
                 // Junto al resultado, el paso en curso (lo lee el tablero de la interfaz).
                 let estado = resultado.as_ref().map(|f| f.with_extension("estado"));
-                run(&repo, &cfg, RunOptions { task, roles, max_attempts }, estado)
+                run(&repo, &cfg, RunOptions { task, roles, max_attempts, worktree: en }, estado)
             });
             if let Some(f) = resultado {
                 let r = match &out {

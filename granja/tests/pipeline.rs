@@ -90,7 +90,7 @@ fn roles() -> Roles {
 }
 
 fn run(repo: &Path, cfg: &Config, task: &str) -> pipeline::Outcome {
-    let opts = RunOptions { task: task.into(), roles: roles(), max_attempts: cfg.max_attempts };
+    let opts = RunOptions { task: task.into(), roles: roles(), max_attempts: cfg.max_attempts, worktree: None };
     pipeline::run(repo, cfg, &opts, &mut |_, _| {}).unwrap()
 }
 
@@ -147,7 +147,7 @@ fn ciclo_completo() {
 
     // 3c. Por defecto una sola IA: aprueban los checks, sin QA ni revisión.
     let solo = Roles { implement: Some(Role { agent: "fake".into(), model: None }), qa: None, review: None };
-    let opts = RunOptions { task: "Crear hola.txt".into(), roles: solo, max_attempts: 3 };
+    let opts = RunOptions { task: "Crear hola.txt".into(), roles: solo, max_attempts: 3, worktree: None };
     let out = pipeline::run(&repo, &cfg, &opts, &mut |_, _| {}).unwrap();
     assert!(out.approved, "{}", out.reason);
     let kinds: Vec<Kind> = out.steps.iter().map(|s| s.kind).collect();
@@ -158,4 +158,21 @@ fn ciclo_completo() {
     git::branch_delete(&repo, &out.branch).unwrap();
     assert!(!out.worktree.exists());
     assert!(git::branch_delete(&repo, "main").is_err(), "nunca borra ramas que no son de la granja");
+}
+
+#[test]
+fn retoma_la_carpeta_que_preparo_paralelo() {
+    let (repo, cfg) = setup();
+    let p = pipeline::prepare(&repo, "Crear hola.txt").unwrap();
+    let opts = RunOptions {
+        task: "Crear hola.txt".into(),
+        roles: roles(),
+        max_attempts: cfg.max_attempts,
+        worktree: Some(p.worktree.clone()),
+    };
+    let out = pipeline::run(&repo, &cfg, &opts, &mut |_, _| {}).unwrap();
+    assert_eq!((out.id.as_str(), out.branch.as_str()), (p.id.as_str(), p.branch.as_str()));
+    assert_eq!(out.worktree, p.worktree, "trabaja en la carpeta que ya mostraba Orca, no crea otra");
+    // Una carpeta que no es de la granja (el propio repo, en main) no se adopta.
+    assert!(pipeline::adopt(&repo, &repo).is_err());
 }

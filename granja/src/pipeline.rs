@@ -12,7 +12,7 @@ use crate::agent::{self, AgentRun};
 use crate::config::{Config, Role};
 use crate::git;
 use crate::process;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -224,6 +224,39 @@ pub struct RunOptions {
     pub task: String,
     pub roles: crate::config::Roles,
     pub max_attempts: u32,
+    /// Carpeta de trabajo ya creada con [`prepare`] (la usa `paralelo` para abrirla en Orca antes de empezar).
+    pub worktree: Option<PathBuf>,
+}
+
+/// Carpeta de trabajo aislada de una ejecución.
+pub struct Prepared {
+    pub id: String,
+    pub branch: String,
+    pub base: String,
+    pub worktree: PathBuf,
+}
+
+/// Crea la rama `granja/<id>` y su carpeta de trabajo, partiendo del HEAD del repo.
+pub fn prepare(repo: &Path, task: &str) -> Result<Prepared> {
+    let repo_name = repo.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "repo".into());
+    let id = format!("{}-{}", now_id(), slug(task));
+    let branch = format!("granja/{id}");
+    let base = git::head(repo)?;
+    let worktree = worktrees_dir().join(&repo_name).join(&id);
+    git::worktree_add(repo, &worktree, &branch, &base)?;
+    Ok(Prepared { id, branch, base, worktree })
+}
+
+/// Retoma una carpeta creada con [`prepare`]: tiene que ser de este repo y estar en una rama de la granja.
+pub fn adopt(repo: &Path, worktree: &Path) -> Result<Prepared> {
+    let same_repo = git::common_dir(worktree).ok().and_then(|d| d.canonicalize().ok())
+        == git::common_dir(repo).ok().and_then(|d| d.canonicalize().ok());
+    let branch = git::current_branch(worktree).unwrap_or_default();
+    if !same_repo || !branch.starts_with("granja/") {
+        bail!("{} no es una carpeta de trabajo de la granja de este repo", worktree.display());
+    }
+    let id = branch.trim_start_matches("granja/").to_string();
+    Ok(Prepared { id, branch, base: git::head(worktree)?, worktree: worktree.to_path_buf() })
 }
 
 fn now_id() -> String {
@@ -256,14 +289,12 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
         cfg.agent(&r.agent)?;
     }
 
-    let repo_name = repo.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "repo".into());
-    let id = format!("{}-{}", now_id(), slug(&opts.task));
-    let branch = format!("granja/{id}");
-    let base = git::head(repo)?;
-    let worktree = worktrees_dir().join(&repo_name).join(&id);
+    let Prepared { id, branch, base, worktree } = match &opts.worktree {
+        Some(w) => adopt(repo, w)?,
+        None => prepare(repo, &opts.task)?,
+    };
     let dir = reports_dir(repo)?.join(&id);
     std::fs::create_dir_all(&dir)?;
-    git::worktree_add(repo, &worktree, &branch, &base)?;
 
     let mut out = Outcome {
         id: id.clone(),
