@@ -25,6 +25,7 @@ pub enum Kind {
     Checks,
     Qa,
     Review,
+    Audit,
 }
 
 impl Kind {
@@ -35,6 +36,7 @@ impl Kind {
             Kind::Checks => "verifica",
             Kind::Qa => "QA",
             Kind::Review => "revisa",
+            Kind::Audit => "audita",
         }
     }
 }
@@ -144,10 +146,20 @@ pub fn implement_prompt(cfg: &Config, task: &str, attempt: u32, feedback: Option
     }
     p += &format!(
         "## Reglas\n\
-         - Sigue AGENTS.md y las convenciones del repo. Cambios mínimos y enfocados; no dupliques código existente.\n\
+         - Sigue AGENTS.md (incluida su sección de Calidad) y las convenciones del repo. Cambios mínimos y enfocados.\n\
+         - Antes de escribir, busca lo que ya existe y reutilízalo; no dupliques código.\n\
+         - Usa las skills `buenas-practicas` (diseño y guía de la tecnología del repo) y, si tocas entradas, \
+         autenticación, datos personales o red, `seguridad`.\n\
          - Si hay un error, busca la causa raíz; no lo silencies ni desactives tests.\n\
-         - Antes de terminar ejecuta {} y deja todo pasando.\n\
-         - Responde al final con un resumen de máximo 3 líneas de lo que cambiaste.\n",
+         - Antes de terminar ejecuta {} y deja todo pasando.\n\n\
+         ## Autorrevisión antes de terminar\n\
+         Relee tu diff como un revisor exigente y corrige lo que falle:\n\
+         - Diseño: ¿cada pieza tiene una responsabilidad?, ¿mezcla capas (negocio en la interfaz o el controlador)?\n\
+         - Seguridad: ¿confía en datos de fuera sin validar?, ¿hay secretos, SQL armado con texto, autorización solo en el cliente?\n\
+         - Duplicación: ¿reimplementa algo que ya existe en el repo?\n\
+         - Datos: ¿cambios de esquema sin migración?, ¿consultas sin índice o N+1?\n\
+         - Tests: ¿cubren el caso normal, los bordes y los errores?\n\n\
+         Responde al final con un resumen de máximo 3 líneas de lo que cambiaste.\n",
         checks_line(cfg)
     );
     p
@@ -173,15 +185,31 @@ pub fn qa_prompt(cfg: &Config, task: &str, stat: &str) -> String {
     )
 }
 
-pub fn review_prompt(task: &str, diff: &str) -> String {
+pub fn review_prompt(task: &str, diff: &str, audit: Option<&str>) -> String {
+    let audit = audit
+        .map(|a| {
+            format!(
+                "## Auditoría de dependencias\n\
+                 Salida de la auditoría del repo. Solo cuenta lo que esta tarea añadió o actualizó \
+                 (compáralo con el diff); lo heredado no es motivo para pedir cambios.\n```\n{a}\n```\n\n"
+            )
+        })
+        .unwrap_or_default();
     format!(
-        "Eres REVISOR de código en una granja de software. NO modifiques archivos ni ejecutes comandos que cambien nada.\n\n\
+        "Eres REVISOR de código en una granja de software. NO modifiques archivos ni ejecutes comandos que cambien nada.\n\
+         Revisa con el estándar de AGENTS.md (sección Calidad) y las skills `buenas-practicas` y `seguridad`.\n\n\
          ## Tarea que se implementó\n{task}\n\n\
          ## Revisa el diff de abajo buscando\n\
-         - bugs y casos no cubiertos; que la tarea esté completa;\n\
-         - seguridad (secretos, inyección, validación);\n\
-         - duplicación de código existente y respeto de las convenciones del repo.\n\
+         - Corrección: bugs, casos no cubiertos y que la tarea esté completa.\n\
+         - Diseño: una responsabilidad por pieza, capas separadas (sin negocio en interfaz ni controladores), \
+         dependencias inyectadas, abstracciones justificadas (ni de más ni de menos).\n\
+         - Seguridad: validación de entradas, autorización en el servidor, secretos, inyección (SQL, comandos, HTML), \
+         datos personales en logs.\n\
+         - Duplicación: código que ya existe en el repo y respeto de sus convenciones.\n\
+         - Datos: migraciones para cambios de esquema, consultas parametrizadas, índices, N+1, transacciones.\n\
+         - Tests: que cubran el comportamiento nuevo, los bordes y los errores.\n\
          Ignora gustos de estilo menores. Si algo no está claro en el diff, puedes leer archivos del repo.\n\n\
+         {audit}\
          Termina con UNA línea exacta, sin nada después:\n\
          VEREDICTO: APROBADO\n\
          o bien\n\
@@ -312,6 +340,8 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
             feedback = Some(fb);
             continue;
         }
+        // 2b. Auditoría de dependencias: informa al revisor, nunca bloquea.
+        let audit = if cfg.audit { run_audit(cfg, attempt, &worktree, &dir, timeout, &mut out, progress)? } else { None };
 
         // 3. QA
         if let Some(qa) = &opts.roles.qa {
@@ -352,7 +382,7 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
                 rv,
                 Kind::Review,
                 attempt,
-                &review_prompt(&opts.task, &diff),
+                &review_prompt(&opts.task, &diff, audit.as_deref()),
                 &worktree,
                 &dir,
                 timeout,
@@ -507,6 +537,44 @@ fn run_checks(
     Ok(None)
 }
 
+/// Corre las auditorías que encajan con el repo. Devuelve la salida de las que encontraron algo
+/// (para el revisor); su paso queda en el informe pero nunca genera correcciones ni corta el ciclo.
+fn run_audit(
+    cfg: &Config,
+    attempt: u32,
+    wt: &Path,
+    dir: &Path,
+    timeout: Duration,
+    out: &mut Outcome,
+    progress: Progress,
+) -> Result<Option<String>> {
+    let mut found = vec![];
+    for (i, cmd) in crate::config::audit_commands(wt).iter().enumerate() {
+        let log = dir.join(format!("{attempt}-audit-{i}.log"));
+        progress(&placeholder(attempt, Kind::Audit, cmd, &log), false);
+        let o = process::run(process::shell(cmd), wt, None, &log, timeout)?;
+        let tail = process::tail(&o.text, cfg.max_feedback_chars);
+        let step = Step {
+            attempt,
+            kind: Kind::Audit,
+            who: cmd.clone(),
+            ok: o.ok(),
+            detail: if o.ok() { String::new() } else { last_meaningful_line(&tail) },
+            seconds: o.duration.as_secs(),
+            tokens: 0,
+            estimated: false,
+            cost_usd: None,
+            log: log.display().to_string(),
+        };
+        progress(&step, true);
+        out.steps.push(step);
+        if !o.ok() {
+            found.push(format!("$ {cmd}\n{tail}"));
+        }
+    }
+    Ok(if found.is_empty() { None } else { Some(found.join("\n\n")) })
+}
+
 fn finish(out: Outcome) -> Result<Outcome> {
     std::fs::write(out.dir.join("run.json"), serde_json::to_string_pretty(&out)?)?;
     std::fs::write(out.dir.join("informe.md"), crate::report::markdown(&out))?;
@@ -549,6 +617,21 @@ mod tests {
         assert!(p.contains("Intento 2") && p.contains("falla X") && p.contains("`npm test`"));
         let qa = qa_prompt(&cfg, "t", "a.ts | 2 +");
         assert!(qa.contains("VEREDICTO: FALLA") && qa.contains("obscura") && qa.contains("6. No hagas commit"));
-        assert!(review_prompt("t", "+x").contains("```diff\n+x"));
+        assert!(review_prompt("t", "+x", None).contains("```diff\n+x"));
+    }
+
+    #[test]
+    fn prompts_carry_the_quality_standard() {
+        let p = implement_prompt(&Config::default(), "t", 1, None);
+        assert!(p.contains("Autorrevisión"), "el implementador se autorrevisa");
+        assert!(p.contains("`buenas-practicas`") && p.contains("`seguridad`"));
+        let r = review_prompt("t", "+x", None);
+        for area in ["Diseño", "Seguridad", "Duplicación", "Datos"] {
+            assert!(r.contains(area), "el revisor revisa {area}");
+        }
+        assert!(!r.contains("Auditoría de dependencias"));
+        let r = review_prompt("t", "+x", Some("lodash: prototype pollution"));
+        assert!(r.contains("Auditoría de dependencias") && r.contains("lodash: prototype pollution"));
+        assert!(r.contains("añadió o actualizó"), "solo cuenta lo que trajo la tarea");
     }
 }

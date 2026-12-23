@@ -235,7 +235,7 @@ function readLog(path: string, max = MAX_LOG): string {
 
 /** Sala fija según el paso de la granja; en "implementa" la decide lo que esté haciendo. */
 function kindOfStep(step: string | undefined, fallback: Kind): Kind {
-  if (step === "verifica" || step === "QA") return "prueba";
+  if (step === "verifica" || step === "QA" || step === "audita") return "prueba";
   if (step === "revisa") return "dirige";
   if (step === "preparar") return "programa";
   return fallback;

@@ -103,6 +103,8 @@ pub struct Config {
     pub setup: Vec<String>,
     /// Verificación determinista: tests, build, lint. No gasta tokens.
     pub checks: Vec<String>,
+    /// Auditoría de dependencias tras los checks (solo informa al revisor; nunca bloquea).
+    pub audit: bool,
     pub roles: Roles,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub agents: BTreeMap<String, AgentSpec>,
@@ -118,6 +120,7 @@ impl Default for Config {
             max_cost_usd: None,
             setup: vec![],
             checks: vec![],
+            audit: true,
             roles: Roles::default(),
             agents: BTreeMap::new(),
         }
@@ -263,6 +266,46 @@ impl Config {
     }
 }
 
+/// Auditorías de dependencias que encajan con el repo y cuya herramienta está disponible.
+/// Se detectan en cada ejecución: así las reciben también los repos con un `granja.toml` antiguo.
+pub fn audit_commands(repo: &Path) -> Vec<String> {
+    let has = |f: &str| repo.join(f).exists();
+    let installed = |cmd: &str, sub: &[&str]| {
+        std::process::Command::new(cmd)
+            .args(sub)
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    };
+    let mut out = vec![];
+    if has("package-lock.json") {
+        out.push("npm audit --audit-level=high".into());
+    } else if has("pnpm-lock.yaml") {
+        out.push("pnpm audit --audit-level high".into());
+    }
+    let dotnet = std::fs::read_dir(repo)
+        .map(|it| {
+            it.flatten().any(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                n.ends_with(".sln") || n.ends_with(".csproj")
+            })
+        })
+        .unwrap_or(false);
+    if dotnet {
+        out.push("dotnet list package --vulnerable --include-transitive".into());
+    }
+    if has("Cargo.lock") && installed("cargo", &["audit"]) {
+        out.push("cargo audit".into());
+    }
+    if (has("requirements.txt") || has("pyproject.toml")) && installed("pip-audit", &[]) {
+        out.push("pip-audit".into());
+    }
+    out
+}
+
 /// Detecta la verificación y la preparación según el tipo de proyecto.
 pub fn detect_project(repo: &Path) -> (Vec<String>, Vec<String>) {
     let mut setup = vec![];
@@ -324,6 +367,20 @@ mod tests {
         assert_eq!(Role::parse("claude:sonnet"), Role { agent: "claude".into(), model: Some("sonnet".into()) });
         let r = Role::parse("opencode:opencode/deepseek-v4.1-flash-free");
         assert_eq!(r.model.as_deref(), Some("opencode/deepseek-v4.1-flash-free"));
+    }
+
+    #[test]
+    fn audit_only_with_a_tool_that_fits_the_repo() {
+        let dir = std::env::temp_dir().join(format!("granja-audit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(audit_commands(&dir).is_empty(), "sin manifiestos no hay auditoría");
+        std::fs::write(dir.join("package-lock.json"), "{}").unwrap();
+        assert_eq!(audit_commands(&dir), ["npm audit --audit-level=high"]);
+        std::fs::write(dir.join("App.sln"), "").unwrap();
+        assert!(audit_commands(&dir).contains(&"dotnet list package --vulnerable --include-transitive".to_string()));
+        assert!(Config::default().audit, "la auditoría viene activada");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
