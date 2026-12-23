@@ -10,7 +10,8 @@
     "arnes": "node src/cli/main.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test && npm run fmt:rust",
+    "fmt:rust": "cargo fmt --check --manifest-path granja/Cargo.toml && cargo fmt --check --manifest-path app/Cargo.toml"
   },
   "dependencies": {
     "smol-toml": "^1.4.2",

@@ -30,7 +30,7 @@ import { budgetWarnings } from "../core/budget.ts";
 import { addFromSource, listSource, readSources, updateSources, type AddResult } from "../core/sources.ts";
 import { rememberRepo } from "../core/repos.ts";
 import { initRepo } from "../core/init.ts";
-import { scanWeeds, weedTask } from "../core/jardin.ts";
+import { newWeedHits, scanWeeds, weedTask } from "../core/jardin.ts";
 import { granjaBin } from "../ui/api.ts";
 import { startUi } from "../ui/server.ts";
 
@@ -74,7 +74,7 @@ Skills desde GitHub (o cualquier repo git):
   sources [--profile <p>]       Lista los orígenes importados
 
 Jardín (malas prácticas prohibidas, en .arnes/jardin/):
-  jardin [--exit-code] [-v]     Busca las malas hierbas en todo el repo (sin IA)
+  jardin [--exit-code] [--desde <rama>] [-v]  Busca las malas hierbas (sin IA); --desde: solo las nuevas, falla si hay
   jardin arrancar <id>          La granja las corrige todas en una rama aislada
 
 Interfaz gráfica:
@@ -146,6 +146,7 @@ function main(argv: string[]): number {
       "dry-run": { type: "boolean" },
       force: { type: "boolean" },
       "exit-code": { type: "boolean" },
+      desde: { type: "string" },
       profile: { type: "string", multiple: true },
       skill: { type: "string", multiple: true },
       list: { type: "boolean" },
@@ -360,6 +361,14 @@ function main(argv: string[]): number {
         console.log(c.dim(`Sin malas hierbas definidas. Créalas en ${HARNESS_DIR}/jardin/<id>.md (ver docs/JARDIN.md).`));
         return 0;
       }
+      // --desde <rama> (o GRANJA_BASE, que pone la granja): solo lo nuevo respecto a esa base, y falla si hay algo.
+      const desde = values.desde ?? process.env.GRANJA_BASE;
+      if (sub === "revisar" && desde) {
+        const nuevas = newWeedHits(root, h.weeds, desde);
+        for (const x of nuevas) console.log(`${c.yellow("✗")} ${c.bold(x.weed)} ${x.file}:${x.line}  ${c.dim(x.text)}`);
+        console.log(nuevas.length ? c.yellow(`\n${nuevas.length} mala(s) hierba(s) nueva(s) respecto a ${desde}.`) : `${c.green("✓")} sin malas hierbas nuevas respecto a ${desde}`);
+        return nuevas.length ? 2 : 0;
+      }
       const hits = scanWeeds(root, h.weeds);
       if (sub === "revisar") {
         for (const w of h.weeds) {
@@ -384,7 +393,7 @@ function main(argv: string[]): number {
         const r = spawnSync(bin, ["-C", root, "run", weedTask(w, mine)], { stdio: "inherit" });
         return r.status ?? 1;
       }
-      throw new HarnessError("uso: arnes jardin [revisar] [--exit-code] | arrancar <id>");
+      throw new HarnessError("uso: arnes jardin [revisar] [--exit-code] [--desde <rama>] | arrancar <id>");
     }
 
     case "ui": {

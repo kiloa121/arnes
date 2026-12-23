@@ -103,6 +103,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 ### Decisiones vigentes
 
 - 2026-12-23 El estándar de calidad vive en el perfil `calidad`, heredado por `jarvis` → `.arnes/brain/decisiones/2026-12-23-perfil-calidad.md`
+- 2026-12-23 Cada error repetible termina en la regla determinista más fuerte posible → `.arnes/brain/decisiones/2026-12-23-reglas-deterministas.md`
 - 2026-12-18 La interfaz anima siempre: no depende de la opción de animaciones de Windows → `.arnes/brain/decisiones/2026-12-18-animaciones-siempre.md`
 - 2026-12-18 La planta muestra cualquier IA del proyecto: el hook del guardián anota la actividad → `.arnes/brain/decisiones/2026-12-18-planta-todas-las-ias.md`
 - 2026-12-17 La granja trabaja con una sola IA por defecto; QA y revisión son opcionales → `.arnes/brain/decisiones/2026-12-17-granja-una-ia.md`

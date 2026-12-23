@@ -10,7 +10,7 @@
     ".agents/skills/buenas-practicas/references/movil-cli-iac.md": "dfad2f8bedf90d595334edfdd7f04b3cdc388bd0db0698d02d3395ff706e42a9",
     ".agents/skills/buenas-practicas/SKILL.md": "b22db5f9b7e64207c0f56f6e3c1cfd86f727ba2ea829b02b2ae1f94ee136fde5",
     ".agents/skills/cerebro/SKILL.md": "6b08154dd54e366c653420ce84ccd490d1bc7892cce0a5ec206af9785a7d954d",
-    ".agents/skills/jardin/SKILL.md": "8d46f59d04a5c4d7240d8ceec5da47903257a88c26010062c2cd32dbc99aac09",
+    ".agents/skills/jardin/SKILL.md": "262f8acdf122f947a7256096af77e90c8986bb44ca29e13988853db8e7ccca27",
     ".agents/skills/proyecto-nuevo/SKILL.md": "8b08fb223d4fe5d70312b02b63306abe13084a3873c5886d5ba52fba635f0019",
     ".agents/skills/seguridad/SKILL.md": "1cdc3e231d6ceeb5b6d7a5c565ba54a3398e17ce63f54076e500e3fea001d581",
     ".claude/settings.json": "789c308a3c4ef794e3a2c75f7f8d6c98b4cc778990e5e59898d1834d9ca43b21",
@@ -21,12 +21,12 @@
     ".claude/skills/buenas-practicas/references/movil-cli-iac.md": "dfad2f8bedf90d595334edfdd7f04b3cdc388bd0db0698d02d3395ff706e42a9",
     ".claude/skills/buenas-practicas/SKILL.md": "b22db5f9b7e64207c0f56f6e3c1cfd86f727ba2ea829b02b2ae1f94ee136fde5",
     ".claude/skills/cerebro/SKILL.md": "6b08154dd54e366c653420ce84ccd490d1bc7892cce0a5ec206af9785a7d954d",
-    ".claude/skills/jardin/SKILL.md": "8d46f59d04a5c4d7240d8ceec5da47903257a88c26010062c2cd32dbc99aac09",
+    ".claude/skills/jardin/SKILL.md": "262f8acdf122f947a7256096af77e90c8986bb44ca29e13988853db8e7ccca27",
     ".claude/skills/proyecto-nuevo/SKILL.md": "8b08fb223d4fe5d70312b02b63306abe13084a3873c5886d5ba52fba635f0019",
     ".claude/skills/seguridad/SKILL.md": "1cdc3e231d6ceeb5b6d7a5c565ba54a3398e17ce63f54076e500e3fea001d581",
     ".cursor/hooks.json": "4ca88d8a42eee4689f24456a9361e541fdea58294692e50bff1ce10c55f08540",
     ".github/hooks/arnes.json": "2617f10368de1d652b675b1e536fd1a3d026b45d893003e512de4503f4490d9b",
-    "AGENTS.md": "52a7bf7a775078e3657e1342121e052eb0060784d1606954023a5cd7890cca48",
+    "AGENTS.md": "68bc2f5283fcf8ea1d7785b0e2e40b0dc957f727821bb424405269a0bae7eb9e",
     "CLAUDE.md": "1223d19d1cf5f6c1d4e40813b093088ab6150cc86ba4740dd1f1ebb78131fcdb"
   }
 }

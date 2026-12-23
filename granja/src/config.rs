@@ -304,6 +304,20 @@ pub fn audit_commands(repo: &Path) -> Vec<String> {
     out
 }
 
+/// ¿Hay un ejecutable con ese nombre en el PATH? (en Windows también `.cmd`/`.exe`, como los de npm).
+pub fn on_path(name: &str) -> bool {
+    let exts: &[&str] = if cfg!(windows) { &["", ".cmd", ".exe", ".bat"] } else { &[""] };
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| exts.iter().any(|e| d.join(format!("{name}{e}")).is_file())))
+        .unwrap_or(false)
+}
+
+/// Check del jardín de arnes: si el repo usa arnes, falla cuando la tarea trae malas hierbas
+/// nuevas respecto a la base (lo heredado no cuenta). Es la regla determinista que no depende de la IA.
+pub fn jardin_check(repo: &Path, base: &str) -> Option<String> {
+    (repo.join(".arnes").is_dir() && on_path("arnes")).then(|| format!("arnes jardin --desde {base}"))
+}
+
 /// ¿La auditoría encontró algo? Falla del comando o, como `dotnet` (sale con 0 aunque los haya),
 /// el aviso de paquetes vulnerables en su salida.
 pub fn audit_found(ok: bool, text: &str) -> bool {
@@ -383,8 +397,12 @@ mod tests {
         assert_eq!(audit_commands(&dir), ["npm audit --audit-level=high"]);
         std::fs::write(dir.join("App.sln"), "").unwrap();
         std::fs::write(dir.join("App.csproj"), "").unwrap();
-        assert!(audit_commands(&dir).contains(&"dotnet list \"App.sln\" package --vulnerable --include-transitive".to_string()));
+        assert!(
+            audit_commands(&dir)
+                .contains(&"dotnet list \"App.sln\" package --vulnerable --include-transitive".to_string())
+        );
         assert!(Config::default().audit, "la auditoría viene activada");
+        assert_eq!(jardin_check(&dir, "abc123"), None, "sin .arnes no hay check del jardín");
         // dotnet sale con 0 aunque encuentre vulnerables: se decide por el texto.
         assert!(audit_found(true, "Project App has the following vulnerable packages\n > lodash"));
         assert!(!audit_found(true, "The given project `App` has no vulnerable packages given the current sources."));

@@ -307,6 +307,9 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
 
     // Lo que generó la preparación (lockfiles, artefactos) no es parte del cambio.
     let excl = git::changed_paths(&worktree)?;
+    // Los checks del repo más el del jardín de arnes (malas hierbas nuevas respecto a la base).
+    let mut checks = cfg.checks.clone();
+    checks.extend(crate::config::jardin_check(&worktree, &base));
     let mut feedback: Option<String> = None;
     for attempt in 1..=opts.max_attempts {
         out.attempts = attempt;
@@ -336,12 +339,13 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
         }
 
         // 2. Verificación determinista (gratis)
-        if let Some(fb) = run_checks(cfg, attempt, "a", &worktree, &dir, timeout, &mut out, progress)? {
+        if let Some(fb) = run_checks(cfg, &checks, attempt, "a", &worktree, &dir, timeout, &mut out, progress)? {
             feedback = Some(fb);
             continue;
         }
         // 2b. Auditoría de dependencias: informa al revisor, nunca bloquea.
-        let audit = if cfg.audit { run_audit(cfg, attempt, &worktree, &dir, timeout, &mut out, progress)? } else { None };
+        let audit =
+            if cfg.audit { run_audit(cfg, attempt, &worktree, &dir, timeout, &mut out, progress)? } else { None };
 
         // 3. QA
         if let Some(qa) = &opts.roles.qa {
@@ -361,7 +365,7 @@ pub fn run(repo: &Path, cfg: &Config, opts: &RunOptions, progress: Progress) -> 
             out.steps.push(step);
             let _ = git::commit_all(&worktree, &format!("granja: intento {attempt} — tests de QA"), &excl);
             // Los tests que añadió QA también tienen que pasar.
-            if let Some(fb) = run_checks(cfg, attempt, "b", &worktree, &dir, timeout, &mut out, progress)? {
+            if let Some(fb) = run_checks(cfg, &checks, attempt, "b", &worktree, &dir, timeout, &mut out, progress)? {
                 feedback = Some(fb);
                 continue;
             }
@@ -502,6 +506,7 @@ fn last_meaningful_line(text: &str) -> String {
 #[allow(clippy::too_many_arguments)]
 fn run_checks(
     cfg: &Config,
+    checks: &[String],
     attempt: u32,
     phase: &str,
     wt: &Path,
@@ -510,7 +515,7 @@ fn run_checks(
     out: &mut Outcome,
     progress: Progress,
 ) -> Result<Option<String>> {
-    for (i, cmd) in cfg.checks.iter().enumerate() {
+    for (i, cmd) in checks.iter().enumerate() {
         let log = dir.join(format!("{attempt}-checks{phase}-{i}.log"));
         progress(&placeholder(attempt, Kind::Checks, cmd, &log), false);
         let o = process::run(process::shell(cmd), wt, None, &log, timeout)?;

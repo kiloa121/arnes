@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sync } from "../src/core/engine.ts";
-import { codeArea, scanWeeds, weedTask } from "../src/core/jardin.ts";
+import { codeArea, newWeedHits, scanWeeds, weedTask } from "../src/core/jardin.ts";
 import { HarnessError, loadHarness } from "../src/core/loader.ts";
 // @ts-ignore: runtime en JS puro
 import { weedApplies } from "../src/guardian/runtime.mjs";
@@ -100,6 +100,20 @@ test("jardín: el escaneo del repo encuentra patrones de varias líneas", () => 
   const root = repo({ ".arnes/jardin/catch.md": weed, "src/c.ts": "try {\n  x();\n} catch (e) {\n}\n" });
   const w = loadHarness(root).weeds.find((x) => x.id === "catch")!;
   assert.deepEqual(scanWeeds(root, [w]).map((x) => [x.file, x.line]), [["src/c.ts", 3]]);
+});
+
+test("jardín --desde: solo cuentan las malas hierbas nuevas respecto a la rama base", () => {
+  const root = repo();
+  const git = (...a: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: root });
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const w = loadHarness(root).weeds;
+  assert.deepEqual(newWeedHits(root, w, base), [], "lo heredado no cuenta");
+  writeFileSync(join(root, "src/api/users.ts"), "export const a = 1;\nconsole.log(a);\nconsole.log('nuevo');\n");
+  writeFileSync(join(root, "src/api/nuevo.ts"), "console.log(2);\n");
+  assert.deepEqual(newWeedHits(root, w, base).map((x) => [x.file, x.line]), [["src/api/nuevo.ts", 1], ["src/api/users.ts", 3]]);
+  assert.throws(() => newWeedHits(root, w, "no-existe"), /rama base/);
 });
 
 test("jardín en la interfaz: cuenta por hierba y no lanza nada si está limpio", () => {

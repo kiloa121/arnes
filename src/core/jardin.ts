@@ -63,6 +63,37 @@ export function scanWeeds(root: string, weeds: Weed[]): WeedHit[] {
   return hits;
 }
 
+/**
+ * Malas hierbas nuevas respecto a una rama o commit base: una aparición cuenta si su línea no
+ * estaba en ese archivo en la base (mismo criterio que el guardián: lo heredado no bloquea).
+ * Es lo que usan el CI y la granja para fallar solo por lo que trae el cambio.
+ */
+export function newWeedHits(root: string, weeds: Weed[], base: string): WeedHit[] {
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "--quiet", `${base}^{commit}`], { cwd: root, stdio: "ignore" });
+  } catch {
+    throw new Error(`no existe la rama base "${base}"`);
+  }
+  const before = new Map<string, Set<string>>();
+  const linesAt = (file: string): Set<string> => {
+    let set = before.get(file);
+    if (!set) {
+      let text = "";
+      try {
+        text = execFileSync("git", ["show", `${base}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+      } catch {
+        text = ""; // el archivo no existía en la base: todo es nuevo
+      }
+      set = new Set(text.split(/\r?\n/).map((l) => l.trim().slice(0, 200)));
+      before.set(file, set);
+    }
+    return set;
+  };
+  return scanWeeds(root, weeds)
+    .filter((h) => !linesAt(h.file).has(h.text))
+    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
 export interface GardenArea {
   path: string;
   files: number;
