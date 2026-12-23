@@ -108,7 +108,12 @@ const rvOf = (id) => {
   state.rv ??= {};
   return (state.rv[id] ??= { parts: [], comment: "", global: false });
 };
-export const setReviewField = (id, k, v) => { rvOf(id)[k] = v; };
+export const setReviewField = (id, k, v) => {
+  const rv = rvOf(id);
+  if (k.startsWith("shot:")) { if (rv.shots?.[k.slice(5)]) rv.shots[k.slice(5)].comment = v; }
+  else rv[k] = v;
+};
+const badOf = (rv) => Object.entries(rv.shots ?? {}).filter(([, m]) => m.bad).map(([name, m]) => ({ name, nota: m.nota, comment: m.comment }));
 
 /** Pasa a la tarea anterior o siguiente de la lista (dentro de una tarea abierta). */
 export function stepTask(delta) {
@@ -278,7 +283,7 @@ function issueHtml(c) {
   const evidence = !c.runId
     ? `<p class="muted">${c.column === "porHacer" ? "Cuando la granja trabaje, aquí verá lo que probó el QA, cómo se ve y lo que hizo." : "Lo que probó el QA y las capturas aparecen al terminar."}</p>`
     : !ev ? '<p class="muted">Cargando lo que probó el QA…</p>'
-    : `${functionalHtml(ev.flow, ev.attempts)}${designHtml(ev.shots, ev.urls)}${activityHtml(ev.steps, c.reviews)}${reviewHtml(c)}
+    : `${functionalHtml(ev.flow, ev.attempts)}${designHtml(c, ev.shots, ev.urls)}${activityHtml(ev.steps, c.reviews)}${reviewHtml(c)}
        <details class="doc"><summary>Informe completo</summary><pre>${esc(ev.markdown)}</pre></details>`;
   return `<article class="issue" aria-label="Tarea ${shortId(c)}">
     <header class="ih" data-id="${esc(c.id)}">
@@ -341,7 +346,7 @@ function taskSectionHtml(c) {
     ${body ? `<div class="idesc">${esc(body)}</div>` : ""}
     ${progressHtml(c, ev?.steps || [], false)}
     ${c.runId && !ev ? '<p class="muted">Cargando lo que probó el QA…</p>' : ""}
-    ${ev ? `${functionalHtml(ev.flow, ev.attempts)}${designHtml(ev.shots, ev.urls)}${reviewHtml(c)}` : ""}
+    ${ev ? `${functionalHtml(ev.flow, ev.attempts)}${designHtml(c, ev.shots, ev.urls)}${reviewHtml(c)}` : ""}
     ${c.column === "porHacer" ? `<div class="ra" data-id="${esc(c.id)}">${actsHtml(c)}</div>` : ""}
     <button class="more" data-row="${esc(c.id)}">Ver detalle completo ›</button>
   </section>`;
@@ -395,12 +400,40 @@ function functionalHtml(flow, attempts) {
     <ol class="checks">${steps}</ol><p class="say ${ok ? "full" : "skipped"}">${ok ? "El flujo llegó al final." : "El flujo se detuvo en el paso marcado."}</p></section>`;
 }
 
-function designHtml(shots, urls) {
+/** ¿Puede el usuario revisar esta tarea (aceptar, rechazar, marcar capturas)? */
+const canReview = (c) => !c.external && (c.column === "revisar" || c.column === "bloqueada");
+
+/** Capturas del flujo. En una tarea por revisar, cada una se marca bien o mal; las malas llevan su motivo. */
+function designHtml(c, shots, urls) {
   if (!shots.length) return "";
-  const items = shots.map((p, i) => urls[i]
-    ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"><span>${i + 1}. ${esc(p.nota)}</span></button>`
-    : `<div class="shot ph"><span class="phbox" aria-hidden="true">Aquí va la captura<br>del paso ${i + 1}</span><span>${i + 1}. ${esc(p.nota)}</span></div>`).join("");
-  return `<section class="doc"><h3>Cómo se ve <span class="muted">usted decide · clic para ampliar</span></h3><div class="shots">${items}</div></section>`;
+  const review = canReview(c);
+  const rv = review ? rvOf(c.id) : null;
+  const items = shots.map((p, i) => {
+    const mark = rv?.shots?.[p.captura];
+    const img = urls[i]
+      ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"></button>`
+      : `<div class="shot ph"><span class="phbox" aria-hidden="true">Aquí va la captura<br>del paso ${i + 1}</span></div>`;
+    const marks = review ? `<div class="marks" role="group" aria-label="¿Está bien el paso ${i + 1}?">
+        <button type="button" data-shotmark="ok" data-name="${esc(p.captura)}" aria-pressed="${mark?.bad === false}">✓ Bien</button>
+        <button type="button" data-shotmark="bad" data-name="${esc(p.captura)}" data-nota="${esc(p.nota)}" aria-pressed="${Boolean(mark?.bad)}">✕ Mal</button></div>
+      ${mark?.bad ? `<textarea data-rv="shot:${esc(p.captura)}" rows="2" maxlength="2000" placeholder="¿Qué está mal aquí?">${esc(mark.comment || "")}</textarea>` : ""}` : "";
+    return `<figure class="shotf ${mark?.bad ? "bad" : mark?.bad === false ? "good" : ""}">${img}<figcaption>${i + 1}. ${esc(p.nota)}</figcaption>${marks}</figure>`;
+  }).join("");
+  const hint = review ? "marque las que estén mal y diga por qué · clic para ampliar" : "clic para ampliar";
+  return `<section class="doc" data-id="${esc(c.id)}"><h3>Cómo se ve <span class="muted">${hint}</span></h3><div class="shots">${items}</div></section>`;
+}
+
+/** Marca una captura bien o mal (otra vez el mismo botón la desmarca). */
+export function markShot(btn) {
+  const rv = rvOf(btn.closest("[data-id]").dataset.id);
+  rv.shots ??= {};
+  const { name, nota } = btn.dataset;
+  const bad = btn.dataset.shotmark === "bad";
+  const cur = rv.shots[name];
+  if (cur && cur.bad === bad) delete rv.shots[name];
+  else rv.shots[name] = { bad, nota: nota ?? cur?.nota ?? "", comment: cur?.comment ?? "" };
+  render();
+  if (bad && rv.shots[name]) document.querySelector(`textarea[data-rv="shot:${CSS.escape(name)}"]`)?.focus();
 }
 
 const DID = { setup: "Preparó la carpeta", implement: "Programó", checks: "Corrió los tests", qa: "QA revisó", review: "Revisó el código", audit: "Auditó", flow: "Probó en el navegador" };
@@ -422,12 +455,14 @@ const PARTS = { funciona: "Funciona", diseno: "Diseño", codigo: "Código" };
 
 /** Su revisión: aceptar (une la rama) o rechazar por partes con un comentario (relanza solo para eso). */
 function reviewHtml(c) {
-  if (c.external || (c.column !== "revisar" && c.column !== "bloqueada")) return "";
+  if (!canReview(c)) return "";
   const rv = rvOf(c.id);
+  const bad = badOf(rv);
   return `<section class="doc review" data-id="${esc(c.id)}"><h3>Su revisión</h3>
     <p class="muted" style="margin:0">¿Está bien? Acéptela y se une a su código. Si algo está mal, marque qué parte, diga por qué y la granja corrige solo eso (lo verá en Orca).</p>
+    ${bad.length ? `<p class="skipped" style="margin:0">Capturas marcadas mal: ${bad.map((b) => `«${esc(b.nota || b.name)}»`).join(", ")}. Van con su comentario; las demás se dan por buenas.</p>` : ""}
     <div class="chips" role="group" aria-label="Qué está mal">${Object.entries(PARTS).map(([k, l]) => `<button type="button" data-rvpart="${k}" aria-pressed="${rv.parts.includes(k)}">${l}</button>`).join("")}</div>
-    <textarea data-rv="comment" rows="3" maxlength="4000" placeholder="Ej.: en la lista, el botón Exportar queda pegado al borde y el texto se corta.">${esc(rv.comment)}</textarea>
+    <textarea data-rv="comment" rows="3" maxlength="4000" placeholder="${bad.length ? "Algo más que decir (opcional)." : "Ej.: al exportar sin filtros sale un error; o: el código repite la consulta en dos sitios."}">${esc(rv.comment)}</textarea>
     <label class="check"><input type="checkbox" data-rv="global" ${rv.global ? "checked" : ""}> Que no vuelva a pasar en ningún proyecto (queda como regla para todas sus IAs)</label>
     <div class="ra">${c.column === "revisar" ? '<button class="primary" data-review="acepto">✓ Aceptar y unir</button>' : ""}<button class="danger" data-review="rechazo">✕ Rechazar y corregir</button></div>
   </section>`;
@@ -449,12 +484,16 @@ export async function submitReview(verdict, id, btn) {
   const confirm = verdict === "acepto"
     ? { title: "¿Aceptar y unir a su código?", body: "La rama de esta tarea se une a la rama en la que está ahora (merge).", ok: "Aceptar y unir" }
     : { title: "¿Rechazar y corregir?", body: "La granja vuelve a trabajar sobre esta misma entrega, solo en lo que usted marcó. Gasta tokens.", ok: "Rechazar y corregir" };
-  if (verdict === "rechazo" && !rv.parts.length) return flash("Marque qué parte está mal: Funciona, Diseño o Código.", "err");
-  if (verdict === "rechazo" && rv.comment.trim().length < 3) return flash("Escriba qué está mal y por qué.", "err");
+  const bad = badOf(rv);
+  const missing = bad.find((b) => (b.comment || "").trim().length < 3);
+  if (verdict === "rechazo" && missing) return flash(`Diga qué está mal en «${missing.nota || missing.name}».`, "err");
+  if (verdict === "rechazo" && !bad.length && !rv.parts.length) return flash("Marque qué parte está mal (Funciona, Diseño o Código) o marque las capturas que están mal.", "err");
+  if (verdict === "rechazo" && !bad.length && rv.comment.trim().length < 3) return flash("Escriba qué está mal y por qué.", "err");
+  if (verdict === "acepto" && bad.length && !(await ask({ title: "Hay capturas marcadas mal", body: "Si acepta, se une tal cual y esas marcas no se usan. ¿Seguro?", ok: "Aceptar igual", danger: true }))) return;
   if (!(await ask(confirm))) return;
   btn.disabled = true;
   try {
-    const r = await api(`/api/tablero/review?id=${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ verdict, parts: rv.parts, comment: rv.comment, global: rv.global }) });
+    const r = await api(`/api/tablero/review?id=${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ verdict, parts: rv.parts, comment: rv.comment, global: rv.global, shots: bad }) });
     delete state.rv[id];
     flash(verdict === "acepto" ? `Unida: ${r.merged || ""} ya está en su código.`
       : `Relanzada para corregir: la verá trabajar en Orca.${r.rule ? " Su comentario quedó como regla para todos los proyectos (llega a sus IAs al aplicar la configuración global)." : ""}`);

@@ -228,3 +228,29 @@ test("rechazos globales: se acumulan en ~/.arnes/rules/rechazos.md como regla ra
     else process.env.ARNES_HOME = before;
   }
 });
+
+test("revisión: capturas marcadas mal van con su motivo y su ruta; las demás no se tocan", () => {
+  const root = repo();
+  const id = delivered(root, "r11");
+  mkdirSync(join(root, ".git/granja/r11/capturas"), { recursive: true });
+  writeFileSync(join(root, ".git/granja/r11/capturas/1-2.png"), "png");
+  const launched: GranjaLaunch[] = [];
+  const rules: string[] = [];
+  const deps = { launch: (_r: string, l: GranjaLaunch) => (launched.push(l), { tareas: 1, log: "" }), rule: (c: string, p: string[]) => (rules.push(`${p.join("+")}: ${c}`), "rechazos.md") };
+
+  assert.throws(() => reviewCard(root, id, { verdict: "rechazo", shots: [{ name: "1-2.png", nota: "Clic en Exportar", comment: "" }] }, deps), /Clic en Exportar/);
+  assert.throws(() => reviewCard(root, id, { verdict: "rechazo", shots: [{ name: "../x", comment: "mal mal" }] }, deps), /captura inválida/);
+  assert.equal(launched.length, 0);
+
+  // Sin comentario general ni partes: basta con las capturas (cuenta como Diseño).
+  reviewCard(root, id, { verdict: "rechazo", global: true, shots: [
+    { name: "1-2.png", nota: "Clic en Exportar", comment: "El botón queda pegado al borde" },
+    { name: "1-4.png", nota: "Ver archivo descargado", comment: "El mensaje desaparece muy rápido" },
+  ] }, deps);
+  const text = launched[0]!.tareas[0]!;
+  assert.match(text, /rechazó: Diseño \(cómo se ve\)/);
+  assert.match(text, /Pantallas que están mal \(las demás están bien; no las toques\):\n- «Clic en Exportar»: El botón queda pegado al borde \(captura: .+1-2\.png\)\n- «Ver archivo descargado»: El mensaje desaparece muy rápido\n/, "la ruta solo si la captura existe");
+  assert.doesNotMatch(text, /Lo que dijo/);
+  assert.deepEqual(rules, ["Diseño (cómo se ve): En «Clic en Exportar»: El botón queda pegado al borde", "Diseño (cómo se ve): En «Ver archivo descargado»: El mensaje desaparece muy rápido"]);
+  assert.deepEqual(board(root)[0]!.reviews![0]!.shots!.map((x) => x.name), ["1-2.png", "1-4.png"]);
+});

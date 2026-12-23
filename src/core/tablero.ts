@@ -39,6 +39,8 @@ const ReviewSchema = z.object({
   comment: z.string().default(""),
   runId: z.string().optional(),
   global: z.boolean().optional(),
+  /** Capturas que el usuario marcó mal, cada una con su motivo (las demás están bien). */
+  shots: z.array(z.object({ name: z.string(), nota: z.string(), comment: z.string() })).optional(),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
@@ -282,6 +284,21 @@ export interface ReviewInput {
   comment?: string;
   /** Guardar el motivo como regla para todos los proyectos. */
   global?: boolean;
+  /** Capturas marcadas mal: nombre del archivo, el paso que muestra y qué está mal. */
+  shots?: { name?: string; nota?: string; comment?: string }[];
+}
+
+/** Valida las capturas marcadas mal: cada una necesita un nombre de captura y un motivo. */
+function badShots(input: ReviewInput["shots"]): { name: string; nota: string; comment: string }[] {
+  if (input !== undefined && !Array.isArray(input)) throw new Error("capturas inválidas");
+  const out = (input ?? []).map((x) => ({ name: String(x?.name ?? ""), nota: String(x?.nota ?? "").trim().slice(0, 300), comment: String(x?.comment ?? "").trim() }));
+  if (out.length > 50) throw new Error("demasiadas capturas marcadas");
+  for (const x of out) {
+    if (!/^[\w.-]{1,60}$/.test(x.name)) throw new Error("captura inválida");
+    if (x.comment.length < 3) throw new Error(`diga qué está mal en la captura «${x.nota || x.name}»`);
+    if (x.comment.length > 2000) throw new Error("el comentario de una captura es demasiado largo (máx. 2000 caracteres)");
+  }
+  return out;
 }
 
 /** Revisión del usuario sobre una entrega terminada. Aceptar la une a su código; rechazar la relanza
@@ -303,23 +320,34 @@ export function reviewCard(repo: string, id: string, input: ReviewInput, deps: {
   }
   if (input?.verdict !== "rechazo") throw new Error("¿acepta o rechaza?");
   const comment = String(input.comment ?? "").trim();
-  const parts = [...new Set(input.parts ?? [])].filter((p): p is ReviewPart => Object.hasOwn(REVIEW_PARTS, p));
+  const shots = badShots(input.shots);
+  const parts = [...new Set([...(input.parts ?? []), ...(shots.length ? ["diseno"] : [])])].filter((p): p is ReviewPart => Object.hasOwn(REVIEW_PARTS, p));
   if (!parts.length) throw new Error("marque qué parte está mal");
-  if (comment.length < 3) throw new Error("escriba qué está mal y por qué");
+  if (!shots.length && comment.length < 3) throw new Error("escriba qué está mal y por qué");
   if (comment.length > 4000) throw new Error("el comentario es demasiado largo (máx. 4000 caracteres)");
   const labels = parts.map((p) => REVIEW_PARTS[p]);
+  // La ruta de cada captura va en el texto: si la IA necesita verla, la abre (solo las que están mal).
+  const shotDir = join(granjaDir(repo) ?? "", card.runId, "capturas");
+  const shotLines = shots.map((x) => {
+    const file = join(shotDir, x.name);
+    return `- ${x.nota ? `«${x.nota}»` : x.name}: ${x.comment}${existsSync(file) ? ` (captura: ${file})` : ""}`;
+  });
   const task = `${card.task}
 
 --- Corrección pedida por el usuario ---
 La entrega anterior (rama ${card.branch}) ya está en esta carpeta. El usuario la revisó y rechazó: ${labels.join(", ")}.
-Lo que dijo: ${comment}
-Corrige solo eso; lo demás ya estaba bien, no lo rehagas.`;
+${comment ? `Lo que dijo: ${comment}\n` : ""}${shots.length ? `Pantallas que están mal (las demás están bien; no las toques):\n${shotLines.join("\n")}\n` : ""}Corrige solo eso; lo demás ya estaba bien, no lo rehagas.`;
   update(repo, (s) => {
     const c = findCard(s, id);
-    c.reviews = [...(c.reviews ?? []), { at, verdict: "rechazo", parts, comment, runId: card.runId, global: Boolean(input.global) }];
+    c.reviews = [...(c.reviews ?? []), { at, verdict: "rechazo", parts, comment, runId: card.runId, global: Boolean(input.global), shots: shots.length ? shots : undefined }];
     launch(repo, c, { task, desde: card.branch! }, deps.launch);
   });
-  const rule = input.global ? (deps.rule ?? addRejectionRule)(comment, labels) : undefined;
+  let rule: string | undefined;
+  if (input.global) {
+    const add = deps.rule ?? addRejectionRule;
+    if (comment) rule = add(comment, labels);
+    for (const x of shots) rule = add(`${x.nota ? `En «${x.nota}»: ` : ""}${x.comment}`, [REVIEW_PARTS.diseno]);
+  }
   return { relaunched: true, rule };
 }
 

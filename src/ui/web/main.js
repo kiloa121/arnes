@@ -1,7 +1,7 @@
 import { $, ACTION, FID, ICONS, SUBS, TABS, TARGET_NAMES, api, ask, baseName, esc, flash, running, state } from "./base.js";
 import { brainGraph } from "./cerebro.js";
 import { GICONS, TOOL_HINT, cutWeed, focusWeed, garden, jardinDemo, loadJardin, shovel, weedColor } from "./jardin.js";
-import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, setReviewField, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
+import { act, boardHtml, boardKeys, openNewTask, refreshBoard, role, saveTask, selectTask, stepTask, markShot, setReviewField, submitReview, toggleBoardDemo, toggleDev, toggleReviewPart } from "./tablero.js";
 import { openActor, plantaHtml, rememberTickets, startLive, toggleDemo } from "./planta.js";
 
 export async function load() {
@@ -236,7 +236,8 @@ const CLICK = {
   demo: () => toggleDemo(),
   actor: (t) => openActor(t.dataset.actor),
   idle: (t) => { state.form.implementa = t.dataset.idle; openNewTask(); },
-  shot: (t) => t.classList.toggle("big"),
+  shot: (t) => (t.closest(".shotf") ?? t).classList.toggle("big"),
+  shotmark: (t) => markShot(t),
   row: (t) => selectTask(t.dataset.row),
   unselect: () => selectTask(null),
   step: (t) => stepTask(Number(t.dataset.step)),

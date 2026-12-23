@@ -28,3 +28,6 @@ R: respuesta. — usuario, AAAA-MM-DD
 - **2026-12-23 — ¿Qué es "el caso"?** El desarrollo, no cada tarea. Al dar clic en un desarrollo se abre una sola
   página que baja de corrido con todas sus tareas (cómo va, lo que probó el QA, capturas y su revisión) y el resumen
   del desarrollo a la derecha. Cada tarea tiene además su página de detalle completo.
+- **2026-12-23 — ¿Cómo se rechaza el diseño?** Captura por captura: cada una se marca ✓ bien o ✕ mal, y las malas
+  llevan su motivo. Al rechazar, la IA recibe solo esas (con la ruta de la imagen por si necesita verla) y la orden
+  de no tocar lo demás; las no marcadas se dan por buenas.
