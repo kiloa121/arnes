@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     ".agents/hooks/arnes-brain.mjs": "bd2711afeefa479a9027812a707190218bd7628873e27ff19a70ce8c25c84264",
-    ".agents/hooks/arnes-guardian.mjs": "86239b4eca36db250fa9b3a0d1a708c34d61dde9d1b58b978f1998a094394c60",
+    ".agents/hooks/arnes-guardian.mjs": "97a806f85edbbfe6a54ca67c430df420443b078980a79a799b71dad41300bbf5",
     ".agents/skills/buenas-practicas/references/back.md": "2da5f6707ae226755d57a57b863af79c0c03280ba63521e962908edd7af10a3d",
     ".agents/skills/buenas-practicas/references/datos.md": "ef81be517712f298defaa07de9c80f004eed60c8142468273b4810f90b435bbf",
     ".agents/skills/buenas-practicas/references/diseno.md": "a973289f57e02b14f00341703b40264286faba58d7f5b6696ce45129828a1ac8",
@@ -26,7 +26,7 @@
     ".claude/skills/seguridad/SKILL.md": "1cdc3e231d6ceeb5b6d7a5c565ba54a3398e17ce63f54076e500e3fea001d581",
     ".cursor/hooks.json": "4ca88d8a42eee4689f24456a9361e541fdea58294692e50bff1ce10c55f08540",
     ".github/hooks/arnes.json": "2617f10368de1d652b675b1e536fd1a3d026b45d893003e512de4503f4490d9b",
-    "AGENTS.md": "d15c68291e02fa0732ab658e8123d01ee471fcc153efe02bdb133c901950cc2a",
+    "AGENTS.md": "52a7bf7a775078e3657e1342121e052eb0060784d1606954023a5cd7890cca48",
     "CLAUDE.md": "1223d19d1cf5f6c1d4e40813b093088ab6150cc86ba4740dd1f1ebb78131fcdb"
   }
 }

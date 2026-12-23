@@ -286,15 +286,13 @@ pub fn audit_commands(repo: &Path) -> Vec<String> {
     } else if has("pnpm-lock.yaml") {
         out.push("pnpm audit --audit-level high".into());
     }
-    let dotnet = std::fs::read_dir(repo)
-        .map(|it| {
-            it.flatten().any(|e| {
-                let n = e.file_name().to_string_lossy().to_string();
-                n.ends_with(".sln") || n.ends_with(".csproj")
-            })
-        })
-        .unwrap_or(false);
-    if dotnet {
+    let names: Vec<String> = std::fs::read_dir(repo)
+        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
+        .unwrap_or_default();
+    // Con .sln y .csproj a la vez `dotnet list` no sabe cuál usar: la solución manda.
+    if let Some(sln) = names.iter().filter(|n| n.ends_with(".sln")).min() {
+        out.push(format!("dotnet list \"{sln}\" package --vulnerable --include-transitive"));
+    } else if names.iter().any(|n| n.ends_with(".csproj")) {
         out.push("dotnet list package --vulnerable --include-transitive".into());
     }
     if has("Cargo.lock") && installed("cargo", &["audit"]) {
@@ -304,6 +302,12 @@ pub fn audit_commands(repo: &Path) -> Vec<String> {
         out.push("pip-audit".into());
     }
     out
+}
+
+/// ¿La auditoría encontró algo? Falla del comando o, como `dotnet` (sale con 0 aunque los haya),
+/// el aviso de paquetes vulnerables en su salida.
+pub fn audit_found(ok: bool, text: &str) -> bool {
+    !ok || text.contains("has the following vulnerable packages")
 }
 
 /// Detecta la verificación y la preparación según el tipo de proyecto.
@@ -378,8 +382,13 @@ mod tests {
         std::fs::write(dir.join("package-lock.json"), "{}").unwrap();
         assert_eq!(audit_commands(&dir), ["npm audit --audit-level=high"]);
         std::fs::write(dir.join("App.sln"), "").unwrap();
-        assert!(audit_commands(&dir).contains(&"dotnet list package --vulnerable --include-transitive".to_string()));
+        std::fs::write(dir.join("App.csproj"), "").unwrap();
+        assert!(audit_commands(&dir).contains(&"dotnet list \"App.sln\" package --vulnerable --include-transitive".to_string()));
         assert!(Config::default().audit, "la auditoría viene activada");
+        // dotnet sale con 0 aunque encuentre vulnerables: se decide por el texto.
+        assert!(audit_found(true, "Project App has the following vulnerable packages\n > lodash"));
+        assert!(!audit_found(true, "The given project `App` has no vulnerable packages given the current sources."));
+        assert!(audit_found(false, "found 2 high severity vulnerabilities"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

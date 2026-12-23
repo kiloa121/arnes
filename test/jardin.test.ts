@@ -95,6 +95,13 @@ test("jardín: exclude deja fuera archivos aunque casen los globs", () => {
   assert.deepEqual(scanWeeds(root, [w]).map((x) => x.file), ["src/api/users.ts"]);
 });
 
+test("jardín: el escaneo del repo encuentra patrones de varias líneas", () => {
+  const weed = ["---", "title: catch vacío", "pattern: 'catch\\s*(\\([^)]*\\))?\\s*\\{\\s*\\}'", "fix: maneja el error", "---", ""].join("\n");
+  const root = repo({ ".arnes/jardin/catch.md": weed, "src/c.ts": "try {\n  x();\n} catch (e) {\n}\n" });
+  const w = loadHarness(root).weeds.find((x) => x.id === "catch")!;
+  assert.deepEqual(scanWeeds(root, [w]).map((x) => [x.file, x.line]), [["src/c.ts", 3]]);
+});
+
 test("jardín en la interfaz: cuenta por hierba y no lanza nada si está limpio", () => {
   const root = repo();
   sync(root);

@@ -537,6 +537,8 @@ fn run_checks(
     Ok(None)
 }
 
+const AUDIT_TIMEOUT: Duration = Duration::from_secs(180);
+
 /// Corre las auditorías que encajan con el repo. Devuelve la salida de las que encontraron algo
 /// (para el revisor); su paso queda en el informe pero nunca genera correcciones ni corta el ciclo.
 fn run_audit(
@@ -548,18 +550,20 @@ fn run_audit(
     out: &mut Outcome,
     progress: Progress,
 ) -> Result<Option<String>> {
-    let mut found = vec![];
+    let mut hallazgos = vec![];
     for (i, cmd) in crate::config::audit_commands(wt).iter().enumerate() {
         let log = dir.join(format!("{attempt}-audit-{i}.log"));
         progress(&placeholder(attempt, Kind::Audit, cmd, &log), false);
-        let o = process::run(process::shell(cmd), wt, None, &log, timeout)?;
+        // Corta: una auditoría sin red no debe frenar el ciclo como lo haría una IA.
+        let o = process::run(process::shell(cmd), wt, None, &log, timeout.min(AUDIT_TIMEOUT))?;
         let tail = process::tail(&o.text, cfg.max_feedback_chars);
+        let found = crate::config::audit_found(o.ok(), &o.text);
         let step = Step {
             attempt,
             kind: Kind::Audit,
             who: cmd.clone(),
-            ok: o.ok(),
-            detail: if o.ok() { String::new() } else { last_meaningful_line(&tail) },
+            ok: !found,
+            detail: if found { last_meaningful_line(&tail) } else { String::new() },
             seconds: o.duration.as_secs(),
             tokens: 0,
             estimated: false,
@@ -568,11 +572,11 @@ fn run_audit(
         };
         progress(&step, true);
         out.steps.push(step);
-        if !o.ok() {
-            found.push(format!("$ {cmd}\n{tail}"));
+        if found {
+            hallazgos.push(format!("$ {cmd}\n{tail}"));
         }
     }
-    Ok(if found.is_empty() { None } else { Some(found.join("\n\n")) })
+    Ok(if hallazgos.is_empty() { None } else { Some(hallazgos.join("\n\n")) })
 }
 
 fn finish(out: Outcome) -> Result<Outcome> {

@@ -87,6 +87,24 @@ test("planta(repo): una tarea en marcha aparece con su actividad y sus sub-agent
   assert.ok(!p.idle.includes("claude"), "quien trabaja no sale como libre");
 });
 
+test("planta(repo): la auditoría de dependencias sale como paso de comando, no como una IA", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { planta } = await import("../src/ui/planta.ts");
+  const repo = mkdtempSync(join(tmpdir(), "arnes-planta-"));
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  const lote = join(repo, ".git", "granja", "lotes", "1797000001");
+  mkdirSync(lote, { recursive: true });
+  writeFileSync(join(lote, "tarea-1.txt"), "Alertas por correo");
+  writeFileSync(join(lote, "resultado-1.estado"), "audita\nnpm audit --audit-level=high\n");
+  const [actor] = planta(repo).actors;
+  assert.equal(actor?.agent, "auditoría");
+  assert.equal(actor?.kind, "prueba");
+  assert.equal(actor?.doing, "audita: npm audit --audit-level=high");
+});
+
 test("sesiones de cualquier IA: las de este repo salen en la planta, el resto solo se cuentan", async () => {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");

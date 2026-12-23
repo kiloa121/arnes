@@ -245,11 +245,14 @@ export function planta(repo: string): Planta {
   const cards = board(repo);
   const actors: Actor[] = [];
   for (const c of cards.filter((c) => c.column === "enMarcha" || c.column === "qa")) {
-    const ai = c.step !== "verifica" && c.step !== "preparar";
-    const agent = ai ? ((c.who ?? "ia").split(":")[0] ?? "ia") : c.step === "verifica" ? "checks" : "preparar";
+    // Pasos de comandos (no de una IA): se muestran con su nombre y el comando que corren.
+    const COMMAND_STEPS: Record<string, [string, string]> = { verifica: ["checks", "verifica"], audita: ["auditoría", "audita"], preparar: ["preparar", "prepara"] };
+    const cmd = c.step ? COMMAND_STEPS[c.step] : undefined;
+    const ai = !cmd;
+    const agent = cmd ? cmd[0] : ((c.who ?? "ia").split(":")[0] ?? "ia");
     const a = activity(c.log ? readLog(c.log) : "");
     const id = `a:${c.id}`;
-    const main = ai ? a.main : { ...a.main, doing: `${c.step === "verifica" ? "verifica" : "prepara"}: ${short(c.who ?? "", 50)}` };
+    const main = cmd ? { ...a.main, doing: `${cmd[1]}: ${short(c.who ?? "", 50)}` } : a.main;
     actors.push({ ...main, kind: kindOfStep(c.step, a.main.kind), id, agent, name: agent, task: c.task, card: c.id, origin: "granja", step: c.step, pauses: a.pauses });
     for (const s of ai ? a.subagents : []) {
       actors.push({ ...s, id: `${id}:${s.id}`, agent: `${agent} · ${s.type}`, task: c.task, card: c.id, origin: "granja", step: c.step, parent: id, pauses: s.pause ? [s.pause] : [] });

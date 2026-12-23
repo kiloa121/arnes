@@ -24,6 +24,8 @@ const CASES: Record<string, { block: Case[]; allow: Case[] }> = {
       ["config/id_rsa", "-----BEGIN RSA PRIVATE KEY-----"],
       ["src/gh.py", 'TOKEN = "ghp_' + "a".repeat(36) + '"'],
       ["src/ai.cs", 'var k = "sk-' + "b".repeat(40) + '";'],
+      ["src/pay.ts", 'const k = "sk_live_' + "c".repeat(24) + '";'],
+      ["src/gh.ts", 'const t = "github_pat_' + "d".repeat(82) + '";'],
     ],
     allow: [
       ["src/login.ts", "const password = req.body.password;"],
@@ -32,6 +34,7 @@ const CASES: Record<string, { block: Case[]; allow: Case[] }> = {
       ["test/aws.test.ts", 'const key = "AKIAABCDEFGHIJKLMNOP";'],
       ["src/Api.Tests/KeyTests.cs", 'var k = "AKIAABCDEFGHIJKLMNOP";'],
       ["src/css.ts", 'const cls = "task-list-item";'],
+      [".env", "OPENAI_API_KEY=sk-" + "e".repeat(40)],
     ],
   },
   "catch-vacio": {
@@ -69,11 +72,21 @@ const CASES: Record<string, { block: Case[]; allow: Case[] }> = {
       ["src/Repo.cs", 'cmd.CommandText = $"DELETE FROM Users WHERE Id = {id}";'],
       ["src/repo.py", 'cur.execute(f"UPDATE users SET name = {name}")'],
       ["src/Repo.java", 'stmt.execute("INSERT INTO t VALUES (" + v + ")");'],
+      ["src/repo.ts", "db.query(\"SELECT * FROM users WHERE name = '\" + name + \"'\");"],
+      ["src/Repo.cs", 'ctx.Users.FromSqlRaw($"SELECT * FROM Users WHERE Id = {id}");'],
+      ["src/Repo.cs", 'cmd.CommandText = "UPDATE dbo.Users SET Name = \'" + name + "\'";'],
+      ["src/repo.py", 'cur.execute("SELECT * FROM t WHERE a = %s" % a)'],
+      ["src/repo.py", 'cur.execute("SELECT * FROM t WHERE a = {}".format(a))'],
+      ["src/repo.py", 'cur.execute(f"""SELECT * FROM t WHERE a = {a}""")'],
+      ["src/repo.php", '$q = "SELECT * FROM t WHERE id = " . $id;'],
+      ["src/repo.go", 'q := fmt.Sprintf("SELECT * FROM t WHERE id = %d", id)'],
     ],
     allow: [
       ["src/repo.ts", 'db.query("SELECT * FROM users WHERE id = $1", [id]);'],
       ["src/repo.ts", "await sql`SELECT * FROM users WHERE id = ${id}`;"],
       ["src/repo.ts", "await db.sql`SELECT * FROM users WHERE id = ${id}`;"],
+      ["src/Repo.java", 'String q = "SELECT id FROM users " +\n    "WHERE id = ?";'],
+      ["src/repo.py", 'cur.execute("SELECT * FROM t WHERE a = %s", (a,))'],
       ["src/Repo.cs", 'ctx.Users.FromSqlInterpolated($"SELECT * FROM Users WHERE Id = {id}");'],
       ["src/Repo.cs", 'await ctx.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Users WHERE Id = {id}");'],
       ["src/ui.ts", 'label = "Select an option: " + name;'],
@@ -88,6 +101,8 @@ const CASES: Record<string, { block: Case[]; allow: Case[] }> = {
       ["src/a.go", "&tls.Config{InsecureSkipVerify: true}"],
       ["src/A.cs", "handler.ServerCertificateCustomValidationCallback = (a, b, c, d) => true;"],
       ["src/a.rs", ".danger_accept_invalid_certs(true)"],
+      ["src/A.cs", "handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;"],
+      ["src/a.py", "ctx.verify_mode = ssl.CERT_NONE"],
       [".github/workflows/ci.yml", "NODE_TLS_REJECT_UNAUTHORIZED=0"],
     ],
     allow: [
@@ -126,4 +141,21 @@ test("calidad: reglas siempre activas cortas y skills a demanda, en el AGENTS.md
   const agents = build(root).files.find((f) => f.path === "AGENTS.md");
   assert.match(String(agents?.content), /## Calidad \(cualquier lenguaje\)/);
   assert.match(String(agents?.content), /sql-concatenado|SQL armado pegando texto/);
+});
+
+test("calidad: con rutas absolutas, exclude mira la ruta dentro del repo", () => {
+  const cwd = "C:/Users/x/test/miapp";
+  const catchEmpty = [weed("catch-vacio")];
+  assert.ok(findWeed([{ path: "C:\\Users\\x\\test\\miapp\\src\\a.ts", text: "try { x(); } catch {}" }], catchEmpty, { cwd }));
+  assert.equal(findWeed([{ path: `${cwd}/test/a.test.ts`, text: "try { x(); } catch {}" }], catchEmpty, { cwd }), null);
+  assert.ok(findWeed([{ path: "D:/repos/LoadTests/src/a.ts", text: "catch {}" }], catchEmpty, { cwd: "D:/repos/LoadTests" }));
+});
+
+test("calidad: solo bloquea lo nuevo, no lo que el archivo ya tenía", () => {
+  const legacy = "try { a(); } catch {}\n";
+  const prior = () => legacy;
+  const w = [weed("catch-vacio")];
+  assert.equal(findWeed([{ path: "src/a.ts", text: legacy + "const b = 1;\n" }], w, { prior }), null);
+  assert.ok(findWeed([{ path: "src/a.ts", text: legacy + "try { b(); } catch (e) {}\n" }], w, { prior }));
+  assert.ok(findWeed([{ path: "src/a.ts", text: legacy }], w, { prior: () => "" }));
 });

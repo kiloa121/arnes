@@ -119,6 +119,7 @@ Memoria compartida por todas las IAs en `.arnes/brain/`. **No la cargues entera:
 
 - [src/ui/**] Un <form method="dialog"> con un campo required no se cierra con Cancelar ni con la X → `.arnes/brain/lecciones/dialog-required-no-cierra.md`
 - [src/core/importer.ts, src/core/loader.ts, src/core/writer.ts, src/core/sources.ts] Las skills reales traen frontmatter YAML que Claude y Cursor aceptan pero el YAML estricto rechaza → `.arnes/brain/lecciones/frontmatter-yaml-laxo.md`
+- Los globs de las malas hierbas se evalúan sobre la ruta absoluta que manda la IA → `.arnes/brain/lecciones/globs-rutas-absolutas.md`
 - [src/guardian/**] El guardián bloqueaba heredocs y commits que solo mencionaban comandos peligrosos → `.arnes/brain/lecciones/guardian-falsos-positivos.md`
 - Una clase con display anula el atributo hidden → `.arnes/brain/lecciones/hidden-vs-display.md`
 - [src/core/loader.ts, test/**] ~/.arnes (perfiles y config global) hacía que cualquier carpeta del home pareciera un repo → `.arnes/brain/lecciones/home-arnes-no-es-repo.md`

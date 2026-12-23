@@ -47,12 +47,17 @@ export function scanWeeds(root: string, weeds: Weed[]): WeedHit[] {
       continue; // borrado o ilegible
     }
     if (text.includes("\0")) continue; // binario
+    // Sobre el texto entero (como el guardián), para que casen también los patrones de varias líneas.
     const lines = text.split(/\r?\n/);
     for (const w of applicable) {
-      const re = new RegExp(w.pattern, w.flags ?? "");
-      lines.forEach((l, i) => {
-        if (re.test(l)) hits.push({ weed: w.id, file, line: i + 1, text: l.trim().slice(0, 200) });
-      });
+      const re = new RegExp(w.pattern, (w.flags ?? "").replace(/g/g, "") + "g");
+      const seen = new Set<number>();
+      for (const m of text.matchAll(re)) {
+        const line = text.slice(0, m.index).split("\n").length;
+        if (seen.has(line)) continue;
+        seen.add(line);
+        hits.push({ weed: w.id, file, line, text: (lines[line - 1] ?? "").trim().slice(0, 200) });
+      }
     }
   }
   return hits;

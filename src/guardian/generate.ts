@@ -21,14 +21,30 @@ function data(rules: GuardRule[], allow: string[], weeds: Weed[]): string {
   );
 }
 
+/**
+ * Opciones de las malas hierbas en los scripts generados: globs sobre la ruta dentro del repo
+ * (la IA corre en la raíz) y solo bloquea lo nuevo (lo que el archivo ya tenía no cuenta).
+ */
+const WEED_OPTS = `const WEED_OPTS = {
+  cwd: process.cwd(),
+  prior: (p) => {
+    try {
+      return readFileSync(resolve(process.cwd(), p), "utf8");
+    } catch {
+      return ""; // archivo nuevo: todo es nuevo
+    }
+  },
+};`;
+
 /** Script para hooks: `node arnes-guardian.mjs <agente>` con el JSON del agente por stdin. */
 export function guardianScript(rules: GuardRule[], allow: string[], weeds: Weed[] = []): string {
   return `#!/usr/bin/env node
 ${HEADER}
-import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 ${data(rules, allow, weeds)}
+${WEED_OPTS}
 
 ${runtimeSource()}
 const agent = process.argv[2] || "claude";
@@ -59,7 +75,7 @@ process.stdin.on("end", () => {
   }
   try {
     const hit = findViolation(collectTexts(input), RULES, ALLOW);
-    const weed = hit ? null : findWeed(collectWrites(input), WEEDS);
+    const weed = hit ? null : findWeed(collectWrites(input), WEEDS, WEED_OPTS);
     record(input, hit, weed);
     if (!hit && !weed) process.exit(0);
     const r = blockResponse(agent, hit, weed && weedMessage(weed));
@@ -85,7 +101,10 @@ process.stdin.on("end", () => {
 export function guardianOpencodePlugin(rules: GuardRule[], allow: string[], weeds: Weed[] = []): string {
   // OpenCode carga los exports como plugins: el runtime va sin exports.
   return `${HEADER}
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 ${data(rules, allow, weeds)}
+${WEED_OPTS}
 
 ${runtimeSource()}
 const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
@@ -95,7 +114,7 @@ export const ArnesGuardian = async () => ({
   "tool.execute.before": async (input, output) => {
     const hit = findViolation(collectTexts({ args: output && output.args }), RULES, ALLOW);
     if (hit) throw new Error(blockMessage(hit));
-    const weed = findWeed(collectWrites({ args: output && output.args }), WEEDS);
+    const weed = findWeed(collectWrites({ args: output && output.args }), WEEDS, WEED_OPTS);
     if (weed) throw new Error(weedMessage(weed));
   },
 });
@@ -123,7 +142,7 @@ export default {
           await ctx.tool.hook("execute.before", async (req) => {
             const hit = findViolation(collectTexts({ input: req && req.input }), RULES, ALLOW);
             if (hit) throw new Error(blockMessage(hit));
-            const weed = findWeed(collectWrites({ input: req && req.input }), WEEDS);
+            const weed = findWeed(collectWrites({ input: req && req.input }), WEEDS, WEED_OPTS);
             if (weed) throw new Error(weedMessage(weed));
           }),
         );

@@ -183,13 +183,31 @@ export function weedApplies(weed, path) {
   return weed.globs.some((g) => globToRegExp(g).test(p));
 }
 
-/** Primera mala hierba que aparece en lo que se va a escribir, o null. */
-export function findWeed(writes, weeds) {
+/** Ruta dentro del repo: las IAs mandan rutas absolutas y los globs (`test/**`) son relativos. */
+export function relativePath(path, cwd) {
+  const p = String(path).replace(/\\/g, "/");
+  if (!cwd) return p;
+  const base = String(cwd).replace(/\\/g, "/").replace(/\/+$/, "");
+  return p.toLowerCase().startsWith(base.toLowerCase() + "/") ? p.slice(base.length + 1) : p;
+}
+
+/**
+ * Primera mala hierba que aparece en lo que se va a escribir, o null.
+ * opts.cwd: raíz del repo, para evaluar los globs sobre la ruta relativa.
+ * opts.prior(path): contenido actual del archivo; lo que ya estaba no bloquea (solo lo nuevo).
+ */
+export function findWeed(writes, weeds, opts = {}) {
   for (const w of writes) {
+    const rel = relativePath(w.path, opts.cwd);
+    let before;
     for (const weed of weeds) {
-      if (!weedApplies(weed, w.path)) continue;
-      const m = new RegExp(weed.pattern, weed.flags || "").exec(w.text);
-      if (m) {
+      if (!weedApplies(weed, rel)) continue;
+      const re = new RegExp(weed.pattern, (weed.flags || "").replace(/g/g, "") + "g");
+      for (const m of w.text.matchAll(re)) {
+        if (opts.prior) {
+          if (before === undefined) before = opts.prior(w.path) || "";
+          if (m[0] && before.includes(m[0])) continue; // ya estaba en el archivo: no lo trajo esta escritura
+        }
         const line = w.text.slice(0, m.index).split("\n").length;
         const snippet = w.text.split("\n")[line - 1].trim().slice(0, 200);
         return { weed, path: w.path, snippet };

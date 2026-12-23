@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Generado por arnes — guardián de operaciones destructivas. No editar:
 // configúralo en .arnes/arnes.yaml (guardian.*) y las malas hierbas en .arnes/jardin/*.md.
-import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 const RULES = [
  {
   "id": "git-force-push",
@@ -198,8 +198,11 @@ const WEEDS = [
  {
   "id": "secreto-en-codigo",
   "title": "Nada de claves ni secretos escritos en el código",
-  "pattern": "AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bxox[abposr]-[A-Za-z0-9-]{10,}|\\bsk-[A-Za-z0-9_-]{32,}",
+  "pattern": "AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bgh[pousr]_[A-Za-z0-9]{36}\\b|\\bgithub_pat_[A-Za-z0-9_]{60,}|\\bxox[abposr]-[A-Za-z0-9-]{10,}|\\bsk-[A-Za-z0-9_-]{32,}|\\bsk_live_[A-Za-z0-9]{24,}",
   "exclude": [
+   "**/.env",
+   "**/.env.local",
+   "**/.env.*.local",
    "**/*.md",
    "test/**",
    "tests/**",
@@ -217,7 +220,7 @@ const WEEDS = [
  {
   "id": "sql-concatenado",
   "title": "Nada de SQL armado pegando texto",
-  "pattern": "[\"'](?:SELECT\\b[^\"'`\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"'\\n]*[\"']\\s*\\+|(?<![\\w.])`(?:SELECT\\b[^`]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^`]*\\$\\{|(?<!(?:FromSql|ExecuteSql|SqlQuery)\\w*(?:Async)?\\(\\s*)\\$@?\"(?:SELECT\\b[^\"\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"\\n]*\\{|\\bf[\"'](?:SELECT\\b[^\"'\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\b[^\"'\\n]*\\{",
+  "pattern": "\"(?:SELECT\\b[^\"\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+[\\w.\\[\\]]+\\s+SET|DELETE\\s+FROM)\\b[^\"\\n]*\"\\s*(?:\\+|\\.|%)\\s*(?![\\s\\\"'])|'(?:SELECT\\b[^'\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+[\\w.\\[\\]]+\\s+SET|DELETE\\s+FROM)\\b[^'\\n]*'\\s*(?:\\+|\\.|%)\\s*(?![\\s\\\"'])|(?<![\\w.])`(?:SELECT\\b[^`]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+[\\w.\\[\\]]+\\s+SET|DELETE\\s+FROM)\\b[^`]*\\$\\{|(?<!(?:FromSql|FromSqlInterpolated|ExecuteSql|ExecuteSqlInterpolated|SqlQuery)(?:Async)?\\(\\s*)\\$@?\"(?:SELECT\\b[^\"\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+[\\w.\\[\\]]+\\s+SET|DELETE\\s+FROM)\\b[^\"\\n]*\\{|\\b[rRbB]?[fF][rR]?(?:\\\"{1,3}|'{1,3})(?:SELECT\\b[^\\n]*\\bFROM|INSERT\\s+INTO|UPDATE\\s+[\\w.\\[\\]]+\\s+SET|DELETE\\s+FROM)\\b[^\\n]*?\\{|Sprintf\\(\\s*[\\\"`](?:SELECT|INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\b",
   "globs": [
    "**/*.ts",
    "**/*.tsx",
@@ -250,7 +253,7 @@ const WEEDS = [
  {
   "id": "tls-desactivado",
   "title": "Nada de desactivar la verificación de certificados TLS",
-  "pattern": "rejectUnauthorized\\s*:\\s*false|\\bverify\\s*=\\s*False\\b|InsecureSkipVerify\\s*:\\s*true|ServerCertificateCustomValidationCallback[^;\\n]*=>\\s*true|danger_accept_invalid_certs\\(\\s*true|NODE_TLS_REJECT_UNAUTHORIZED\\s*=\\s*[\"']?0",
+  "pattern": "rejectUnauthorized\\s*:\\s*false|\\bverify\\s*=\\s*False\\b|InsecureSkipVerify\\s*:\\s*true|ServerCertificateCustomValidationCallback[^;\\n]*=>\\s*true|DangerousAcceptAnyServerCertificateValidator|\\bssl\\.CERT_NONE\\b|danger_accept_invalid_certs\\(\\s*true|NODE_TLS_REJECT_UNAUTHORIZED\\s*=\\s*[\\\"']?0",
   "exclude": [
    "**/*.md",
    "test/**",
@@ -297,6 +300,16 @@ const WEEDS = [
   "fix": "Usa ask({ title, body, ok, danger }) para confirmar y flash(texto) para avisar."
  }
 ];
+const WEED_OPTS = {
+  cwd: process.cwd(),
+  prior: (p) => {
+    try {
+      return readFileSync(resolve(process.cwd(), p), "utf8");
+    } catch {
+      return ""; // archivo nuevo: todo es nuevo
+    }
+  },
+};
 
 // Runtime del guardián. Este archivo se INCRUSTA tal cual en los scripts que
 // genera arnes (.agents/hooks/arnes-guardian.mjs y el plugin de OpenCode), así
@@ -483,13 +496,31 @@ function weedApplies(weed, path) {
   return weed.globs.some((g) => globToRegExp(g).test(p));
 }
 
-/** Primera mala hierba que aparece en lo que se va a escribir, o null. */
-function findWeed(writes, weeds) {
+/** Ruta dentro del repo: las IAs mandan rutas absolutas y los globs (`test/**`) son relativos. */
+function relativePath(path, cwd) {
+  const p = String(path).replace(/\\/g, "/");
+  if (!cwd) return p;
+  const base = String(cwd).replace(/\\/g, "/").replace(/\/+$/, "");
+  return p.toLowerCase().startsWith(base.toLowerCase() + "/") ? p.slice(base.length + 1) : p;
+}
+
+/**
+ * Primera mala hierba que aparece en lo que se va a escribir, o null.
+ * opts.cwd: raíz del repo, para evaluar los globs sobre la ruta relativa.
+ * opts.prior(path): contenido actual del archivo; lo que ya estaba no bloquea (solo lo nuevo).
+ */
+function findWeed(writes, weeds, opts = {}) {
   for (const w of writes) {
+    const rel = relativePath(w.path, opts.cwd);
+    let before;
     for (const weed of weeds) {
-      if (!weedApplies(weed, w.path)) continue;
-      const m = new RegExp(weed.pattern, weed.flags || "").exec(w.text);
-      if (m) {
+      if (!weedApplies(weed, rel)) continue;
+      const re = new RegExp(weed.pattern, (weed.flags || "").replace(/g/g, "") + "g");
+      for (const m of w.text.matchAll(re)) {
+        if (opts.prior) {
+          if (before === undefined) before = opts.prior(w.path) || "";
+          if (m[0] && before.includes(m[0])) continue; // ya estaba en el archivo: no lo trajo esta escritura
+        }
         const line = w.text.slice(0, m.index).split("\n").length;
         const snippet = w.text.split("\n")[line - 1].trim().slice(0, 200);
         return { weed, path: w.path, snippet };
@@ -601,7 +632,7 @@ process.stdin.on("end", () => {
   }
   try {
     const hit = findViolation(collectTexts(input), RULES, ALLOW);
-    const weed = hit ? null : findWeed(collectWrites(input), WEEDS);
+    const weed = hit ? null : findWeed(collectWrites(input), WEEDS, WEED_OPTS);
     record(input, hit, weed);
     if (!hit && !weed) process.exit(0);
     const r = blockResponse(agent, hit, weed && weedMessage(weed));
