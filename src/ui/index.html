@@ -233,6 +233,9 @@
   .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
   .shot { display: grid; gap: var(--s1); padding: var(--s1); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; text-align: left; cursor: zoom-in; }
   .shot img { width: 100%; border-radius: 4px; display: block; }
+  .shot.ph { cursor: default; }
+  .phbox { display: grid; place-items: center; aspect-ratio: 16 / 10; border: 1px dashed #3b423e; border-radius: 4px; background: repeating-linear-gradient(135deg, #151816 0 10px, #171a18 10px 20px); color: #6f7a72; font-size: 11px; text-align: center; line-height: 1.4; }
+  .banner.demo { margin-bottom: var(--s3); }
   .shot.big { grid-column: 1 / -1; cursor: zoom-out; }
   .shot:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
   .ticket { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); font-size: 13px; max-height: 40vh; overflow: auto; }

@@ -134,7 +134,7 @@ function columnOf(t: LoteTask | undefined): Column {
 
 function withRun(card: Card, run: GranjaRun | undefined): Card {
   if (!run) return card;
-  return { ...card, branch: run.branch, attempts: run.attempts, tokens: run.tokens, costUsd: run.costUsd, reason: card.reason ?? run.reason };
+  return { ...card, branch: run.branch, attempts: run.attempts, tokens: run.tokens, costUsd: run.costUsd, reason: card.reason ?? run.reason, who: card.who ?? run.who };
 }
 
 /** Lote de un ticket lanzado: por id (ticket-N.txt); en tableros viejos, por el lote guardado o por texto. */

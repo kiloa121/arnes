@@ -24,7 +24,7 @@ function repo(): string {
 test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   const root = repo();
   const run = { id: "20261215-x", task: "t", branch: "granja/x", approved: true, reason: "", attempts: 2,
-    steps: [{ tokens: 100, cost_usd: 0.01 }, { tokens: 50, cost_usd: null }] };
+    steps: [{ tokens: 100, cost_usd: 0.01 }, { kind: "implement", who: "opencode (deepseek)", tokens: 50, cost_usd: null }] };
   mkdirSync(join(root, ".git/granja/20261215-x"), { recursive: true });
   writeFileSync(join(root, ".git/granja/20261215-x/run.json"), JSON.stringify(run));
   writeFileSync(join(root, ".git/granja/20261215-x/informe.md"), "# informe");
@@ -42,6 +42,7 @@ test("overview resume capas, contenido, pendientes, fidelidad y granja", () => {
   assert.ok(o.pending.length > 0 && o.pending.every((p) => p.action !== "unchanged"));
   assert.ok(o.notes.length > 0);
   assert.deepEqual(o.granja.map((r) => [r.id, r.tokens, r.costUsd]), [["20261215-x", 150, 0.01]]);
+  assert.equal(o.granja[0]!.who, "opencode (deepseek)", "quién programó sale de la ejecución, no de los roles por defecto");
   assert.deepEqual(o.lotes.map((t) => [t.task, t.approved]), [["A", true], ["B", null]], "B sigue en curso");
   assert.equal(granjaReport(root, "20261215-x"), "# informe");
   assert.equal(granjaReport(root, "../../etc"), undefined, "no sale de la carpeta de informes");

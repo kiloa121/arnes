@@ -17,6 +17,8 @@ export interface GranjaRun {
   attempts: number;
   tokens: number;
   costUsd: number;
+  /** Quién programó (el agente del primer paso de implementar), para no adivinarlo en las de la CLI. */
+  who?: string;
 }
 
 export function granjaDir(repo: string): string | undefined {
@@ -36,7 +38,7 @@ export function granjaRuns(repo: string): GranjaRun[] {
     const file = join(dir, id, "run.json");
     if (!existsSync(file)) continue;
     const r = JSON.parse(readFileSync(file, "utf8"));
-    const steps: { tokens?: number; cost_usd?: number | null }[] = r.steps ?? [];
+    const steps: { tokens?: number; cost_usd?: number | null; kind?: string; who?: string }[] = r.steps ?? [];
     runs.push({
       id: r.id,
       task: r.task,
@@ -46,6 +48,7 @@ export function granjaRuns(repo: string): GranjaRun[] {
       attempts: r.attempts,
       tokens: steps.reduce((t, s) => t + (s.tokens ?? 0), 0),
       costUsd: steps.reduce((t, s) => t + (s.cost_usd ?? 0), 0),
+      who: steps.find((s) => s.kind === "implement")?.who,
     });
   }
   return runs.sort((a, b) => b.id.localeCompare(a.id));

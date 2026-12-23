@@ -9,6 +9,7 @@ export const COLS = [["porHacer", "Por hacer", "#8d958f"], ["enMarcha", "En marc
 export const STEP = { preparar: "preparando", implementa: "programando", verifica: "corriendo tests", QA: "probando", flujo: "probando en el navegador", revisa: "revisando" };
 
 export function agentOf(c, step) {
+  if (c.external) return (c.who || "").split(/[\s(]/)[0];
   const r = { ...state.data.roles, ...(c.roles || {}) };
   const a = step === "QA" ? r.qa : step === "revisa" ? r.revisa : r.implementa || state.data.ias[0];
   return a || "";
@@ -19,7 +20,16 @@ const URGENCY = { revisar: 0, bloqueada: 1, qa: 2, enMarcha: 2, porHacer: 3, hec
 const colOf = (id) => COLS.find(([k]) => k === id);
 const LOOSE = "Sueltas";
 
-const shortId = (c) => (c.external ? (c.runId || "CLI") : c.id).slice(0, 4).toUpperCase();
+/** Id corto y estable. Los de la CLI se derivan del id de ejecución (que empieza por la hora: no sirve recortarlo). */
+const shortId = (c) => {
+  if (!c.external) return c.id.slice(0, 4).toUpperCase();
+  let h = 0;
+  for (const ch of c.runId || c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h.toString(36).slice(-4).toUpperCase().padStart(4, "0");
+};
+
+/** Tarjetas que se muestran: las reales o las del ejemplo. */
+const cards = () => (state.boardDemo ? DEMO.cards : state.board);
 const isLive = (c) => c.column === "enMarcha" || c.column === "qa";
 
 /** Ícono de estado al estilo Linear: el círculo se llena a medida que la tarea avanza. */
@@ -40,7 +50,7 @@ export function statusIcon(column) {
 /** Tablero al estilo Linear: desarrollos desplegables a la izquierda y la tarea abierta a la derecha. */
 export function boardHtml() {
   const groups = new Map();
-  for (const c of state.board) {
+  for (const c of cards()) {
     const name = c.dev || LOOSE;
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(c);
@@ -49,16 +59,23 @@ export function boardHtml() {
   const list = [...groups].map(([name, cards]) => [name, cards.sort((a, b) => URGENCY[a.column] - URGENCY[b.column])])
     .filter(([, cards]) => !state.hideDone || rank(cards) < URGENCY.hecha)
     .sort(([na, a], [nb, b]) => rank(a) - rank(b) || (na === LOOSE) - (nb === LOOSE));
-  const done = state.board.filter((c) => c.column === "hecha").length;
+  const done = cards().filter((c) => c.column === "hecha").length;
   // Orden de recorrido con ↑↓ / j/k (el mismo de la lista).
   state.order = list.flatMap(([, cards]) => cards.map((c) => c.id));
-  const sel = state.board.find((c) => c.id === state.openTask);
-  if (sel) return issueHtml(sel);
-  const tools = `<div class="ltools"><button class="addcard" data-new>+ Nueva tarea</button><span class="grow"></span>
+  const sel = cards().find((c) => c.id === state.openTask);
+  const banner = state.boardDemo ? `<div class="banner demo"><span><b>Ejemplo.</b> Así se ve un desarrollo con sus tareas en cada estado. Nada de esto es real; los botones no hacen nada.</span><button data-boarddemo>Salir del ejemplo</button></div>` : "";
+  if (sel) return banner + issueHtml(sel);
+  const tools = `${banner}<div class="ltools"><button class="addcard" data-new>+ Nueva tarea</button><span class="grow"></span>
+    ${state.boardDemo ? "" : '<button data-boarddemo>Ver un ejemplo</button>'}
     ${done ? `<button data-hidedone aria-pressed="${Boolean(state.hideDone)}">${state.hideDone ? "Mostrar" : "Ocultar"} lo hecho (${done})</button>` : ""}</div>`;
-  if (!list.length) return `${tools}<p class="empty">${state.board.length ? "Todo lo que hay ya está hecho." : "Aún no hay tareas. Cree la primera con “Nueva tarea”."}</p>`;
+  if (!list.length) return `${tools}<p class="empty">${cards().length ? "Todo lo que hay ya está hecho." : "Aún no hay tareas. Cree la primera con “Nueva tarea”."}</p>`;
   return `${tools}<div class="devs">${list.map(([name, cards]) => devHtml(name, cards, rank(cards))).join("")}</div>`;
 }
+
+const plural = (label, n) => {
+  const l = label.toLowerCase();
+  return n > 1 && /(bloqueada|hecha)$/.test(l) ? `${l}s` : l;
+};
 
 function devHtml(name, cards, urgency) {
   const open = state.devOpen?.[name] ?? (urgency < URGENCY.hecha || cards.some((c) => c.id === state.openTask));
@@ -67,9 +84,9 @@ function devHtml(name, cards, urgency) {
   return `<section class="dev" style="--c:${colOf(cards[0].column)[2]}">
     <button class="devh" data-dev="${esc(name)}" aria-expanded="${open}">
       <span class="chev" aria-hidden="true">▸</span>
-      <span class="dn">${esc(name === LOOSE ? "Sueltas · desde la terminal o el jardín" : name)}</span>
+      <span class="dn">${esc(name === LOOSE ? "Sueltas · lanzadas desde la terminal, sin desarrollo" : name)}</span>
       <span class="cnt">${cards.length}</span>
-      <span class="sum">${counts.map(([n, label, color]) => `<span style="color:${color}">${n} ${esc(label.toLowerCase())}</span>`).join(" · ")}${tokens ? ` · ${tokens.toLocaleString("es")} tokens` : ""}</span>
+      <span class="sum">${counts.map(([n, label, color]) => `<span style="color:${color}">${n} ${esc(plural(label, n))}</span>`).join(" · ")}${tokens ? ` · ${tokens.toLocaleString("es")} tokens` : ""}</span>
     </button>
     ${open ? `<div class="tasks">${cards.map(rowHtml).join("")}</div>` : ""}
   </section>`;
@@ -97,8 +114,9 @@ export function selectTask(id) {
   state.openTask = id || null;
   render();
   window.scrollTo({ top: 0 });
-  const c = state.board.find((x) => x.id === state.openTask);
-  if (c?.runId && state.evidence?.runId !== c.runId) loadEvidence(c.runId);
+  const c = cards().find((x) => x.id === state.openTask);
+  if (state.boardDemo) state.evidence = c?.runId ? DEMO.evidence[c.runId] : null;
+  else if (c?.runId && state.evidence?.runId !== c.runId) loadEvidence(c.runId);
 }
 
 /** Pasa a la tarea anterior o siguiente de la lista (dentro de una tarea abierta). */
@@ -117,6 +135,13 @@ export function boardKeys(e) {
   if (!delta) return;
   e.preventDefault();
   stepTask(delta);
+}
+
+export function toggleBoardDemo() {
+  state.boardDemo = !state.boardDemo;
+  state.openTask = null;
+  state.evidence = null;
+  render();
 }
 
 export function toggleDev(name, wasOpen) {
@@ -328,7 +353,7 @@ function designHtml(shots, urls) {
   if (!shots.length) return "";
   const items = shots.map((p, i) => urls[i]
     ? `<button class="shot" data-shot aria-label="Ampliar: ${esc(p.nota)}"><img src="${urls[i]}" alt="${esc(p.nota)}"><span>${i + 1}. ${esc(p.nota)}</span></button>`
-    : `<p class="muted">${i + 1}. ${esc(p.nota)}: captura no disponible.</p>`).join("");
+    : `<div class="shot ph"><span class="phbox" aria-hidden="true">Aquí va la captura<br>del paso ${i + 1}</span><span>${i + 1}. ${esc(p.nota)}</span></div>`).join("");
   return `<section class="doc"><h3>Cómo se ve <span class="muted">usted decide · clic para ampliar</span></h3><div class="shots">${items}</div></section>`;
 }
 
@@ -373,6 +398,7 @@ export function toggleReviewPart(btn) {
 }
 
 export async function submitReview(verdict, id, btn) {
+  if (state.boardDemo) return flash(verdict === "acepto" ? "Ejemplo: aquí se uniría a su código." : "Ejemplo: aquí la granja volvería a trabajar solo en lo que marcó.");
   const rv = state.rv?.id === id ? state.rv : { parts: [], comment: "" };
   const confirm = verdict === "acepto"
     ? { title: "¿Aceptar y unir a su código?", body: "La rama de esta tarea se une a la rama en la que está ahora (merge).", ok: "Aceptar y unir" }
@@ -398,6 +424,7 @@ export const CONFIRM = {
 };
 
 export async function act(name, id, btn) {
+  if (state.boardDemo) return flash("Es un ejemplo: este botón no hace nada.");
   if (CONFIRM[name] && !(await ask(CONFIRM[name]))) return;
   if (btn) btn.disabled = true;
   try {
@@ -416,3 +443,68 @@ export async function refreshBoard() {
     if (state.tab === "tablero") render();
   } catch { /* refresco en segundo plano: el siguiente ciclo lo reintenta */ }
 }
+
+// ---------- Ejemplo del tablero: un desarrollo con una tarea en cada estado ----------
+const hoursAgo = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+const DEV = "Exportar inspecciones a Excel";
+const DEMO = {
+  cards: [
+    { id: "e1a7", dev: DEV, column: "revisar", runId: "demo-1", branch: "granja/1f3a-boton-exportar", attempts: 1, tokens: 12340, costUsd: 0.041, created: hoursAgo(3), started: hoursAgo(2),
+      roles: { implementa: "claude", qa: "codex", revisa: "claude" },
+      task: "Botón Exportar en la lista de inspecciones\nEn la lista de inspecciones, un botón \"Exportar\" arriba a la derecha que descargue un Excel con las columnas que se ven en pantalla y los filtros aplicados." },
+    { id: "b42c", dev: DEV, column: "enMarcha", step: "implementa", tokens: 5200, attempts: 1, created: hoursAgo(5), started: hoursAgo(0.2),
+      roles: { implementa: "claude", qa: "codex", revisa: "" },
+      reviews: [{ at: hoursAgo(0.3), verdict: "rechazo", parts: ["diseno"], comment: "Las fechas salen como 12/23/2026; deben ir 23/12/2026" }],
+      task: "Fechas y números con formato de Colombia en el Excel\nFechas dd/mm/aaaa y números con punto de miles." },
+    { id: "9d0e", dev: DEV, column: "bloqueada", runId: "demo-3", branch: "granja/2b7c-solo-supervisores", attempts: 3, tokens: 30110, costUsd: 0.12, created: hoursAgo(6), started: hoursAgo(4),
+      roles: { implementa: "codex", qa: "", revisa: "claude" },
+      reason: "no se aprobó tras 3 intento(s); último problema:\nLos tests fallan: PermisosTest.exportar_sin_rol esperaba 403 y recibió 200.",
+      task: "Solo los supervisores pueden exportar\nEl botón no se muestra a otros roles y la API responde 403." },
+    { id: "77f1", dev: DEV, column: "hecha", runId: "demo-4", branch: "granja/0c9d-mensaje-sin-datos", attempts: 1, tokens: 4100, costUsd: 0.013, created: hoursAgo(26), started: hoursAgo(25),
+      roles: { implementa: "claude", qa: "codex", revisa: "" },
+      reviews: [{ at: hoursAgo(20), verdict: "acepto", parts: [], comment: "" }],
+      task: "Mensaje cuando no hay datos para exportar" },
+    { id: "c3b8", dev: DEV, column: "porHacer", created: hoursAgo(1), roles: { implementa: "claude", qa: "codex", revisa: "claude" },
+      task: "Probar la exportación con 10 000 filas\nQue no se congele la pantalla y muestre el progreso." },
+  ],
+  evidence: {
+    "demo-1": {
+      runId: "demo-1", attempts: 1, urls: [], markdown: "# Informe de la granja\n\nTarea aprobada en 1 intento.\n\n## Cambios\n- src/app/inspecciones/lista.component.html\n- src/app/inspecciones/exportar.service.ts\n- src/app/inspecciones/exportar.service.spec.ts",
+      flow: { attempt: 1, url: "http://localhost:4200", pasos: [
+        { nota: "Abrir la lista de inspecciones", ok: true, captura: "1" },
+        { nota: "Filtrar por el mes de diciembre", ok: true, captura: "2" },
+        { nota: "Clic en \"Exportar\"", ok: true, captura: "3" },
+        { nota: "Ver \"Archivo descargado: inspecciones.xlsx\"", ok: true, captura: "4" },
+      ] },
+      steps: [
+        { attempt: 1, kind: "setup", who: "npm ci", ok: true, seconds: 41, tokens: 0 },
+        { attempt: 1, kind: "implement", who: "claude", ok: true, seconds: 184, tokens: 9100 },
+        { attempt: 1, kind: "checks", who: "npm test", ok: true, seconds: 38, tokens: 0 },
+        { attempt: 1, kind: "qa", who: "codex", ok: true, seconds: 72, tokens: 2100 },
+        { attempt: 1, kind: "flow", who: "navegador de Orca", ok: true, seconds: 29, tokens: 0 },
+        { attempt: 1, kind: "review", who: "claude", ok: true, seconds: 55, tokens: 1140 },
+      ],
+    },
+    "demo-3": {
+      runId: "demo-3", attempts: 0, urls: [], flow: null, markdown: "# Informe de la granja\n\nNo se aprobó tras 3 intentos.",
+      steps: [1, 2, 3].flatMap((a) => [
+        { attempt: a, kind: "implement", who: "codex", ok: true, seconds: 120, tokens: 8800 },
+        { attempt: a, kind: "checks", who: "dotnet test", ok: false, seconds: 64, tokens: 0 },
+      ]),
+    },
+    "demo-4": {
+      runId: "demo-4", attempts: 1, urls: [], markdown: "# Informe de la granja\n\nAprobada en 1 intento.",
+      flow: { attempt: 1, url: "http://localhost:4200", pasos: [
+        { nota: "Filtrar por un mes sin inspecciones", ok: true, captura: "1" },
+        { nota: "Clic en \"Exportar\"", ok: true, captura: "2" },
+        { nota: "Ver \"No hay datos para exportar\"", ok: true, captura: "3" },
+      ] },
+      steps: [
+        { attempt: 1, kind: "implement", who: "claude", ok: true, seconds: 61, tokens: 3300 },
+        { attempt: 1, kind: "checks", who: "npm test", ok: true, seconds: 35, tokens: 0 },
+        { attempt: 1, kind: "qa", who: "codex", ok: true, seconds: 40, tokens: 800 },
+      ],
+    },
+  },
+};
+for (const e of Object.values(DEMO.evidence)) e.shots = (e.flow?.pasos ?? []).filter((p) => p.captura);
